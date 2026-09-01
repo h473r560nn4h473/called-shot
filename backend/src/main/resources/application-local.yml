@@ -1,0 +1,6 @@
+# 로컬 개발 전용 설정 (deploy/compose.dev.yml 의 개발용 DB 와 짝). 운영 비밀값이 아님.
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:mariadb://localhost:${DB_PORT:3306}/called_shot}
+    username: ${DB_USERNAME:calledshot}
+    password: ${DB_PASSWORD:calledshot}
