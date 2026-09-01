@@ -1,0 +1,53 @@
+# ===== 비밀값 =====
+.env
+.env.*
+*.env
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# ===== 런타임 데이터 =====
+uploads/
+*.log
+backups/
+dumps/
+db-data/
+*.sql
+!/backend/src/main/resources/db/migration/*.sql
+!/backend/src/main/resources/db/seed/*.sql
+*.sql.gz
+*.sql.zip
+*.dump
+*.dump.gz
+*.sqlite
+*.sqlite3
+*.db
+*.db-shm
+*.db-wal
+*.bak
+*.backup
+
+# ===== 백엔드 (Gradle) =====
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+out/
+bin/
+
+# ===== 프론트엔드 (Node) =====
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# ===== IDE / OS =====
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
