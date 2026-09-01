@@ -1,0 +1,32 @@
+title = "Called Shot secret checks"
+
+[extend]
+useDefault = true
+
+# 운영에서는 환경변수로만 받는다. 로컬 개발용으로 공개된 이 값만 허용한다.
+[[allowlists]]
+description = "Documented local development JWT fixture"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(?:^|[\\/])backend[\\/]src[\\/]main[\\/]resources[\\/]application-local\.yml$''']
+regexTarget = "secret"
+regexes = ['''^Y2FsbGVkLXNob3QtbG9jYWwtZGV2ZWxvcG1lbnQtb25seS1rZXkhIQ==$''']
+
+# 테스트 디렉터리 전체를 제외하지 않고 확인한 두 가지 테스트 값만 허용한다.
+[[allowlists]]
+description = "Explicit JWT test fixtures in their test files"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(?:^|[\\/])backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]calledshot[\\/](?:global[\\/]security[\\/]JwtProviderTest|support[\\/]IntegrationTest|auth[\\/]social[\\/]SignedCookieAuthorizationRequestRepositoryTest)\.java$''']
+regexTarget = "secret"
+regexes = [
+  '''^Y2FsbGVkLXNob3QtdGVzdC1zZWNyZXQta2V5LTMyLWJ5dGVzISE=$''',
+  '''^YW5vdGhlci1zZWNyZXQta2V5LWZvci10ZXN0aW5nLW9ubHkhIQ==$''',
+]
+
+[[rules]]
+id = "called-shot-service-credential"
+description = "Literal credentials for the services used by Called Shot"
+regex = '''(?i)(?:KAKAO_REST_API_KEY|VITE_KAKAO_JS_KEY|PUBLIC_DATA_SERVICE_KEY|NAVER_CLIENT_SECRET|GOOGLE_CLIENT_SECRET|KAKAO_CLIENT_SECRET|MAIL_PASSWORD|DB_PASSWORD|JWT_SECRET)[ \t]*[:=][ \t]*["']?([a-z0-9_+/%=-]{16,})'''
+secretGroup = 1
+keywords = ["kakao", "public_data_service_key", "client_secret", "mail_password", "db_password", "jwt_secret"]

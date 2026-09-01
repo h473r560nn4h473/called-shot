@@ -31,6 +31,10 @@ db-data/
 *.bak
 *.backup
 
+# ===== 저장소에 포함하지 않는 일회성 자료 =====
+/tools/menu-bootstrap/
+/.security-local/
+
 # ===== 백엔드 (Gradle) =====
 .gradle/
 build/
