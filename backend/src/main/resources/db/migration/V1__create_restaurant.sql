@@ -1,0 +1,20 @@
+CREATE TABLE restaurant (
+    id                BIGINT       NOT NULL AUTO_INCREMENT,
+    source            VARCHAR(20)  NOT NULL,
+    source_id         VARCHAR(40)  NULL,
+    name              VARCHAR(100) NOT NULL,
+    food_group        VARCHAR(20)  NOT NULL,
+    category_name     VARCHAR(100) NOT NULL,
+    address           VARCHAR(200) NULL,
+    road_address      VARCHAR(200) NULL,
+    lat               DECIMAL(10, 7) NOT NULL,
+    lng               DECIMAL(10, 7) NOT NULL,
+    hidden            BOOLEAN      NOT NULL DEFAULT FALSE,
+    hidden_reason     VARCHAR(200) NULL,
+    updated_by_member BOOLEAN      NOT NULL DEFAULT FALSE,
+    created_at        DATETIME(6)  NOT NULL,
+    updated_at        DATETIME(6)  NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_restaurant_source (source, source_id),
+    INDEX idx_restaurant_lat_lng (lat, lng)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
