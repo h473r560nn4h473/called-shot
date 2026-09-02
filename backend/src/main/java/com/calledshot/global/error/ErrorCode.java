@@ -1,0 +1,35 @@
+package com.calledshot.global.error;
+
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+
+/** API 에러 코드. 응답의 code 값은 상수 이름 그대로 나간다. */
+@Getter
+@RequiredArgsConstructor
+public enum ErrorCode {
+
+	INVALID_INPUT(HttpStatus.BAD_REQUEST, "입력값이 올바르지 않습니다."),
+	NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 리소스를 찾을 수 없습니다."),
+	METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청 방식입니다."),
+	UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 콘텐츠 형식입니다."),
+	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."),
+
+	RESTAURANT_NOT_FOUND(HttpStatus.NOT_FOUND, "가게를 찾을 수 없습니다.");
+
+	private final HttpStatus status;
+	private final String message;
+
+	/** 상태 코드에 맞는 에러 코드. 없으면 4xx는 INVALID_INPUT 이고 그 외는 INTERNAL_ERROR. */
+	public static ErrorCode fromStatus(HttpStatusCode status) {
+		for (ErrorCode code : values()) {
+			if (code.status.value() == status.value()) {
+				return code;
+			}
+		}
+		return status.is4xxClientError() ? INVALID_INPUT : INTERNAL_ERROR;
+	}
+
+}

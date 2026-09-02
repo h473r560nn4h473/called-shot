@@ -4,3 +4,6 @@ spring:
     url: ${DB_URL:jdbc:mariadb://localhost:${DB_PORT:3306}/called_shot}
     username: ${DB_USERNAME:calledshot}
     password: ${DB_PASSWORD:calledshot}
+  flyway:
+    # 로컬에서만 샘플 가게 데이터(db/seed)를 함께 적용한다.
+    locations: classpath:db/migration,classpath:db/seed
