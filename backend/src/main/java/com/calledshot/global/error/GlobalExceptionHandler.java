@@ -1,12 +1,16 @@
 package com.calledshot.global.error;
 
+import java.util.List;
+
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -15,9 +19,31 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+	private static final String BINDING_FAILURE_MESSAGE = "형식이 올바르지 않습니다.";
+
 	@ExceptionHandler(BusinessException.class)
 	public ResponseEntity<ErrorResponse> handleBusiness(BusinessException e) {
 		return respond(e.getErrorCode(), ErrorResponse.of(e.getErrorCode(), e.getMessage()));
+	}
+
+	/** 요청 본문·쿼리 객체 검증 실패. 값의 형식 자체가 틀린 경우(숫자 자리에 문자 등)는 공통 문구로 알려준다. */
+	@ExceptionHandler(MethodArgumentNotValidException.class)
+	public ResponseEntity<ErrorResponse> handleNotValid(MethodArgumentNotValidException e) {
+		List<ErrorResponse.FieldError> fieldErrors = e.getBindingResult().getFieldErrors().stream()
+				.map(error -> new ErrorResponse.FieldError(error.getField(),
+						error.isBindingFailure() ? BINDING_FAILURE_MESSAGE : error.getDefaultMessage()))
+				.toList();
+		return respond(ErrorCode.INVALID_INPUT, ErrorResponse.of(ErrorCode.INVALID_INPUT, fieldErrors));
+	}
+
+	/** @RequestParam 등 메서드 파라미터에 직접 붙인 검증의 실패. */
+	@ExceptionHandler(HandlerMethodValidationException.class)
+	public ResponseEntity<ErrorResponse> handleMethodValidation(HandlerMethodValidationException e) {
+		List<ErrorResponse.FieldError> fieldErrors = e.getParameterValidationResults().stream()
+				.map(result -> new ErrorResponse.FieldError(result.getMethodParameter().getParameterName(),
+						result.getResolvableErrors().getFirst().getDefaultMessage()))
+				.toList();
+		return respond(ErrorCode.INVALID_INPUT, ErrorResponse.of(ErrorCode.INVALID_INPUT, fieldErrors));
 	}
 
 	@ExceptionHandler({

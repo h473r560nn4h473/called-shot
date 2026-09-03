@@ -2,6 +2,10 @@ package com.calledshot.global.error;
 
 import java.util.Map;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,6 +20,9 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/test")
 class ErrorTestController {
+
+	record SampleRequest(@NotBlank(message = "이름을 입력해 주세요.") String name) {
+	}
 
 	@GetMapping("/business")
 	void business() {
@@ -40,6 +47,15 @@ class ErrorTestController {
 	@GetMapping("/header")
 	String header(@RequestHeader("X-Test") String value) {
 		return value;
+	}
+
+	@PostMapping("/validate")
+	void validate(@Valid @RequestBody SampleRequest request) {
+	}
+
+	@GetMapping("/min")
+	int min(@RequestParam @Min(value = 1, message = "1 이상이어야 합니다.") int size) {
+		return size;
 	}
 
 	@GetMapping("/boom")

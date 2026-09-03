@@ -96,6 +96,26 @@ class GlobalExceptionHandlerTest {
 	}
 
 	@Test
+	void beanValidationFailureListsFieldErrors() throws Exception {
+		mockMvc.perform(post("/api/test/validate")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"name\":\"\"}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("name"))
+				.andExpect(jsonPath("$.fieldErrors[0].message").value("이름을 입력해 주세요."));
+	}
+
+	@Test
+	void requestParamValidationListsFieldErrors() throws Exception {
+		mockMvc.perform(get("/api/test/min").param("size", "0"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("size"))
+				.andExpect(jsonPath("$.fieldErrors[0].message").value("1 이상이어야 합니다."));
+	}
+
+	@Test
 	void unexpectedExceptionHidesDetails() throws Exception {
 		mockMvc.perform(get("/api/test/boom"))
 				.andExpect(status().isInternalServerError())
