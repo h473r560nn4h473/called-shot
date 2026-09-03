@@ -41,15 +41,10 @@ public class Menu extends BaseTimeEntity {
 	@Column(name = "created_by")
 	private Long createdBy;
 
-	@Getter(AccessLevel.NONE)
 	@Column(nullable = false)
 	private boolean hidden;
 
 	@Column(name = "deleted_at")
 	private LocalDateTime deletedAt;
-
-	public boolean isHidden() {
-		return hidden;
-	}
 
 }

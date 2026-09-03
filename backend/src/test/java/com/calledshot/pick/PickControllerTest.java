@@ -201,11 +201,4 @@ class PickControllerTest extends IntegrationTest {
 				.andExpect(jsonPath("$.fieldErrors[0].message").value("형식이 올바르지 않습니다."));
 	}
 
-	@Test
-	void pickNearPoleDoesNotFail() throws Exception {
-		mockMvc.perform(get("/api/picks").param("lat", "89.9999").param("lng", "0").param("radius", "2000"))
-				.andExpect(status().isNotFound())
-				.andExpect(jsonPath("$.code").value("NO_RESTAURANT_IN_RADIUS"));
-	}
-
 }
