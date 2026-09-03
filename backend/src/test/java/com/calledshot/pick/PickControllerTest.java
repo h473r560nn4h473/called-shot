@@ -152,6 +152,56 @@ class PickControllerTest extends IntegrationTest {
 	}
 
 	@Test
+	void invalidRadiusIs400WithFieldError() throws Exception {
+		pick("700")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("radius"))
+				.andExpect(jsonPath("$.fieldErrors[0].message").value("반경은 300, 500, 1000, 2000 중 하나여야 합니다."));
+	}
+
+	@Test
+	void malformedLatIs400WithFieldError() throws Exception {
+		mockMvc.perform(get("/api/picks").param("lat", "abc").param("lng", "126.9779").param("radius", "500"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("lat"))
+				.andExpect(jsonPath("$.fieldErrors[0].message").value("형식이 올바르지 않습니다."));
+	}
+
+	@Test
+	void outOfRangeLngIs400() throws Exception {
+		mockMvc.perform(get("/api/picks").param("lat", "37.5663").param("lng", "200").param("radius", "500"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("lng"))
+				.andExpect(jsonPath("$.fieldErrors[0].message").value("경도가 올바르지 않습니다."));
+	}
+
+	@Test
+	void missingParamsAre400() throws Exception {
+		mockMvc.perform(get("/api/picks"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.fieldErrors[*].field", containsInAnyOrder("lat", "lng", "radius")));
+	}
+
+	@Test
+	void onlyBarsNearbyIsNotFoundByDefault() throws Exception {
+		insertRestaurant("3010", "호프집", FoodGroup.BAR, 37.5665, USER_LNG);
+
+		pick("500")
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("NO_RESTAURANT_IN_RADIUS"));
+	}
+
+	@Test
+	void unknownGroupIs400WithFieldError() throws Exception {
+		pick("500", "groups", "PIZZA")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("groups"))
+				.andExpect(jsonPath("$.fieldErrors[0].message").value("형식이 올바르지 않습니다."));
+	}
+
+	@Test
 	void pickNearPoleDoesNotFail() throws Exception {
 		mockMvc.perform(get("/api/picks").param("lat", "89.9999").param("lng", "0").param("radius", "2000"))
 				.andExpect(status().isNotFound())
