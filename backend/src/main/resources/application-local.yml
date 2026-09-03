@@ -1,9 +1,11 @@
 # 로컬 개발 전용 설정 (deploy/compose.dev.yml 의 개발용 DB 와 짝). 운영 비밀값이 아님.
+# 운영용 환경변수(DB_URL 등)는 일부러 읽지 않는다. 프로파일 지정을 잊어도 샘플 데이터가 실제 DB에 들어가지 않게 하기 위해서다.
 spring:
   datasource:
-    url: ${DB_URL:jdbc:mariadb://localhost:${DB_PORT:3306}/called_shot}
-    username: ${DB_USERNAME:calledshot}
-    password: ${DB_PASSWORD:calledshot}
+    url: jdbc:mariadb://localhost:${DB_PORT:3306}/called_shot
+    username: calledshot
+    password: calledshot
   flyway:
     # 로컬에서만 샘플 가게 데이터(db/seed)를 함께 적용한다.
+    # 한 번 적용된 DB는 이후에도 이 위치가 있어야 Flyway 검증을 통과한다.
     locations: classpath:db/migration,classpath:db/seed
