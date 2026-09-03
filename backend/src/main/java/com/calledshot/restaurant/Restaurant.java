@@ -16,6 +16,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import com.calledshot.global.entity.BaseTimeEntity;
+import com.calledshot.global.geo.GeoPoint;
 
 @Getter
 @Entity
@@ -66,5 +67,9 @@ public class Restaurant extends BaseTimeEntity {
 	/** 회원 제보로 고친 적 있으면 다시 가져올 때 이름·종류·주소·좌표를 덮어쓰지 않는다. */
 	@Column(name = "updated_by_member", nullable = false)
 	private boolean updatedByMember;
+
+	public GeoPoint point() {
+		return new GeoPoint(lat.doubleValue(), lng.doubleValue());
+	}
 
 }
