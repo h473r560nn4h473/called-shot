@@ -10,6 +10,16 @@ spring:
   flyway:
     locations: classpath:db/migration
 
+public-data:
+  base-url: https://apis.data.go.kr/B553077/api/open/sdsc2
+  # 공공데이터포털 소상공인 상가(상권)정보 인증키(디코딩 키). 가게 가져오기에만 쓴다.
+  service-key: ${PUBLIC_DATA_SERVICE_KEY:}
+
+kakao:
+  base-url: https://dapi.kakao.com
+  # 비어 있으면 카카오 연동을 끄고 DB 데이터만 쓴다.
+  rest-api-key: ${KAKAO_REST_API_KEY:}
+
 management:
   endpoints:
     web:
