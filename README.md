@@ -25,6 +25,27 @@ cd backend
 ./gradlew bootRun
 ```
 
+키는 `backend/.env` 파일에 아래처럼 넣는다(이 파일은 git에 올라가지 않는다). 키가 없어도 로컬 샘플 가게 데이터로 동작한다.
+
+```properties
+# 공공데이터포털 소상공인 상가(상권)정보 인증키(디코딩 키). 가게 가져오기에 쓴다.
+PUBLIC_DATA_SERVICE_KEY=발급받은_인증키
+```
+
+### 가게 데이터
+
+가게 정보는 소상공인시장진흥공단 상가(상권)정보에서 음식점과 편의점을 시·도 단위로 가져온다. 웹 요청으로는 돌지 않고, 실행 옵션을 주면 가져온 뒤 서버가 끝난다.
+
+```bash
+cd backend
+# 전국(처음 한 번, 시간이 걸린다)
+./gradlew bootRun --args='--calledshot.import-stores=all'
+# 시도코드를 골라서(예: 서울 11, 부산 26). 중간에 끊겼으면 --calledshot.import-resume 으로 끊긴 쪽부터 이어 받는다.
+./gradlew bootRun --args='--calledshot.import-stores=11,26 --calledshot.import-resume'
+```
+
+다시 가져와도 관리자가 숨긴 가게(폐업 등)는 숨긴 채로 두고, 회원 제보로 고친 이름·종류·주소는 덮어쓰지 않는다. 진행 기록은 `public_data_import` 표에 남는다.
+
 - API 문서: http://localhost:8080/api/swagger-ui.html
 - 서버 상태: http://localhost:8080/api/actuator/health
 
