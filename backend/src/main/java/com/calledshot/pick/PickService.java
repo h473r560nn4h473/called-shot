@@ -1,9 +1,7 @@
 package com.calledshot.pick;
 
-import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Set;
 import java.util.random.RandomGenerator;
 
 import lombok.RequiredArgsConstructor;
@@ -14,13 +12,13 @@ import org.springframework.transaction.annotation.Transactional;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
 import com.calledshot.global.geo.GeoPoint;
-import com.calledshot.global.geo.Rect;
 import com.calledshot.menu.Menu;
 import com.calledshot.menu.MenuRepository;
 import com.calledshot.pick.dto.PickRequest;
 import com.calledshot.pick.dto.PickResponse;
 import com.calledshot.restaurant.FoodGroup;
 import com.calledshot.restaurant.Restaurant;
+import com.calledshot.restaurant.RestaurantFinder;
 import com.calledshot.restaurant.RestaurantPoint;
 import com.calledshot.restaurant.RestaurantRepository;
 
@@ -29,6 +27,7 @@ import com.calledshot.restaurant.RestaurantRepository;
 @RequiredArgsConstructor
 public class PickService {
 
+	private final RestaurantFinder restaurantFinder;
 	private final RestaurantRepository restaurantRepository;
 	private final MenuRepository menuRepository;
 	private final PickLogRepository pickLogRepository;
@@ -39,7 +38,8 @@ public class PickService {
 	public PickResponse pick(PickRequest request) {
 		GeoPoint user = new GeoPoint(request.lat(), request.lng());
 		int radius = request.radius();
-		List<RestaurantPoint> candidates = findCandidates(user, radius, request.groupsOrDefault());
+		List<RestaurantPoint> candidates = filterCandidates(
+				restaurantFinder.findNearby(user, radius, request.groupsOrDefault()), user, radius);
 		if (candidates.isEmpty()) {
 			throw new BusinessException(ErrorCode.NO_RESTAURANT_IN_RADIUS);
 		}
@@ -62,13 +62,9 @@ public class PickService {
 				Math.round(user.distanceTo(chosen.point())));
 	}
 
-	// 사각형으로 DB에서 먼저 좁힌 뒤 실제 거리로 걸러낸다. 같은 조건이면 같은 순서가 되도록 id로 정렬한다.
-	private List<RestaurantPoint> findCandidates(GeoPoint user, int radius, Set<FoodGroup> groups) {
-		Rect rect = Rect.around(user, radius);
-		return restaurantRepository.findPoints(groups,
-						BigDecimal.valueOf(rect.minLat()), BigDecimal.valueOf(rect.maxLat()),
-						BigDecimal.valueOf(rect.minLng()), BigDecimal.valueOf(rect.maxLng()))
-				.stream()
+	// 네모로 찾은 후보를 실제 거리로 한 번 더 거른다. 같은 조건이면 같은 순서가 되도록 id로 정렬한다.
+	private List<RestaurantPoint> filterCandidates(List<RestaurantPoint> nearby, GeoPoint user, int radius) {
+		return nearby.stream()
 				.filter(candidate -> user.distanceTo(candidate.point()) <= radius)
 				.sorted(Comparator.comparing(RestaurantPoint::id))
 				.toList();
