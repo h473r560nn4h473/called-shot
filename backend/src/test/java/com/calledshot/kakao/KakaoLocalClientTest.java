@@ -9,6 +9,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import java.net.SocketTimeoutException;
@@ -17,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
@@ -116,11 +118,27 @@ class KakaoLocalClientTest {
 	}
 
 	@Test
+	void unauthorizedBecomesKakaoApiException() {
+		server.expect(requestTo(startsWith(ADDRESS_URL))).andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+
+		assertThatThrownBy(() -> client.findAddress("주소")).isInstanceOf(KakaoApiException.class);
+	}
+
+	@Test
 	void ioFailureBecomesKakaoApiException() {
 		server.expect(requestTo(startsWith(ADDRESS_URL)))
 				.andRespond(withException(new SocketTimeoutException("Read timed out")));
 
 		assertThatThrownBy(() -> client.findAddress("주소")).isInstanceOf(KakaoApiException.class);
+	}
+
+	@Test
+	void failureMessageIncludesStatus() {
+		server.expect(requestTo(startsWith(ADDRESS_URL))).andRespond(withStatus(HttpStatus.FORBIDDEN));
+
+		assertThatThrownBy(() -> client.findAddress("주소"))
+				.isInstanceOf(KakaoApiException.class)
+				.hasMessageContaining("403");
 	}
 
 }
