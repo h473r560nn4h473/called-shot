@@ -8,10 +8,10 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -154,9 +154,9 @@ public class StoreImporter {
 		}
 	}
 
+	/** 같은 쪽에 같은 상가업소번호가 두 번 오면 뒤의 것만 저장하고 앞의 것은 버린 것으로 센다. */
 	private Counts save(List<StoreRow> rows) {
-		List<Object[]> batch = new ArrayList<>();
-		List<String> sourceIds = new ArrayList<>();
+		Map<String, Object[]> batch = new LinkedHashMap<>();
 		int skipped = 0;
 		int fallback = 0;
 		Timestamp now = Timestamp.valueOf(LocalDateTime.now(clock));
@@ -171,8 +171,7 @@ public class StoreImporter {
 			if (mapping.get().fallback()) {
 				fallback++;
 			}
-			sourceIds.add(row.sourceId());
-			batch.add(new Object[] {
+			Object[] previous = batch.put(row.sourceId(), new Object[] {
 					row.sourceId(),
 					cut(row.fullName(), 100),
 					mapping.get().group().name(),
@@ -183,21 +182,23 @@ public class StoreImporter {
 					toCoordinate(row.lng()),
 					now,
 					now});
+			if (previous != null) {
+				skipped++;
+			}
 		}
 		if (batch.isEmpty()) {
 			return new Counts(0, 0, skipped, fallback);
 		}
-		int existing = countExisting(sourceIds);
-		namedJdbc.getJdbcTemplate().batchUpdate(UPSERT, batch);
+		int existing = countExisting(batch.keySet());
+		namedJdbc.getJdbcTemplate().batchUpdate(UPSERT, new ArrayList<>(batch.values()));
 		return new Counts(batch.size() - existing, existing, skipped, fallback);
 	}
 
 	// 넣음·바꿈을 나눠 세려고 저장 전에 이미 있는 가게 수를 센다.
-	private int countExisting(List<String> sourceIds) {
-		Set<String> unique = new HashSet<>(sourceIds);
+	private int countExisting(Collection<String> sourceIds) {
 		Integer count = namedJdbc.queryForObject(
 				"SELECT COUNT(*) FROM restaurant WHERE source = 'PUBLIC_DATA' AND source_id IN (:ids)",
-				new MapSqlParameterSource("ids", unique), Integer.class);
+				new MapSqlParameterSource("ids", sourceIds), Integer.class);
 		return count == null ? 0 : count;
 	}
 
