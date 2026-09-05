@@ -25,11 +25,13 @@ cd backend
 ./gradlew bootRun
 ```
 
-키는 `backend/.env` 파일에 아래처럼 넣는다(이 파일은 git에 올라가지 않는다). 키가 없어도 로컬 샘플 가게 데이터로 동작한다.
+키는 `backend/.env` 파일에 아래처럼 넣는다(이 파일은 git에 올라가지 않는다). 둘 다 없어도 로컬 샘플 가게 데이터로 동작한다.
 
 ```properties
 # 공공데이터포털 소상공인 상가(상권)정보 인증키(디코딩 키). 가게 가져오기에 쓴다.
 PUBLIC_DATA_SERVICE_KEY=발급받은_인증키
+# 카카오 REST API 키. 주소·장소 이름으로 위치 찾기에 쓴다(결과는 저장하지 않는다).
+KAKAO_REST_API_KEY=발급받은_REST_API_키
 ```
 
 ### 가게 데이터
