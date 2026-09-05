@@ -13,6 +13,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,12 +21,16 @@ import org.springframework.transaction.annotation.Transactional;
 import com.calledshot.TestcontainersConfiguration;
 import com.calledshot.restaurant.FoodGroup;
 
-/** 실제 MariaDB(Testcontainers)로 앱 전체를 띄우는 테스트의 공통 설정. 각 테스트는 끝나면 롤백된다. */
+/**
+ * 실제 MariaDB(Testcontainers)로 앱 전체를 띄우는 테스트의 공통 설정. 각 테스트는 끝나면 롤백된다.
+ * 카카오·공공데이터 키는 환경변수와 상관없이 비워 둔다(카카오 연동이 필요한 테스트는 KakaoEnabledTest가 다시 켠다).
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration.class)
 @Transactional
+@TestPropertySource(properties = {"kakao.rest-api-key=", "public-data.service-key="})
 public abstract class IntegrationTest {
 
 	@Autowired
