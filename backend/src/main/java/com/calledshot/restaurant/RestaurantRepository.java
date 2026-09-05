@@ -11,6 +11,20 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface RestaurantRepository extends JpaRepository<Restaurant, Long>, JpaSpecificationExecutor<Restaurant> {
 
+	/**
+	 * 네모 안에서 이름에 검색어가 들어간 가게를 가까운 순으로 limit 개. 가까운 순은 경도 간격을 위도에 맞게 줄인
+	 * 평면 거리로 어림한다. pattern 은 %·_ 를 걸러 낸 LIKE 패턴이다.
+	 */
+	@Query(value = """
+			SELECT * FROM restaurant
+			WHERE hidden = FALSE AND name LIKE :pattern
+			  AND lat BETWEEN :minLat AND :maxLat AND lng BETWEEN :minLng AND :maxLng
+			ORDER BY POW(lat - :lat, 2) + POW((lng - :lng) * :lngScale, 2), id
+			LIMIT :limit
+			""", nativeQuery = true)
+	List<Restaurant> searchNearest(String pattern, BigDecimal minLat, BigDecimal maxLat, BigDecimal minLng,
+			BigDecimal maxLng, double lat, double lng, double lngScale, int limit);
+
 	/** 뽑기 후보는 id 와 좌표만 읽는다(반경이 넓으면 수천 곳이라 엔티티로 다 읽지 않는다). */
 	@Query("""
 			SELECT new com.calledshot.restaurant.RestaurantPoint(r.id, r.lat, r.lng) FROM Restaurant r

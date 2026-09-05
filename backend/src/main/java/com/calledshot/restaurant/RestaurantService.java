@@ -1,5 +1,7 @@
 package com.calledshot.restaurant;
 
+import java.util.List;
+
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Service;
@@ -7,23 +9,35 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
+import com.calledshot.global.geo.GeoPoint;
 import com.calledshot.menu.MenuRepository;
 import com.calledshot.restaurant.dto.RestaurantDetail;
+import com.calledshot.restaurant.dto.RestaurantSearchRequest;
+import com.calledshot.restaurant.dto.RestaurantSummary;
 
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 public class RestaurantService {
 
 	private final RestaurantRepository restaurantRepository;
 	private final MenuRepository menuRepository;
+	private final RestaurantFinder restaurantFinder;
 
+	@Transactional(readOnly = true)
 	public RestaurantDetail getDetail(Long id) {
 		Restaurant restaurant = restaurantRepository.findById(id)
 				.filter(found -> !found.isHidden())
 				.orElseThrow(() -> new BusinessException(ErrorCode.RESTAURANT_NOT_FOUND));
 		return RestaurantDetail.of(restaurant,
 				menuRepository.findByRestaurantIdAndHiddenFalseAndDeletedAtIsNullOrderByIdAsc(id));
+	}
+
+	@Transactional(readOnly = true)
+	public List<RestaurantSummary> search(RestaurantSearchRequest request) {
+		GeoPoint near = new GeoPoint(request.lat(), request.lng());
+		return restaurantFinder.search(request.query(), near).stream()
+				.map(restaurant -> RestaurantSummary.of(restaurant, near))
+				.toList();
 	}
 
 }
