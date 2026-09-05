@@ -19,7 +19,8 @@ public enum ErrorCode {
 
 	RESTAURANT_NOT_FOUND(HttpStatus.NOT_FOUND, "가게를 찾을 수 없습니다."),
 	NO_RESTAURANT_IN_RADIUS(HttpStatus.NOT_FOUND, "반경 안에 음식점이 없습니다."),
-	EXTERNAL_API_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "지도 서비스에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.");
+	EXTERNAL_API_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "지도 서비스에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요."),
+	ADDRESS_NOT_FOUND(HttpStatus.BAD_REQUEST, "주소나 장소를 찾을 수 없습니다.");
 
 	private final HttpStatus status;
 	private final String message;
