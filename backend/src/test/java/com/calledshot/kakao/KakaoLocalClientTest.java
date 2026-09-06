@@ -141,4 +141,29 @@ class KakaoLocalClientTest {
 				.hasMessageContaining("403");
 	}
 
+	@Test
+	void emptyBodyBecomesKakaoApiException() {
+		server.expect(requestTo(startsWith(ADDRESS_URL))).andRespond(withSuccess("", MediaType.APPLICATION_JSON));
+
+		assertThatThrownBy(() -> client.findAddress("주소")).isInstanceOf(KakaoApiException.class);
+	}
+
+	@Test
+	void missingDocumentsBecomesKakaoApiException() {
+		server.expect(requestTo(startsWith(KEYWORD_URL)))
+				.andRespond(withSuccess("{\"meta\": {\"is_end\": true}}", MediaType.APPLICATION_JSON));
+
+		assertThatThrownBy(() -> client.findPlace("문래")).isInstanceOf(KakaoApiException.class);
+	}
+
+	@Test
+	void blankCoordinateBecomesKakaoApiException() {
+		server.expect(requestTo(startsWith(ADDRESS_URL)))
+				.andRespond(withSuccess("""
+						{"meta": {"is_end": true}, "documents": [{"address_name": "주소", "x": "", "y": "37.5"}]}
+						""", MediaType.APPLICATION_JSON));
+
+		assertThatThrownBy(() -> client.findAddress("주소")).isInstanceOf(KakaoApiException.class);
+	}
+
 }

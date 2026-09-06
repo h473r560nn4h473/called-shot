@@ -17,8 +17,8 @@ import org.springframework.web.util.UriBuilder;
 import com.calledshot.global.geo.GeoPoint;
 
 /**
- * 카카오 로컬 API 로 주소·장소 이름을 좌표로 바꾼다. 결과는 저장하지 않는다. HTTP 호출 실패(오류 응답·연결 실패·
- * 타임아웃)는 KakaoApiException 하나로 알리고 원인은 서버 로그에 남긴다(잘못된 키나 권한 문제를 장애와 구분하기 위해).
+ * 카카오 로컬 API 로 주소·장소 이름을 좌표로 바꾼다. 결과는 저장하지 않는다. HTTP 호출 실패(오류 응답·연결 실패·타임아웃)와 예상과 다른 응답 형식은
+ * KakaoApiException 하나로 알리고 원인은 서버 로그에 남긴다(잘못된 키나 권한 문제를 장애와 구분하기 위해).
  */
 @Slf4j
 @Component
@@ -55,10 +55,17 @@ public class KakaoLocalClient {
 	}
 
 	private KakaoSearchResponse get(Function<UriBuilder, URI> uri) {
-		return restClient.get().uri(uri).retrieve().body(KakaoSearchResponse.class);
+		KakaoSearchResponse response = restClient.get().uri(uri).retrieve().body(KakaoSearchResponse.class);
+		if (response == null) {
+			throw new IllegalStateException("응답 본문이 비어 있음");
+		}
+		return response;
 	}
 
 	private List<KakaoSearchResponse.Document> documents(KakaoSearchResponse response) {
+		if (response.documents() == null) {
+			throw new IllegalStateException("documents 없음");
+		}
 		return response.documents();
 	}
 
@@ -72,6 +79,10 @@ public class KakaoLocalClient {
 		}
 		catch (RestClientException e) {
 			throw fail("카카오 로컬 API 호출 실패: " + e.getMessage(), e);
+		}
+		catch (IllegalStateException | NumberFormatException e) {
+			// 빈 본문·빠진 필드·숫자가 아닌 좌표 등 응답을 해석할 수 없는 경우
+			throw fail("카카오 응답 형식 오류: " + e.getMessage(), e);
 		}
 	}
 
