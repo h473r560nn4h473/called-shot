@@ -9,6 +9,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import java.net.SocketTimeoutException;
@@ -17,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
@@ -116,9 +118,50 @@ class KakaoLocalClientTest {
 	}
 
 	@Test
+	void unauthorizedBecomesKakaoApiException() {
+		server.expect(requestTo(startsWith(ADDRESS_URL))).andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+
+		assertThatThrownBy(() -> client.findAddress("주소")).isInstanceOf(KakaoApiException.class);
+	}
+
+	@Test
 	void ioFailureBecomesKakaoApiException() {
 		server.expect(requestTo(startsWith(ADDRESS_URL)))
 				.andRespond(withException(new SocketTimeoutException("Read timed out")));
+
+		assertThatThrownBy(() -> client.findAddress("주소")).isInstanceOf(KakaoApiException.class);
+	}
+
+	@Test
+	void failureMessageIncludesStatus() {
+		server.expect(requestTo(startsWith(ADDRESS_URL))).andRespond(withStatus(HttpStatus.FORBIDDEN));
+
+		assertThatThrownBy(() -> client.findAddress("주소"))
+				.isInstanceOf(KakaoApiException.class)
+				.hasMessageContaining("403");
+	}
+
+	@Test
+	void emptyBodyBecomesKakaoApiException() {
+		server.expect(requestTo(startsWith(ADDRESS_URL))).andRespond(withSuccess("", MediaType.APPLICATION_JSON));
+
+		assertThatThrownBy(() -> client.findAddress("주소")).isInstanceOf(KakaoApiException.class);
+	}
+
+	@Test
+	void missingDocumentsBecomesKakaoApiException() {
+		server.expect(requestTo(startsWith(KEYWORD_URL)))
+				.andRespond(withSuccess("{\"meta\": {\"is_end\": true}}", MediaType.APPLICATION_JSON));
+
+		assertThatThrownBy(() -> client.findPlace("문래")).isInstanceOf(KakaoApiException.class);
+	}
+
+	@Test
+	void blankCoordinateBecomesKakaoApiException() {
+		server.expect(requestTo(startsWith(ADDRESS_URL)))
+				.andRespond(withSuccess("""
+						{"meta": {"is_end": true}, "documents": [{"address_name": "주소", "x": "", "y": "37.5"}]}
+						""", MediaType.APPLICATION_JSON));
 
 		assertThatThrownBy(() -> client.findAddress("주소")).isInstanceOf(KakaoApiException.class);
 	}

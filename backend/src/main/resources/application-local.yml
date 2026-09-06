@@ -2,7 +2,7 @@
 # 운영용 환경변수(DB_URL 등)는 일부러 읽지 않는다. 프로파일 지정을 잊어도 샘플 데이터가 실제 DB에 들어가지 않게 하기 위해서다.
 spring:
   config:
-    # backend/.env 가 있으면 읽는다(카카오 키 등 비밀값이며 git에 올리지 않음).
+    # 실행 폴더의 .env 를 읽는다. bootRun은 backend/ 에서 실행되므로 backend/.env (인증키 등 비밀값이며 git에 올리지 않음).
     import: optional:file:.env[.properties]
   datasource:
     url: jdbc:mariadb://localhost:${DB_PORT:3306}/called_shot

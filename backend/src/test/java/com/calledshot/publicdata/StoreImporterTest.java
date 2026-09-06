@@ -135,6 +135,18 @@ class StoreImporterTest extends IntegrationTest {
 	}
 
 	@Test
+	void duplicateRowsInOnePageAreSavedOnce() {
+		when(publicDataClient.fetch("11", StoreKind.FOOD, 1)).thenReturn(page(1, 2,
+				korean("K1", "옛 이름"), korean("K1", "새 이름")));
+
+		ImportSummary summary = storeImporter.run(List.of("11"), false);
+
+		assertThat(summary.inserted()).isEqualTo(1);
+		assertThat(summary.skipped()).isEqualTo(1);
+		assertThat(restaurant("K1")).containsEntry("name", "새 이름");
+	}
+
+	@Test
 	void unknownFoodCodeCountsAsFallback() {
 		when(publicDataClient.fetch("11", StoreKind.FOOD, 1)).thenReturn(page(1, 1,
 				row("E1", "새 업종", null, "I299", "I29999", 37.5663)));
