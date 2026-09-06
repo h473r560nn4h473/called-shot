@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.calledshot.global.config.AppProperties;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
+import com.calledshot.user.dto.MeResponse;
 import com.calledshot.user.dto.SignupRequest;
 import com.calledshot.user.dto.SignupResponse;
 
@@ -46,6 +47,15 @@ public class UserService {
 			throw new BusinessException(
 					userRepository.existsByEmail(email) ? ErrorCode.DUPLICATE_EMAIL : ErrorCode.DUPLICATE_NICKNAME);
 		}
+	}
+
+	/** 토큰은 아직 유효해도 그 사이 탈퇴·정지됐을 수 있으므로 DB의 현재 상태를 다시 확인한다. */
+	@Transactional(readOnly = true)
+	public MeResponse getMe(Long userId) {
+		return userRepository.findById(userId)
+				.filter(User::isActive)
+				.map(MeResponse::from)
+				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
 	}
 
 	@Transactional(readOnly = true)

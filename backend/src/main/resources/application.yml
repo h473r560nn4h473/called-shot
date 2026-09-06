@@ -19,6 +19,10 @@ app:
   # 이 이메일로 가입한 계정은 관리자(ADMIN)가 된다.
   admin-email: ${ADMIN_EMAIL:}
 
+jwt:
+  access-token-ttl: 30m
+  refresh-token-ttl: 14d
+
 kakao:
   base-url: https://dapi.kakao.com
   # 비어 있으면 카카오 연동을 끄고 DB 데이터만 쓴다.

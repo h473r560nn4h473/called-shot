@@ -5,6 +5,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -13,7 +14,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.calledshot.global.security.AuthUser;
 import com.calledshot.user.dto.ExistsResponse;
+import com.calledshot.user.dto.MeResponse;
 import com.calledshot.user.dto.SignupRequest;
 import com.calledshot.user.dto.SignupResponse;
 
@@ -28,6 +31,11 @@ public class UserController {
 	@ResponseStatus(HttpStatus.CREATED)
 	public SignupResponse signUp(@Valid @RequestBody SignupRequest request) {
 		return userService.signUp(request);
+	}
+
+	@GetMapping("/me")
+	public MeResponse me(@AuthenticationPrincipal AuthUser authUser) {
+		return userService.getMe(authUser.id());
 	}
 
 	/** 가입 화면에서 이메일·닉네임 중복을 미리 확인한다. */
