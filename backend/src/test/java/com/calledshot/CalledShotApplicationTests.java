@@ -20,11 +20,11 @@ class CalledShotApplicationTests extends IntegrationTest {
 	}
 
 	@Test
-	void unknownApiPathIsJsonNotFound() throws Exception {
+	void unknownApiPathWithoutLoginIs401Json() throws Exception {
 		mockMvc.perform(get("/api/nope"))
-				.andExpect(status().isNotFound())
+				.andExpect(status().isUnauthorized())
 				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-				.andExpect(jsonPath("$.code").value("NOT_FOUND"));
+				.andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
 	}
 
 	@Test

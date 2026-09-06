@@ -15,12 +15,17 @@ public enum ErrorCode {
 	NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 리소스를 찾을 수 없습니다."),
 	METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청 방식입니다."),
 	UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 콘텐츠 형식입니다."),
+	UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
+	FORBIDDEN(HttpStatus.FORBIDDEN, "권한이 없습니다."),
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."),
 
 	RESTAURANT_NOT_FOUND(HttpStatus.NOT_FOUND, "가게를 찾을 수 없습니다."),
 	NO_RESTAURANT_IN_RADIUS(HttpStatus.NOT_FOUND, "반경 안에 음식점이 없습니다."),
 	EXTERNAL_API_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "지도 서비스에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요."),
-	ADDRESS_NOT_FOUND(HttpStatus.BAD_REQUEST, "주소나 장소를 찾을 수 없습니다.");
+	ADDRESS_NOT_FOUND(HttpStatus.BAD_REQUEST, "주소나 장소를 찾을 수 없습니다."),
+
+	DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 가입된 이메일입니다."),
+	DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다.");
 
 	private final HttpStatus status;
 	private final String message;
