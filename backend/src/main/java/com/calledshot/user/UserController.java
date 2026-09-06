@@ -1,0 +1,40 @@
+package com.calledshot.user;
+
+import jakarta.validation.Valid;
+
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.calledshot.user.dto.ExistsResponse;
+import com.calledshot.user.dto.SignupRequest;
+import com.calledshot.user.dto.SignupResponse;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api/users")
+public class UserController {
+
+	private final UserService userService;
+
+	@PostMapping
+	@ResponseStatus(HttpStatus.CREATED)
+	public SignupResponse signUp(@Valid @RequestBody SignupRequest request) {
+		return userService.signUp(request);
+	}
+
+	/** 가입 화면에서 이메일·닉네임 중복을 미리 확인한다. */
+	@GetMapping("/exists")
+	public ExistsResponse exists(@RequestParam(required = false) String email,
+			@RequestParam(required = false) String nickname) {
+		return new ExistsResponse(userService.exists(email, nickname));
+	}
+
+}

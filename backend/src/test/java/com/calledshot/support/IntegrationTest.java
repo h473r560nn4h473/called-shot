@@ -30,7 +30,7 @@ import com.calledshot.restaurant.FoodGroup;
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration.class)
 @Transactional
-@TestPropertySource(properties = {"kakao.rest-api-key=", "public-data.service-key="})
+@TestPropertySource(properties = {"kakao.rest-api-key=", "app.admin-email=admin@calledshot.test"})
 public abstract class IntegrationTest {
 
 	@Autowired
