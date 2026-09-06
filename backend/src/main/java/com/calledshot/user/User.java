@@ -65,4 +65,17 @@ public class User extends BaseTimeEntity {
 		return status == UserStatus.ACTIVE;
 	}
 
+	/** 정지 상태이고 정지 기한이 아직 지나지 않았는가. 기한이 없으면 무기한 정지로 본다. */
+	public boolean isSuspendedAt(LocalDateTime now) {
+		return status == UserStatus.SUSPENDED && (suspendedUntil == null || suspendedUntil.isAfter(now));
+	}
+
+	/** 정지 기한이 지났으면 다시 활동 상태로 돌린다. */
+	public void liftExpiredSuspension(LocalDateTime now) {
+		if (status == UserStatus.SUSPENDED && !isSuspendedAt(now)) {
+			status = UserStatus.ACTIVE;
+			suspendedUntil = null;
+		}
+	}
+
 }

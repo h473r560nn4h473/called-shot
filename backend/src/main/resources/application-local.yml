@@ -12,3 +12,7 @@ spring:
     # 로컬에서만 샘플 가게 데이터(db/seed)를 함께 적용한다.
     # 한 번 적용된 DB는 이후에도 이 위치가 있어야 Flyway 검증을 통과한다.
     locations: classpath:db/migration,classpath:db/seed
+
+jwt:
+  # 로컬 개발 전용 서명 키(운영에서는 환경변수 JWT_SECRET 으로 따로 넣는다).
+  secret: Y2FsbGVkLXNob3QtbG9jYWwtZGV2ZWxvcG1lbnQtb25seS1rZXkhIQ==

@@ -35,7 +35,7 @@ public class PickService {
 
 	/** 메뉴가 없는 가게면 "물"을 메뉴로 주고 편의점이면 흔한 상품 종류 하나를 준다. */
 	@Transactional
-	public PickResponse pick(PickRequest request) {
+	public PickResponse pick(PickRequest request, Long userId) {
 		GeoPoint user = new GeoPoint(request.lat(), request.lng());
 		int radius = request.radius();
 		List<RestaurantPoint> candidates = filterCandidates(
@@ -57,7 +57,7 @@ public class PickService {
 			menu = chosenMenu == null ? PickResponse.MenuItem.water() : PickResponse.MenuItem.from(chosenMenu);
 			menuId = chosenMenu == null ? null : chosenMenu.getId();
 		}
-		pickLogRepository.save(PickLog.of(chosen.getId(), menuId, null, radius));
+		pickLogRepository.save(PickLog.of(chosen.getId(), menuId, userId, radius));
 		return new PickResponse(PickResponse.RestaurantItem.from(chosen), menu,
 				Math.round(user.distanceTo(chosen.point())));
 	}

@@ -1,25 +1,34 @@
 package com.calledshot.support;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.random.RandomGenerator;
 
+import jakarta.persistence.EntityManager;
+
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.calledshot.TestcontainersConfiguration;
 import com.calledshot.restaurant.FoodGroup;
+import com.jayway.jsonpath.JsonPath;
 
 /**
  * 실제 MariaDB(Testcontainers)로 앱 전체를 띄우는 테스트의 공통 설정. 각 테스트는 끝나면 롤백된다.
@@ -28,9 +37,13 @@ import com.calledshot.restaurant.FoodGroup;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, TestClockConfig.class})
 @Transactional
-@TestPropertySource(properties = {"kakao.rest-api-key=", "app.admin-email=admin@calledshot.test"})
+@TestPropertySource(properties = {
+		"kakao.rest-api-key=",
+		"public-data.service-key=",
+		"app.admin-email=admin@calledshot.test",
+		"jwt.secret=Y2FsbGVkLXNob3QtdGVzdC1zZWNyZXQta2V5LTMyLWJ5dGVzISE="})
 public abstract class IntegrationTest {
 
 	@Autowired
@@ -41,6 +54,49 @@ public abstract class IntegrationTest {
 
 	@MockitoBean
 	protected RandomGenerator randomGenerator;
+
+	@Autowired
+	protected MutableClock clock;
+
+	@Autowired
+	protected EntityManager entityManager;
+
+	/**
+	 * 테스트 트랜잭션 안에서는 JPA가 한 번 읽은 엔티티를 기억해 둔다. JdbcTemplate으로 DB를 직접 바꾼 뒤에는
+	 * 이 기억을 비워야 다음 조회가 바뀐 값을 읽는다.
+	 */
+	protected void clearPersistenceContext() {
+		entityManager.flush();
+		entityManager.clear();
+	}
+
+	// 시계는 테스트끼리 공유되므로 앞 테스트에서 흘려보낸 시간이 남지 않게 매번 되돌린다.
+	@BeforeEach
+	void resetClock() {
+		clock.setInstant(Instant.now());
+	}
+
+	/** 비밀번호 password1 로 가입하고 회원 id를 돌려준다. */
+	protected long signUp(String email, String nickname) throws Exception {
+		String body = mockMvc.perform(post("/api/users")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"email\": \"%s\", \"password\": \"password1\", \"nickname\": \"%s\"}"
+								.formatted(email, nickname)))
+				.andReturn().getResponse().getContentAsString();
+		return ((Number) JsonPath.read(body, "$.id")).longValue();
+	}
+
+	protected ResultActions login(String email, String password) throws Exception {
+		return mockMvc.perform(post("/api/auth/login")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"email\": \"%s\", \"password\": \"%s\"}".formatted(email, password)));
+	}
+
+	/** password1 로 로그인해 받은 Access 토큰. */
+	protected String accessTokenFor(String email) throws Exception {
+		String body = login(email, "password1").andReturn().getResponse().getContentAsString();
+		return JsonPath.read(body, "$.accessToken");
+	}
 
 	/** 공공데이터에서 가져온 한식 가게처럼 넣는다. */
 	protected long insertRestaurant(String sourceId, String name, String categoryName, double lat, double lng) {
