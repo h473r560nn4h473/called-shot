@@ -6,7 +6,9 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -17,8 +19,11 @@ import org.springframework.web.bind.annotation.RestController;
 import com.calledshot.global.security.AuthUser;
 import com.calledshot.user.dto.ExistsResponse;
 import com.calledshot.user.dto.MeResponse;
+import com.calledshot.user.dto.NicknameChangeRequest;
+import com.calledshot.user.dto.PasswordChangeRequest;
 import com.calledshot.user.dto.SignupRequest;
 import com.calledshot.user.dto.SignupResponse;
+import com.calledshot.user.dto.WithdrawRequest;
 
 @RestController
 @RequiredArgsConstructor
@@ -36,6 +41,25 @@ public class UserController {
 	@GetMapping("/me")
 	public MeResponse me(@AuthenticationPrincipal AuthUser authUser) {
 		return userService.getMe(authUser.id());
+	}
+
+	@PatchMapping("/me")
+	public MeResponse changeNickname(@AuthenticationPrincipal AuthUser authUser,
+			@Valid @RequestBody NicknameChangeRequest request) {
+		return userService.changeNickname(authUser.id(), request.nickname());
+	}
+
+	@PatchMapping("/me/password")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void changePassword(@AuthenticationPrincipal AuthUser authUser,
+			@Valid @RequestBody PasswordChangeRequest request) {
+		userService.changePassword(authUser.id(), request.currentPassword(), request.newPassword());
+	}
+
+	@DeleteMapping("/me")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void withdraw(@AuthenticationPrincipal AuthUser authUser, @Valid @RequestBody WithdrawRequest request) {
+		userService.withdraw(authUser.id(), request.password());
 	}
 
 	/** 가입 화면에서 이메일·닉네임 중복을 미리 확인한다. */
