@@ -1,5 +1,7 @@
 package com.calledshot.user;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.Locale;
 
 import lombok.RequiredArgsConstructor;
@@ -9,6 +11,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.calledshot.auth.RefreshTokenService;
 import com.calledshot.global.config.AppProperties;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
@@ -23,6 +26,8 @@ public class UserService {
 	private final UserRepository userRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final AppProperties appProperties;
+	private final RefreshTokenService refreshTokenService;
+	private final Clock clock;
 
 	/** 같은 이메일을 대소문자·공백만 다르게 여러 번 가입하지 못하도록 한 가지 형태로 맞춘다. */
 	public static String normalizeEmail(String email) {
@@ -56,6 +61,52 @@ public class UserService {
 				.filter(User::isActive)
 				.map(MeResponse::from)
 				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+	}
+
+	@Transactional
+	public MeResponse changeNickname(Long userId, String nickname) {
+		User user = activeUser(userId);
+		if (!user.getNickname().equals(nickname)) {
+			if (userRepository.existsByNickname(nickname)) {
+				throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME);
+			}
+			user.changeNickname(nickname);
+			try {
+				userRepository.flush();
+			}
+			catch (DataIntegrityViolationException e) {
+				throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME);
+			}
+		}
+		return MeResponse.from(user);
+	}
+
+	@Transactional
+	public void changePassword(Long userId, String currentPassword, String newPassword) {
+		User user = activeUser(userId);
+		checkPassword(user, currentPassword);
+		user.changePassword(passwordEncoder.encode(newPassword));
+	}
+
+	/** 비밀번호로 본인을 확인한 뒤 탈퇴시키고 모든 기기에서 로그아웃시킨다. */
+	@Transactional
+	public void withdraw(Long userId, String password) {
+		User user = activeUser(userId);
+		checkPassword(user, password);
+		user.withdraw(LocalDateTime.now(clock));
+		refreshTokenService.revokeAll(userId);
+	}
+
+	private User activeUser(Long userId) {
+		return userRepository.findById(userId)
+				.filter(User::isActive)
+				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+	}
+
+	private void checkPassword(User user, String rawPassword) {
+		if (user.getPasswordHash() == null || !passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
+			throw new BusinessException(ErrorCode.PASSWORD_MISMATCH);
+		}
 	}
 
 	@Transactional(readOnly = true)

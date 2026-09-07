@@ -70,6 +70,26 @@ public class User extends BaseTimeEntity {
 		return status == UserStatus.SUSPENDED && (suspendedUntil == null || suspendedUntil.isAfter(now));
 	}
 
+	public void changeNickname(String nickname) {
+		this.nickname = nickname;
+	}
+
+	public void changePassword(String passwordHash) {
+		this.passwordHash = passwordHash;
+	}
+
+	/**
+	 * 탈퇴 처리. 다시 가입할 수 있도록 이메일을 비우고 개인을 알아볼 수 없게 닉네임을 바꾼다.
+	 * 작성한 글은 남기므로 행 자체는 지우지 않는다. 닉네임의 '#'은 가입 규칙상 쓸 수 없는 문자라 다른 회원과 겹치지 않는다.
+	 */
+	public void withdraw(LocalDateTime now) {
+		this.status = UserStatus.WITHDRAWN;
+		this.email = null;
+		this.passwordHash = null;
+		this.nickname = "탈퇴회원#" + id;
+		this.deletedAt = now;
+	}
+
 	/** 정지 기한이 지났으면 다시 활동 상태로 돌린다. */
 	public void liftExpiredSuspension(LocalDateTime now) {
 		if (status == UserStatus.SUSPENDED && !isSuspendedAt(now)) {
