@@ -84,7 +84,7 @@ class SignupTest extends IntegrationTest {
 		signUp("me@calledshot.test", "abcdefgh", "별지기")
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors[0].field").value("password"))
-				.andExpect(jsonPath("$.fieldErrors[0].message").value("비밀번호는 8~64자이며 영문과 숫자를 모두 포함해야 합니다."));
+				.andExpect(jsonPath("$.fieldErrors[0].message").value("비밀번호는 공백을 제외한 영문·숫자·특수문자 8~64자이며 영문과 숫자를 모두 포함해야 합니다."));
 	}
 
 	@Test
@@ -108,6 +108,14 @@ class SignupTest extends IntegrationTest {
 				.andExpect(jsonPath("$.exists").value(true));
 		mockMvc.perform(get("/api/users/exists"))
 				.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void nonAsciiPasswordIs400() throws Exception {
+		// BCrypt는 72바이트까지만 처리하므로 한글처럼 한 글자가 여러 바이트인 문자는 받지 않는다.
+		signUp("me@calledshot.test", "a1" + "가".repeat(30), "별지기")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("password"));
 	}
 
 }

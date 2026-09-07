@@ -147,4 +147,11 @@ class MyAccountTest extends IntegrationTest {
 				.andExpect(jsonPath("$.code").value("PASSWORD_MISMATCH"));
 	}
 
+	@Test
+	void nonAsciiNewPasswordIs400() throws Exception {
+		changePassword("password1", "a1" + "가".repeat(30))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("newPassword"));
+	}
+
 }
