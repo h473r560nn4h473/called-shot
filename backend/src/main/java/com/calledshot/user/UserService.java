@@ -81,11 +81,13 @@ public class UserService {
 		return MeResponse.from(user);
 	}
 
+	/** 비밀번호를 바꾸면 모든 기기에서 로그아웃시킨다(비밀번호를 바꾸는 흔한 이유가 계정 도용 의심이기 때문이다). */
 	@Transactional
 	public void changePassword(Long userId, String currentPassword, String newPassword) {
 		User user = activeUser(userId);
 		checkPassword(user, currentPassword);
 		user.changePassword(passwordEncoder.encode(newPassword));
+		refreshTokenService.revokeAll(userId);
 	}
 
 	/** 비밀번호로 본인을 확인한 뒤 탈퇴시키고 모든 기기에서 로그아웃시킨다. */

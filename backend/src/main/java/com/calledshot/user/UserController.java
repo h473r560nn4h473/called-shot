@@ -4,7 +4,9 @@ import jakarta.validation.Valid;
 
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.calledshot.auth.RefreshTokenCookie;
 import com.calledshot.global.security.AuthUser;
 import com.calledshot.user.dto.ExistsResponse;
 import com.calledshot.user.dto.MeResponse;
@@ -31,6 +34,7 @@ import com.calledshot.user.dto.WithdrawRequest;
 public class UserController {
 
 	private final UserService userService;
+	private final RefreshTokenCookie refreshTokenCookie;
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
@@ -49,11 +53,14 @@ public class UserController {
 		return userService.changeNickname(authUser.id(), request.nickname());
 	}
 
+	/** 모든 기기의 Refresh 토큰이 지워지므로 이 브라우저의 쿠키도 함께 지우고 다시 로그인하게 한다. */
 	@PatchMapping("/me/password")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
-	public void changePassword(@AuthenticationPrincipal AuthUser authUser,
+	public ResponseEntity<Void> changePassword(@AuthenticationPrincipal AuthUser authUser,
 			@Valid @RequestBody PasswordChangeRequest request) {
 		userService.changePassword(authUser.id(), request.currentPassword(), request.newPassword());
+		return ResponseEntity.noContent()
+				.header(HttpHeaders.SET_COOKIE, refreshTokenCookie.expire().toString())
+				.build();
 	}
 
 	@DeleteMapping("/me")

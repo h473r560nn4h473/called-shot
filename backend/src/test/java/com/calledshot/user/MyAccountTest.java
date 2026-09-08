@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -152,6 +153,19 @@ class MyAccountTest extends IntegrationTest {
 		changePassword("password1", "a1" + "가".repeat(30))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors[0].field").value("newPassword"));
+	}
+
+	@Test
+	void changePasswordSignsOutEveryDevice() throws Exception {
+		String refreshToken = login("me@calledshot.test", "password1").andReturn().getResponse()
+				.getCookie("refresh_token").getValue();
+
+		changePassword("password1", "newpass99")
+				.andExpect(status().isNoContent())
+				.andExpect(cookie().maxAge("refresh_token", 0));
+
+		mockMvc.perform(post("/api/auth/reissue").cookie(new Cookie("refresh_token", refreshToken)))
+				.andExpect(status().isUnauthorized());
 	}
 
 }
