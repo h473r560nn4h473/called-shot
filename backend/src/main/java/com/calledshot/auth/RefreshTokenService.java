@@ -5,6 +5,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -13,6 +14,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.calledshot.global.error.BusinessException;
@@ -28,6 +30,8 @@ import com.calledshot.global.security.JwtProperties;
 public class RefreshTokenService {
 
 	private static final SecureRandom RANDOM = new SecureRandom();
+	// 탭 여러 개가 같은 토큰으로 거의 동시에 재발급하거나 응답을 못 받고 다시 시도하는 경우를 봐주는 시간.
+	private static final Duration REUSE_GRACE = Duration.ofSeconds(30);
 
 	private final RefreshTokenRepository refreshTokenRepository;
 	private final JwtProperties jwtProperties;
@@ -43,22 +47,32 @@ public class RefreshTokenService {
 	}
 
 	/**
-	 * 재사용을 감지하면 토큰 묶음을 지운 뒤 예외를 던진다. 예외가 나면 기본적으로 트랜잭션 전체가 되돌려지므로
-	 * 이 예외(BusinessException)에서는 되돌리지 않도록 해서 삭제가 실제로 반영되게 한다.
+	 * 이미 회전된 토큰이 다시 오면:
+	 * - 회전된 지 얼마 안 됐으면(REUSE_GRACE) 같은 사용자의 중복 요청으로 보고 거절만 한다(로그아웃시키지 않는다).
+	 * - 그보다 오래됐으면 탈취로 보고 그 기기의 토큰 묶음을 지운 뒤 거절한다.
+	 * 예외가 나면 기본적으로 트랜잭션 전체가 되돌려지므로 이 예외(BusinessException)에서는 되돌리지 않도록 해서
+	 * 삭제가 실제로 반영되게 한다.
+	 * 격리 수준을 READ COMMITTED로 두는 이유: MariaDB 기본값(REPEATABLE READ + 스냅샷 격리)에서는 동시에 같은 행을
+	 * 고치려는 쪽이 오류(1020)로 실패한다. READ COMMITTED에서는 늦은 쪽이 앞 요청의 커밋을 기다렸다가 최신 값을 본다.
 	 */
-	@Transactional(noRollbackFor = BusinessException.class)
+	@Transactional(isolation = Isolation.READ_COMMITTED, noRollbackFor = BusinessException.class)
 	public Rotation rotate(String rawToken) {
 		LocalDateTime now = LocalDateTime.now(clock);
 		RefreshToken current = refreshTokenRepository.findByTokenHash(hash(rawToken))
 				.orElseThrow(() -> new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN));
 		if (current.isRotated()) {
-			refreshTokenRepository.deleteByFamilyId(current.getFamilyId());
+			if (!current.isRotatedWithin(REUSE_GRACE, now)) {
+				refreshTokenRepository.deleteByFamilyId(current.getFamilyId());
+			}
 			throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
 		}
 		if (current.isExpiredAt(now)) {
 			throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
 		}
-		current.markRotated(now);
+		if (refreshTokenRepository.markRotatedIfNotYet(current.getId(), now) == 0) {
+			// 같은 토큰으로 동시에 온 다른 요청이 방금 먼저 회전시켰다(유예 시간 안의 중복 요청).
+			throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
+		}
 		String next = save(current.getUserId(), current.getFamilyId(), current.getDeviceInfo());
 		return new Rotation(current.getUserId(), next);
 	}

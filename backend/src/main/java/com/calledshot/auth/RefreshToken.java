@@ -1,5 +1,6 @@
 package com.calledshot.auth;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
@@ -69,12 +70,13 @@ public class RefreshToken {
 		return rotatedAt != null;
 	}
 
-	public boolean isExpiredAt(LocalDateTime now) {
-		return !expiresAt.isAfter(now);
+	/** 회전된 지 grace 이내인가(같은 토큰으로 거의 동시에 온 요청인지 가린다). */
+	public boolean isRotatedWithin(Duration grace, LocalDateTime now) {
+		return rotatedAt != null && rotatedAt.plus(grace).isAfter(now);
 	}
 
-	public void markRotated(LocalDateTime now) {
-		this.rotatedAt = now;
+	public boolean isExpiredAt(LocalDateTime now) {
+		return !expiresAt.isAfter(now);
 	}
 
 }

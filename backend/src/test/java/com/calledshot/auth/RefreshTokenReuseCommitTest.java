@@ -3,6 +3,8 @@ package com.calledshot.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Duration;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +35,7 @@ class RefreshTokenReuseCommitTest extends IntegrationTest {
 		long userId = signUp("reuse@calledshot.test", "재사용확인");
 		String first = refreshTokenService.issue(userId, "Chrome");
 		String second = refreshTokenService.rotate(first).newRawToken();
+		clock.advance(Duration.ofSeconds(31));
 
 		assertThatThrownBy(() -> refreshTokenService.rotate(first)).isInstanceOf(BusinessException.class);
 

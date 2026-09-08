@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.calledshot.auth.dto.LoginRequest;
@@ -72,7 +73,7 @@ public class AuthService {
 	 * Refresh 토큰을 새것으로 바꾸고 새 Access 토큰을 준다. 그 사이 탈퇴·정지된 회원이면 모든 기기에서 로그아웃시킨다.
 	 * 그 처리(토큰 삭제)가 예외와 함께 되돌려지지 않도록 BusinessException에서는 롤백하지 않는다.
 	 */
-	@Transactional(noRollbackFor = BusinessException.class)
+	@Transactional(isolation = Isolation.READ_COMMITTED, noRollbackFor = BusinessException.class)
 	public IssuedTokens reissue(String rawRefreshToken) {
 		if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
 			throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
