@@ -36,4 +36,12 @@ class PublicAccessTest extends IntegrationTest {
 				.andExpect(jsonPath("$.message").value("로그인이 필요합니다."));
 	}
 
+	@Test
+	void unknownAuthEndpointRequiresLogin() throws Exception {
+		// /api/auth 아래라도 로그인·재발급·로그아웃 외의 경로는 자동으로 열리지 않는다.
+		mockMvc.perform(get("/api/auth/link"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+	}
+
 }

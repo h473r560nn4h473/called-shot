@@ -71,7 +71,10 @@ public class AuthService {
 
 	/**
 	 * Refresh 토큰을 새것으로 바꾸고 새 Access 토큰을 준다. 그 사이 탈퇴·정지된 회원이면 모든 기기에서 로그아웃시킨다.
-	 * 그 처리(토큰 삭제)가 예외와 함께 되돌려지지 않도록 BusinessException에서는 롤백하지 않는다.
+	 * BusinessException에서 롤백하지 않는 이유는 두 가지다.
+	 * 1) 탈퇴·정지 회원의 토큰 삭제가 예외와 함께 되돌려지지 않게 한다.
+	 * 2) rotate()가 이 트랜잭션에 합류하므로 재사용 감지로 지운 토큰 묶음도 여기서 되돌려지면 안 된다.
+	 * 격리 수준은 rotate()와 같은 이유로 READ COMMITTED(합류한 쪽은 바깥 트랜잭션의 설정을 따른다).
 	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED, noRollbackFor = BusinessException.class)
 	public IssuedTokens reissue(String rawRefreshToken) {

@@ -21,8 +21,8 @@ public class PickController {
 
 	private final PickService pickService;
 
-	@GetMapping
 	/** 비회원도 쓸 수 있다. 로그인 상태면 뽑기 기록에 회원 id를 남긴다. */
+	@GetMapping
 	public PickResponse pick(@Valid @ModelAttribute PickRequest request, @AuthenticationPrincipal AuthUser authUser) {
 		return pickService.pick(request, authUser == null ? null : authUser.id());
 	}
