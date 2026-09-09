@@ -1,5 +1,14 @@
 # 운영 설정. DB 접속 정보는 환경변수(deploy/.env)로만 받고 샘플 데이터(db/seed)는 적용하지 않는다.
 spring:
+  mail:
+    # Gmail SMTP. 비밀번호는 Google 계정의 '앱 비밀번호'를 쓴다.
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}

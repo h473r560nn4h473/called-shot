@@ -18,6 +18,9 @@ public-data:
 app:
   # 이 이메일로 가입한 계정은 관리자(ADMIN)가 된다.
   admin-email: ${ADMIN_EMAIL:}
+  mail:
+    # 보내는 사람 주소. Gmail SMTP는 로그인한 계정 주소로만 보낼 수 있다.
+    from: ${MAIL_USERNAME:no-reply@localhost}
 
 jwt:
   access-token-ttl: 30m

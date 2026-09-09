@@ -37,7 +37,7 @@ import com.jayway.jsonpath.JsonPath;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import({TestcontainersConfiguration.class, TestClockConfig.class})
+@Import({TestcontainersConfiguration.class, TestClockConfig.class, TestMailConfig.class})
 @Transactional
 @TestPropertySource(properties = {
 		"kakao.rest-api-key=",
@@ -61,6 +61,9 @@ public abstract class IntegrationTest {
 	@Autowired
 	protected EntityManager entityManager;
 
+	@Autowired
+	protected RecordingMailService mails;
+
 	/**
 	 * 테스트 트랜잭션 안에서는 JPA가 한 번 읽은 엔티티를 기억해 둔다. JdbcTemplate으로 DB를 직접 바꾼 뒤에는
 	 * 이 기억을 비워야 다음 조회가 바뀐 값을 읽는다.
@@ -74,6 +77,7 @@ public abstract class IntegrationTest {
 	@BeforeEach
 	void resetClock() {
 		clock.setInstant(Instant.now());
+		mails.clear();
 	}
 
 	/** 비밀번호 password1 로 가입하고 회원 id를 돌려준다. */
