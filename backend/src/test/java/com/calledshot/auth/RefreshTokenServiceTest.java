@@ -95,4 +95,26 @@ class RefreshTokenServiceTest extends IntegrationTest {
 				.isZero();
 	}
 
+	@Test
+	void reuseWithinGraceIsRejectedButKeepsFamily() {
+		// 탭 두 개가 같은 토큰으로 거의 동시에 재발급을 요청하는 경우: 늦은 쪽만 실패하고 로그아웃되지는 않는다.
+		String first = refreshTokenService.issue(userId, "Chrome");
+		String second = refreshTokenService.rotate(first).newRawToken();
+
+		assertThatThrownBy(() -> refreshTokenService.rotate(first)).isInstanceOf(BusinessException.class);
+
+		assertThat(refreshTokenService.rotate(second).userId()).isEqualTo(userId);
+	}
+
+	@Test
+	void reuseAfterGraceRevokesFamily() {
+		String first = refreshTokenService.issue(userId, "Chrome");
+		String second = refreshTokenService.rotate(first).newRawToken();
+		clock.advance(Duration.ofSeconds(31));
+
+		assertThatThrownBy(() -> refreshTokenService.rotate(first)).isInstanceOf(BusinessException.class);
+
+		assertThatThrownBy(() -> refreshTokenService.rotate(second)).isInstanceOf(BusinessException.class);
+	}
+
 }

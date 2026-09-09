@@ -14,7 +14,10 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 /**
- * 토큰(JWT) 방식이라 서버 세션·폼 로그인·CSRF 토큰을 쓰지 않는다.
+ * 토큰(JWT) 방식이라 서버 세션·폼 로그인을 쓰지 않는다.
+ * CSRF 토큰도 쓰지 않는다. 대부분의 API는 브라우저가 자동으로 붙이지 않는 Authorization 헤더로 인증하고
+ * 쿠키로 인증하는 재발급·로그아웃은 Refresh 토큰 쿠키의 SameSite=Strict 덕분에 다른 사이트에서 보낸 요청에 실리지 않는다
+ * (SameSite는 같은 "사이트" 기준이라 같은 도메인의 다른 서브도메인은 막지 못한다. 서비스는 한 출처에서만 운영한다).
  * 공개 API를 명시적으로 열어 두고 그 밖의 /api/** 는 로그인을 요구한다(기본 거부).
  */
 @Configuration
@@ -46,8 +49,9 @@ public class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers(HttpMethod.GET,
 								"/api/picks", "/api/restaurants/**", "/api/geocode", "/api/users/exists").permitAll()
-						.requestMatchers(HttpMethod.POST, "/api/users").permitAll()
-						.requestMatchers("/api/auth/**", "/api/actuator/health",
+						.requestMatchers(HttpMethod.POST, "/api/users",
+								"/api/auth/login", "/api/auth/reissue", "/api/auth/logout").permitAll()
+						.requestMatchers("/api/actuator/health",
 								"/api/docs/**", "/api/swagger-ui/**", "/api/swagger-ui.html", "/error").permitAll()
 						.requestMatchers("/api/**").authenticated()
 						.anyRequest().permitAll());

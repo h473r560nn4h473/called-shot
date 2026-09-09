@@ -5,7 +5,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.sql.Timestamp;
 import java.time.Duration;
+import java.time.LocalDateTime;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
@@ -14,6 +16,12 @@ import org.springframework.test.web.servlet.MvcResult;
 import com.calledshot.support.IntegrationTest;
 
 class LoginTest extends IntegrationTest {
+
+	// 정지 기한은 앱이 쓰는 시계(clock) 기준으로 넣는다. DB의 NOW()는 컨테이너 시간대라 앱 시간과 다를 수 있다.
+	private void suspend(long userId, LocalDateTime until) {
+		jdbc.update("UPDATE users SET status = 'SUSPENDED', suspended_until = ? WHERE id = ?", Timestamp.valueOf(until), userId);
+		clearPersistenceContext();
+	}
 
 	@Test
 	void loginReturnsAccessTokenThatOpensMe() throws Exception {
@@ -57,8 +65,7 @@ class LoginTest extends IntegrationTest {
 	@Test
 	void suspendedAccountIs403() throws Exception {
 		long id = signUp("me@calledshot.test", "별지기");
-		jdbc.update("UPDATE users SET status = 'SUSPENDED', suspended_until = DATE_ADD(NOW(6), INTERVAL 1 DAY) WHERE id = ?", id);
-		clearPersistenceContext();
+		suspend(id, LocalDateTime.now(clock).plusDays(1));
 
 		login("me@calledshot.test", "password1")
 				.andExpect(status().isForbidden())
@@ -68,8 +75,7 @@ class LoginTest extends IntegrationTest {
 	@Test
 	void expiredSuspensionIsLifted() throws Exception {
 		long id = signUp("me@calledshot.test", "별지기");
-		jdbc.update("UPDATE users SET status = 'SUSPENDED', suspended_until = DATE_SUB(NOW(6), INTERVAL 1 DAY) WHERE id = ?", id);
-		clearPersistenceContext();
+		suspend(id, LocalDateTime.now(clock).minusDays(1));
 
 		login("me@calledshot.test", "password1").andExpect(status().isOk());
 		clearPersistenceContext();
@@ -96,7 +102,8 @@ class LoginTest extends IntegrationTest {
 		clock.advance(Duration.ofMinutes(31));
 
 		mockMvc.perform(get("/api/users/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
-				.andExpect(status().isUnauthorized());
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
 	}
 
 	@Test
@@ -119,6 +126,16 @@ class LoginTest extends IntegrationTest {
 				.andExpect(status().isOk());
 
 		assertThat(jdbc.queryForObject("SELECT user_id FROM pick_log", Long.class)).isEqualTo(id);
+	}
+
+	@Test
+	void meOfUserSuspendedAfterLoginIs401() throws Exception {
+		long id = signUp("me@calledshot.test", "별지기");
+		String token = accessTokenFor("me@calledshot.test");
+		suspend(id, LocalDateTime.now(clock).plusDays(1));
+
+		mockMvc.perform(get("/api/users/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isUnauthorized());
 	}
 
 }

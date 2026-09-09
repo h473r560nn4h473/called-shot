@@ -56,8 +56,11 @@ public class JwtProvider {
 					.build()
 					.parseSignedClaims(token)
 					.getPayload();
-			return Optional.of(new AuthUser(Long.valueOf(claims.getSubject()),
-					Role.valueOf(claims.get(ROLE_CLAIM, String.class))));
+			String role = claims.get(ROLE_CLAIM, String.class);
+			if (role == null) {
+				return Optional.empty();
+			}
+			return Optional.of(new AuthUser(Long.valueOf(claims.getSubject()), Role.valueOf(role)));
 		}
 		catch (JwtException | IllegalArgumentException e) {
 			return Optional.empty();
