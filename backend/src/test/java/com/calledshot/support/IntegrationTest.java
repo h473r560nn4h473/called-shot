@@ -82,12 +82,13 @@ public abstract class IntegrationTest {
 		mails.clear();
 	}
 
-	/** 비밀번호 password1 로 가입하고 회원 id를 돌려준다. */
+	/** 이메일 인증을 거쳐 비밀번호 password1 로 가입하고 회원 id를 돌려준다. */
 	protected long signUp(String email, String nickname) throws Exception {
+		String token = verifiedTokenFor(email, "SIGNUP");
 		String body = mockMvc.perform(post("/api/users")
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"email\": \"%s\", \"password\": \"password1\", \"nickname\": \"%s\"}"
-								.formatted(email, nickname)))
+						.content("{\"verificationToken\": \"%s\", \"password\": \"password1\", \"nickname\": \"%s\"}"
+								.formatted(token, nickname)))
 				.andReturn().getResponse().getContentAsString();
 		return ((Number) JsonPath.read(body, "$.id")).longValue();
 	}

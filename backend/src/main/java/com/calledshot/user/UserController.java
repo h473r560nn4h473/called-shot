@@ -1,6 +1,7 @@
 package com.calledshot.user;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 
 import lombok.RequiredArgsConstructor;
 
@@ -69,11 +70,14 @@ public class UserController {
 		userService.withdraw(authUser.id(), request.password());
 	}
 
-	/** 가입 화면에서 이메일·닉네임 중복을 미리 확인한다. */
+	/**
+	 * 가입·닉네임 변경 화면에서 닉네임 중복을 미리 확인한다.
+	 * 이메일은 확인해 주지 않는다. 가입 여부는 인증 메일로 주소 주인에게만 알린다.
+	 */
 	@GetMapping("/exists")
-	public ExistsResponse exists(@RequestParam(required = false) String email,
-			@RequestParam(required = false) String nickname) {
-		return new ExistsResponse(userService.exists(email, nickname));
+	public ExistsResponse exists(
+			@RequestParam @NotBlank(message = "닉네임을 입력해 주세요.") String nickname) {
+		return new ExistsResponse(userService.nicknameExists(nickname));
 	}
 
 }
