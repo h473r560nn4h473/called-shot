@@ -50,7 +50,7 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.GET,
 								"/api/picks", "/api/restaurants/**", "/api/geocode", "/api/users/exists").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/users",
-								"/api/auth/login", "/api/auth/reissue", "/api/auth/logout",
+								"/api/auth/login", "/api/auth/reissue", "/api/auth/logout", "/api/auth/password-reset",
 								"/api/auth/email-verifications", "/api/auth/email-verifications/confirm").permitAll()
 						.requestMatchers("/api/actuator/health",
 								"/api/docs/**", "/api/swagger-ui/**", "/api/swagger-ui.html", "/error").permitAll()

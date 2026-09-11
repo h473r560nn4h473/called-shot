@@ -14,7 +14,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.calledshot.auth.dto.LoginRequest;
+import com.calledshot.auth.dto.PasswordResetRequest;
 import com.calledshot.auth.dto.TokenResponse;
+import com.calledshot.user.UserService;
 
 /** Access 토큰은 응답 본문으로 주고 Refresh 토큰은 HttpOnly 쿠키로 준다. */
 @RestController
@@ -24,6 +26,7 @@ public class AuthController {
 
 	private final AuthService authService;
 	private final RefreshTokenCookie refreshTokenCookie;
+	private final UserService userService;
 
 	@PostMapping("/login")
 	public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request,
@@ -41,6 +44,15 @@ public class AuthController {
 	public ResponseEntity<Void> logout(
 			@CookieValue(name = RefreshTokenCookie.NAME, required = false) String refreshToken) {
 		authService.logout(refreshToken);
+		return ResponseEntity.noContent()
+				.header(HttpHeaders.SET_COOKIE, refreshTokenCookie.expire().toString())
+				.build();
+	}
+
+	/** 다시 로그인해야 하므로 이 브라우저에 남은 Refresh 토큰 쿠키도 지운다. */
+	@PostMapping("/password-reset")
+	public ResponseEntity<Void> resetPassword(@Valid @RequestBody PasswordResetRequest request) {
+		userService.resetPassword(request.verificationToken(), request.newPassword());
 		return ResponseEntity.noContent()
 				.header(HttpHeaders.SET_COOKIE, refreshTokenCookie.expire().toString())
 				.build();

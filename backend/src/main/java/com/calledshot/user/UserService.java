@@ -98,6 +98,19 @@ public class UserService {
 		refreshTokenService.revokeAll(userId);
 	}
 
+	/**
+	 * 이메일 인증으로 본인을 확인하고 비밀번호를 새로 정한다. 비밀번호 변경과 마찬가지로 모든 기기에서 로그아웃시킨다.
+	 * 인증 뒤에 탈퇴해 주소가 비워진 회원은 찾을 수 없으므로 토큰 오류로 응답한다.
+	 */
+	@Transactional
+	public void resetPassword(String verificationToken, String newPassword) {
+		String email = emailVerificationService.consume(verificationToken, VerificationPurpose.PASSWORD_RESET);
+		User user = userRepository.findByEmail(email)
+				.orElseThrow(() -> new BusinessException(ErrorCode.INVALID_VERIFICATION_TOKEN));
+		user.changePassword(passwordEncoder.encode(newPassword));
+		refreshTokenService.revokeAll(user.getId());
+	}
+
 	/** 비밀번호로 본인을 확인한 뒤 탈퇴시키고 모든 기기에서 로그아웃시킨다. */
 	@Transactional
 	public void withdraw(Long userId, String password) {
