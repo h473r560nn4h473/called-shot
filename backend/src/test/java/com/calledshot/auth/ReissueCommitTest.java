@@ -30,6 +30,7 @@ class ReissueCommitTest extends IntegrationTest {
 	void cleanUp() {
 		jdbc.update("DELETE FROM refresh_token WHERE user_id IN (SELECT id FROM users WHERE email = ?)", EMAIL);
 		jdbc.update("DELETE FROM users WHERE email = ?", EMAIL);
+		jdbc.update("DELETE FROM email_verification WHERE email = ?", EMAIL);
 	}
 
 	private String loginCookie() throws Exception {

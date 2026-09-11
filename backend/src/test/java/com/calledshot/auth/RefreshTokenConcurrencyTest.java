@@ -32,6 +32,7 @@ class RefreshTokenConcurrencyTest extends IntegrationTest {
 	void cleanUp() {
 		jdbc.update("DELETE FROM refresh_token WHERE user_id IN (SELECT id FROM users WHERE email = 'race@calledshot.test')");
 		jdbc.update("DELETE FROM users WHERE email = 'race@calledshot.test'");
+		jdbc.update("DELETE FROM email_verification WHERE email = 'race@calledshot.test'");
 	}
 
 	@Test
