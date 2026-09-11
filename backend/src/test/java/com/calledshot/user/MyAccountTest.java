@@ -135,9 +135,11 @@ class MyAccountTest extends IntegrationTest {
 	void sameEmailCanSignUpAgain() throws Exception {
 		withdraw("password1").andExpect(status().isNoContent());
 
+		String token = verifiedTokenFor("me@calledshot.test", "SIGNUP");
 		mockMvc.perform(post("/api/users")
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"email\": \"me@calledshot.test\", \"password\": \"password1\", \"nickname\": \"별지기\"}"))
+						.content("{\"verificationToken\": \"%s\", \"password\": \"password1\", \"nickname\": \"별지기\"}"
+								.formatted(token)))
 				.andExpect(status().isCreated());
 	}
 

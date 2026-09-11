@@ -30,6 +30,9 @@ public class User extends BaseTimeEntity {
 	@Column(length = 100, unique = true)
 	private String email;
 
+	@Column(name = "email_verified_at")
+	private LocalDateTime emailVerifiedAt;
+
 	// 원문이 아닌 BCrypt 해시만 저장한다.
 	@Column(name = "password_hash", length = 100)
 	private String passwordHash;
@@ -51,9 +54,12 @@ public class User extends BaseTimeEntity {
 	@Column(name = "deleted_at")
 	private LocalDateTime deletedAt;
 
-	public static User signUp(String email, String passwordHash, String nickname, Role role) {
+	/** 이메일 인증을 마친 주소로 가입한다. */
+	public static User signUp(String email, LocalDateTime emailVerifiedAt, String passwordHash, String nickname,
+			Role role) {
 		User user = new User();
 		user.email = email;
+		user.emailVerifiedAt = emailVerifiedAt;
 		user.passwordHash = passwordHash;
 		user.nickname = nickname;
 		user.role = role;
@@ -85,6 +91,7 @@ public class User extends BaseTimeEntity {
 	public void withdraw(LocalDateTime now) {
 		this.status = UserStatus.WITHDRAWN;
 		this.email = null;
+		this.emailVerifiedAt = null;
 		this.passwordHash = null;
 		this.nickname = "탈퇴회원#" + id;
 		this.deletedAt = now;

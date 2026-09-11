@@ -12,6 +12,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.calledshot.auth.RefreshTokenService;
+import com.calledshot.auth.verification.EmailVerificationService;
+import com.calledshot.auth.verification.VerificationPurpose;
 import com.calledshot.global.config.AppProperties;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
@@ -27,6 +29,7 @@ public class UserService {
 	private final PasswordEncoder passwordEncoder;
 	private final AppProperties appProperties;
 	private final RefreshTokenService refreshTokenService;
+	private final EmailVerificationService emailVerificationService;
 	private final Clock clock;
 
 	/** 같은 이메일을 대소문자·공백만 다르게 여러 번 가입하지 못하도록 한 가지 형태로 맞춘다. */
@@ -34,16 +37,21 @@ public class UserService {
 		return email.strip().toLowerCase(Locale.ROOT);
 	}
 
+	/**
+	 * 인증 토큰을 쓰기 전에 닉네임부터 확인한다. 닉네임이 겹쳐 실패해도 토큰이 남아 있어
+	 * 이메일 인증을 다시 하지 않고 닉네임만 바꿔 재시도할 수 있다.
+	 */
 	@Transactional
 	public SignupResponse signUp(SignupRequest request) {
-		String email = normalizeEmail(request.email());
-		if (userRepository.existsByEmail(email)) {
-			throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
-		}
 		if (userRepository.existsByNickname(request.nickname())) {
 			throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME);
 		}
-		User user = User.signUp(email, passwordEncoder.encode(request.password()), request.nickname(), roleFor(email));
+		String email = emailVerificationService.consume(request.verificationToken(), VerificationPurpose.SIGNUP);
+		if (userRepository.existsByEmail(email)) {
+			throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
+		}
+		User user = User.signUp(email, LocalDateTime.now(clock), passwordEncoder.encode(request.password()),
+				request.nickname(), roleFor(email));
 		try {
 			return SignupResponse.from(userRepository.saveAndFlush(user));
 		}
@@ -112,16 +120,11 @@ public class UserService {
 	}
 
 	@Transactional(readOnly = true)
-	public boolean exists(String email, String nickname) {
-		if (email != null && !email.isBlank()) {
-			return userRepository.existsByEmail(normalizeEmail(email));
-		}
-		if (nickname != null && !nickname.isBlank()) {
-			return userRepository.existsByNickname(nickname);
-		}
-		throw new BusinessException(ErrorCode.INVALID_INPUT, "email 또는 nickname 중 하나를 입력해 주세요.");
+	public boolean nicknameExists(String nickname) {
+		return userRepository.existsByNickname(nickname);
 	}
 
+	/** 관리자 이메일은 인증을 마쳐야 가입할 수 있으므로 주소의 실제 주인만 관리자 권한을 받는다. */
 	private Role roleFor(String email) {
 		String adminEmail = appProperties.adminEmail();
 		boolean isAdmin = adminEmail != null && !adminEmail.isBlank() && normalizeEmail(adminEmail).equals(email);
