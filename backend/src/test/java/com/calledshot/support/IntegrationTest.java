@@ -8,6 +8,8 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.random.RandomGenerator;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import jakarta.persistence.EntityManager;
 
@@ -94,6 +96,29 @@ public abstract class IntegrationTest {
 		return mockMvc.perform(post("/api/auth/login")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"email\": \"%s\", \"password\": \"%s\"}".formatted(email, password)));
+	}
+
+	/** 가장 최근에 받은 메일의 6자리 인증코드. */
+	protected String lastCodeSentTo(String email) {
+		var sent = mails.sentTo(email);
+		Matcher matcher = Pattern.compile("\\b(\\d{6})\\b").matcher(sent.getLast().body());
+		if (!matcher.find()) {
+			throw new IllegalStateException("인증코드 메일이 없습니다: " + email);
+		}
+		return matcher.group(1);
+	}
+
+	/** 인증코드를 요청·확인해 받은 인증 토큰. purpose 는 SIGNUP 또는 PASSWORD_RESET. */
+	protected String verifiedTokenFor(String email, String purpose) throws Exception {
+		mockMvc.perform(post("/api/auth/email-verifications")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"email\": \"%s\", \"purpose\": \"%s\"}".formatted(email, purpose)));
+		String body = mockMvc.perform(post("/api/auth/email-verifications/confirm")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"email\": \"%s\", \"purpose\": \"%s\", \"code\": \"%s\"}"
+								.formatted(email, purpose, lastCodeSentTo(email))))
+				.andReturn().getResponse().getContentAsString();
+		return JsonPath.read(body, "$.verificationToken");
 	}
 
 	/** password1 로 로그인해 받은 Access 토큰. */
