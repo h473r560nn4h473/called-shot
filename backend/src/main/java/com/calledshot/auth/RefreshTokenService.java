@@ -1,14 +1,8 @@
 package com.calledshot.auth;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.UUID;
 
 import lombok.RequiredArgsConstructor;
@@ -20,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
 import com.calledshot.global.security.JwtProperties;
+import com.calledshot.global.security.SecureTokens;
 
 /**
  * Refresh 토큰 발급·회전·폐기. 토큰은 쓸 때마다 새 토큰으로 바뀌고(Rotation)
@@ -29,7 +24,6 @@ import com.calledshot.global.security.JwtProperties;
 @RequiredArgsConstructor
 public class RefreshTokenService {
 
-	private static final SecureRandom RANDOM = new SecureRandom();
 	// 탭 여러 개가 같은 토큰으로 거의 동시에 재발급하거나 응답을 못 받고 다시 시도하는 경우를 봐주는 시간.
 	private static final Duration REUSE_GRACE = Duration.ofSeconds(30);
 
@@ -91,19 +85,11 @@ public class RefreshTokenService {
 	}
 
 	public static String hash(String rawToken) {
-		try {
-			byte[] digest = MessageDigest.getInstance("SHA-256").digest(rawToken.getBytes(StandardCharsets.UTF_8));
-			return HexFormat.of().formatHex(digest);
-		}
-		catch (NoSuchAlgorithmException e) {
-			throw new IllegalStateException("SHA-256을 사용할 수 없습니다.", e);
-		}
+		return SecureTokens.sha256Hex(rawToken);
 	}
 
 	private String save(Long userId, String familyId, String deviceInfo) {
-		byte[] bytes = new byte[32];
-		RANDOM.nextBytes(bytes);
-		String raw = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+		String raw = SecureTokens.newToken();
 		LocalDateTime expiresAt = LocalDateTime.now(clock).plus(jwtProperties.refreshTokenTtl());
 		refreshTokenRepository.save(RefreshToken.of(userId, familyId, hash(raw), deviceInfo, expiresAt));
 		return raw;
