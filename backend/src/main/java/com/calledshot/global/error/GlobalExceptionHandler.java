@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /** 컨트롤러에서 올라온 예외를 공통 ErrorResponse로 바꾼다. */
@@ -52,6 +53,12 @@ public class GlobalExceptionHandler {
 	})
 	public ResponseEntity<ErrorResponse> handleBadRequest(Exception e) {
 		return respond(ErrorCode.INVALID_INPUT, ErrorResponse.of(ErrorCode.INVALID_INPUT));
+	}
+
+	/** 업로드 크기 제한(spring.servlet.multipart)을 넘은 요청. 컨트롤러에 닿기 전에 걸러진다. */
+	@ExceptionHandler(MaxUploadSizeExceededException.class)
+	public ResponseEntity<ErrorResponse> handleMaxUploadSize(MaxUploadSizeExceededException e) {
+		return respond(ErrorCode.IMAGE_TOO_LARGE, ErrorResponse.of(ErrorCode.IMAGE_TOO_LARGE));
 	}
 
 	@ExceptionHandler(NoResourceFoundException.class)

@@ -35,6 +35,7 @@ public enum ErrorCode {
 	INVALID_VERIFICATION_TOKEN(HttpStatus.BAD_REQUEST, "이메일 인증이 만료되었습니다. 다시 인증해 주세요."),
 
 	UNSUPPORTED_IMAGE(HttpStatus.BAD_REQUEST, "jpg, png, webp 이미지만 올릴 수 있습니다."),
+	IMAGE_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE, "이미지는 10MB 이하만 올릴 수 있습니다."),
 	IMAGE_TOO_MANY_PIXELS(HttpStatus.BAD_REQUEST, "이미지 해상도가 너무 큽니다.");
 
 	private final HttpStatus status;

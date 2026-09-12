@@ -7,17 +7,20 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.calledshot.auth.RefreshTokenCookie;
 import com.calledshot.global.security.AuthUser;
@@ -52,6 +55,19 @@ public class UserController {
 	public MeResponse changeNickname(@AuthenticationPrincipal AuthUser authUser,
 			@Valid @RequestBody NicknameChangeRequest request) {
 		return userService.changeNickname(authUser.id(), request.nickname());
+	}
+
+	/** 사진은 다시 인코딩해 저장하므로(위치 정보 등 EXIF 제거) 응답의 주소로 받은 파일은 올린 원본과 다르다. */
+	@PutMapping(path = "/me/profile-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	public MeResponse changeProfileImage(@AuthenticationPrincipal AuthUser authUser,
+			@RequestParam("file") MultipartFile file) {
+		return userService.changeProfileImage(authUser.id(), file);
+	}
+
+	@DeleteMapping("/me/profile-image")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void removeProfileImage(@AuthenticationPrincipal AuthUser authUser) {
+		userService.removeProfileImage(authUser.id());
 	}
 
 	/** 모든 기기의 Refresh 토큰이 지워지므로 이 브라우저의 쿠키도 함께 지우고 다시 로그인하게 한다. */

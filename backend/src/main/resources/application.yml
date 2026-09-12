@@ -9,6 +9,11 @@ spring:
       ddl-auto: validate
   flyway:
     locations: classpath:db/migration
+  servlet:
+    multipart:
+      # 이미지 한 장은 10MB이고 한 번에 여러 장(리뷰 사진 5장 + 영수증) 올리는 요청 전체는 60MB
+      max-file-size: 10MB
+      max-request-size: 60MB
 
 public-data:
   base-url: https://apis.data.go.kr/B553077/api/open/sdsc2
@@ -18,6 +23,9 @@ public-data:
 app:
   # 이 이메일로 가입한 계정은 관리자(ADMIN)가 된다.
   admin-email: ${ADMIN_EMAIL:}
+  upload:
+    # 업로드한 이미지를 저장하는 폴더
+    dir: ${UPLOAD_DIR:./uploads}
   mail:
     # 보내는 사람 주소. Gmail SMTP는 로그인한 계정 주소로만 보낼 수 있다.
     from: ${MAIL_USERNAME:no-reply@localhost}
