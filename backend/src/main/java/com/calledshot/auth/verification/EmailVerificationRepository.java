@@ -1,19 +1,49 @@
 package com.calledshot.auth.verification;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
+/**
+ * 상태를 바꾸는 쿼리는 모두 "아직 바뀌지 않았을 때만" 바꾸는 조건부 UPDATE다.
+ * 같은 행을 동시에 바꾸려는 요청 중 하나만 1행을 바꾸고 나머지는 0행을 보고 실패로 처리한다.
+ */
 public interface EmailVerificationRepository extends JpaRepository<EmailVerification, Long> {
 
 	Optional<EmailVerification> findTopByEmailAndPurposeOrderByIdDesc(String email, VerificationPurpose purpose);
 
 	Optional<EmailVerification> findByTokenHash(String tokenHash);
 
+	/** 만료 시각이 기준보다 늦은 건수. 코드 유효시간이 일정하므로 "기준 시각 이후 발급된 건수"와 같다. */
+	long countByEmailAndPurposeAndExpiresAtAfter(String email, VerificationPurpose purpose, LocalDateTime expiresAfter);
+
+	/** 새 코드를 발급하기 전에 이전 코드·토큰을 모두 못 쓰게 만든다. 행은 발급 횟수를 세려고 남겨 둔다. */
 	@Modifying(clearAutomatically = true, flushAutomatically = true)
-	@Query("DELETE FROM EmailVerification v WHERE v.email = :email AND v.purpose = :purpose")
-	void deleteByEmailAndPurpose(String email, VerificationPurpose purpose);
+	@Query("UPDATE EmailVerification v SET v.usedAt = :now"
+			+ " WHERE v.email = :email AND v.purpose = :purpose AND v.usedAt IS NULL")
+	int retireAll(String email, VerificationPurpose purpose, LocalDateTime now);
+
+	@Modifying(clearAutomatically = true, flushAutomatically = true)
+	@Query("UPDATE EmailVerification v SET v.attemptCount = v.attemptCount + 1"
+			+ " WHERE v.id = :id AND v.attemptCount < :maxAttempts")
+	int recordFailedAttempt(Long id, int maxAttempts);
+
+	@Modifying(clearAutomatically = true, flushAutomatically = true)
+	@Query("UPDATE EmailVerification v"
+			+ " SET v.verifiedAt = :now, v.tokenHash = :tokenHash, v.tokenExpiresAt = :tokenExpiresAt"
+			+ " WHERE v.id = :id AND v.verifiedAt IS NULL AND v.usedAt IS NULL"
+			+ " AND v.attemptCount < :maxAttempts AND v.expiresAt > :now")
+	int verifyIfPending(Long id, LocalDateTime now, String tokenHash, LocalDateTime tokenExpiresAt, int maxAttempts);
+
+	@Modifying(clearAutomatically = true, flushAutomatically = true)
+	@Query("UPDATE EmailVerification v SET v.usedAt = :now WHERE v.id = :id AND v.usedAt IS NULL")
+	int markUsedIfNotYet(Long id, LocalDateTime now);
+
+	@Modifying(clearAutomatically = true, flushAutomatically = true)
+	@Query("DELETE FROM EmailVerification v WHERE v.email = :email")
+	void deleteByEmail(String email);
 
 }

@@ -20,11 +20,12 @@ import com.calledshot.auth.verification.dto.VerificationTokenResponse;
 public class EmailVerificationController {
 
 	private final EmailVerificationService emailVerificationService;
+	private final AsyncVerificationRequester asyncVerificationRequester;
 
-	/** 메일은 따로 보내므로 "접수됨"(202)으로 답한다. 가입 여부와 상관없이 항상 같은 응답이다. */
+	/** 처리는 따로 하므로 "접수됨"(202)으로 바로 답한다. 가입 여부와 상관없이 항상 같은 응답이다. */
 	@PostMapping
 	public ResponseEntity<Void> request(@Valid @RequestBody VerificationRequest request) {
-		emailVerificationService.request(request.email(), request.purpose());
+		asyncVerificationRequester.request(request.email(), request.purpose());
 		return ResponseEntity.accepted().build();
 	}
 

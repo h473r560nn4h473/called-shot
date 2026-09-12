@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -49,7 +50,7 @@ public class UserService {
 	 * 인증 토큰을 쓰기 전에 닉네임부터 확인한다. 닉네임이 겹쳐 실패해도 토큰이 남아 있어
 	 * 이메일 인증을 다시 하지 않고 닉네임만 바꿔 재시도할 수 있다.
 	 */
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public SignupResponse signUp(SignupRequest request) {
 		if (userRepository.existsByNickname(request.nickname())) {
 			throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME);
@@ -128,7 +129,7 @@ public class UserService {
 	 * 이메일 인증으로 본인을 확인하고 비밀번호를 새로 정한다. 비밀번호 변경과 마찬가지로 모든 기기에서 로그아웃시킨다.
 	 * 인증 뒤에 탈퇴해 주소가 비워진 회원은 찾을 수 없으므로 토큰 오류로 응답한다.
 	 */
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void resetPassword(String verificationToken, String newPassword) {
 		String email = emailVerificationService.consume(verificationToken, VerificationPurpose.PASSWORD_RESET);
 		User user = userRepository.findByEmail(email)
@@ -142,9 +143,12 @@ public class UserService {
 	public void withdraw(Long userId, String password) {
 		User user = activeUser(userId);
 		checkPassword(user, password);
+		String email = user.getEmail();
 		removeProfileImage(user);
 		user.withdraw(LocalDateTime.now(clock));
 		refreshTokenService.revokeAll(userId);
+		// 일괄 삭제 쿼리는 영속성 컨텍스트를 비우므로 회원 변경이 먼저 반영(flush)되도록 마지막에 둔다.
+		emailVerificationService.forget(email);
 	}
 
 	private void removeProfileImage(User user) {

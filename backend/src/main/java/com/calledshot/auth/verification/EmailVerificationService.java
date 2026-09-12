@@ -8,6 +8,7 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.calledshot.global.error.BusinessException;
@@ -20,7 +21,12 @@ import com.calledshot.user.UserService;
 
 /**
  * 이메일 인증. 요청 → 메일로 받은 6자리 코드 확인 → 인증 토큰 발급 → 가입·비밀번호 재설정에서 토큰 사용 순서로 쓴다.
- * 가입 여부를 응답으로 알 수 없도록 요청은 어떤 경우든 같은 응답을 주고 차이는 메일 내용으로만 둔다.
+ *
+ * <p>가입 여부를 알 수 없게 하려고 요청은 가입 여부와 상관없이 똑같이 코드를 발급·저장하고 메일 내용만 달리한다
+ * (가입된 주소로 가입 요청 → 안내 메일. 없는 주소로 재설정 요청 → 메일 없음. 이때 발급된 코드는 아무도 모른다).
+ *
+ * <p>같은 행을 동시에 바꾸는 요청(버튼 두 번 누르기 등)이 있어 READ COMMITTED + 조건부 UPDATE로 처리한다.
+ * MariaDB 기본 격리 수준(스냅샷)에서는 늦게 온 쪽이 오류(1020)로 500이 된다.
  */
 @Service
 @RequiredArgsConstructor
@@ -28,6 +34,10 @@ public class EmailVerificationService {
 
 	static final Duration CODE_TTL = Duration.ofMinutes(10);
 	static final Duration TOKEN_TTL = Duration.ofMinutes(30);
+	/** 다시 요청할 수 있기까지 기다리는 시간 */
+	static final Duration RESEND_INTERVAL = Duration.ofMinutes(1);
+	/** 한 시간에 발급하는 코드 수 상한. 요청할 때마다 틀린 횟수가 새로 시작되므로 이것으로 맞혀 볼 수 있는 총 횟수를 묶는다. */
+	static final int MAX_CODES_PER_HOUR = 5;
 
 	static final String SUBJECT_PREFIX = "[called-shot] ";
 
@@ -36,9 +46,19 @@ public class EmailVerificationService {
 	private final MailDispatcher mailDispatcher;
 	private final Clock clock;
 
-	@Transactional
+	/** 너무 자주 요청하면 아무것도 하지 않는다. 응답은 똑같으므로 요청한 쪽은 구분할 수 없다. */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void request(String rawEmail, VerificationPurpose purpose) {
 		String email = UserService.normalizeEmail(rawEmail);
+		LocalDateTime now = LocalDateTime.now(clock);
+		if (tooManyRequests(email, purpose, now)) {
+			return;
+		}
+		String code = SecureTokens.newSixDigitCode();
+		verificationRepository.retireAll(email, purpose, now);
+		verificationRepository.save(EmailVerification.issue(email, purpose, SecureTokens.sha256Hex(code),
+				now.plus(CODE_TTL)));
+
 		Optional<User> user = userRepository.findByEmail(email);
 		switch (purpose) {
 			case SIGNUP -> {
@@ -47,14 +67,15 @@ public class EmailVerificationService {
 					mailDispatcher.dispatch(email, SUBJECT_PREFIX + "이미 가입된 이메일입니다",
 							"이 이메일은 이미 가입된 계정입니다. 비밀번호가 기억나지 않으면 비밀번호 재설정을 이용해 주세요.\n"
 									+ "직접 요청하지 않았다면 이 메일은 무시해도 됩니다.");
-					return;
 				}
-				sendCode(email, purpose, "회원가입 인증코드");
+				else {
+					sendCode(email, code, "회원가입 인증코드");
+				}
 			}
 			case PASSWORD_RESET -> {
 				// 비밀번호로 가입한 회원에게만 보낸다. 없는 주소에는 아무것도 보내지 않는다.
 				if (user.isPresent() && user.get().getPasswordHash() != null) {
-					sendCode(email, purpose, "비밀번호 재설정 인증코드");
+					sendCode(email, code, "비밀번호 재설정 인증코드");
 				}
 			}
 		}
@@ -64,7 +85,7 @@ public class EmailVerificationService {
 	 * 코드를 확인하고 인증 토큰을 돌려준다. 요청이 없음·만료·횟수 초과·코드 틀림은 모두 같은 오류로 응답한다.
 	 * 틀린 횟수는 오류를 던진 뒤에도 남아야 하므로 BusinessException 으로는 롤백하지 않는다.
 	 */
-	@Transactional(noRollbackFor = BusinessException.class)
+	@Transactional(isolation = Isolation.READ_COMMITTED, noRollbackFor = BusinessException.class)
 	public String confirm(String rawEmail, VerificationPurpose purpose, String code) {
 		LocalDateTime now = LocalDateTime.now(clock);
 		EmailVerification verification = verificationRepository
@@ -73,33 +94,53 @@ public class EmailVerificationService {
 				.orElseThrow(() -> new BusinessException(ErrorCode.INVALID_VERIFICATION_CODE));
 
 		if (!verification.getCodeHash().equals(SecureTokens.sha256Hex(code))) {
-			verification.recordFailedAttempt();
+			verificationRepository.recordFailedAttempt(verification.getId(), EmailVerification.MAX_ATTEMPTS);
 			throw new BusinessException(ErrorCode.INVALID_VERIFICATION_CODE);
 		}
 
 		String token = SecureTokens.newToken();
-		verification.verify(now, SecureTokens.sha256Hex(token), now.plus(TOKEN_TTL));
+		// 그 사이 다른 요청이 먼저 확인했거나 틀린 횟수가 다 찼으면 0행이 바뀐다.
+		int verified = verificationRepository.verifyIfPending(verification.getId(), now,
+				SecureTokens.sha256Hex(token), now.plus(TOKEN_TTL), EmailVerification.MAX_ATTEMPTS);
+		if (verified == 0) {
+			throw new BusinessException(ErrorCode.INVALID_VERIFICATION_CODE);
+		}
 		return token;
 	}
 
-	/** 인증 토큰을 한 번 쓰고 인증된 이메일을 돌려준다. 다른 용도로 발급된 토큰은 받지 않는다. */
-	@Transactional
+	/**
+	 * 인증 토큰을 한 번 쓰고 인증된 이메일을 돌려준다. 다른 용도로 발급된 토큰은 받지 않는다.
+	 * 호출하는 쪽(가입·비밀번호 재설정)의 트랜잭션도 READ COMMITTED 여야 조건부 UPDATE가 제대로 동작한다.
+	 */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public String consume(String token, VerificationPurpose purpose) {
 		LocalDateTime now = LocalDateTime.now(clock);
 		EmailVerification verification = Optional.ofNullable(token)
 				.flatMap(value -> verificationRepository.findByTokenHash(SecureTokens.sha256Hex(value)))
 				.filter(found -> found.getPurpose() == purpose && found.tokenUsableAt(now))
 				.orElseThrow(() -> new BusinessException(ErrorCode.INVALID_VERIFICATION_TOKEN));
-		verification.markTokenUsed(now);
+		if (verificationRepository.markUsedIfNotYet(verification.getId(), now) == 0) {
+			throw new BusinessException(ErrorCode.INVALID_VERIFICATION_TOKEN);
+		}
 		return verification.getEmail();
 	}
 
-	private void sendCode(String email, VerificationPurpose purpose, String title) {
-		String code = SecureTokens.newSixDigitCode();
-		// 새로 요청하면 이전 코드는 더 이상 쓸 수 없다.
-		verificationRepository.deleteByEmailAndPurpose(email, purpose);
-		verificationRepository.save(EmailVerification.issue(email, purpose, SecureTokens.sha256Hex(code),
-				LocalDateTime.now(clock).plus(CODE_TTL)));
+	/** 탈퇴한 회원의 이메일 주소가 인증 기록에 남지 않게 지운다. */
+	@Transactional
+	public void forget(String email) {
+		verificationRepository.deleteByEmail(email);
+	}
+
+	private boolean tooManyRequests(String email, VerificationPurpose purpose, LocalDateTime now) {
+		boolean tooSoon = verificationRepository.findTopByEmailAndPurposeOrderByIdDesc(email, purpose)
+				.filter(latest -> latest.issuedAt(CODE_TTL).isAfter(now.minus(RESEND_INTERVAL)))
+				.isPresent();
+		long issuedLastHour = verificationRepository.countByEmailAndPurposeAndExpiresAtAfter(
+				email, purpose, now.minusHours(1).plus(CODE_TTL));
+		return tooSoon || issuedLastHour >= MAX_CODES_PER_HOUR;
+	}
+
+	private void sendCode(String email, String code, String title) {
 		mailDispatcher.dispatch(email, SUBJECT_PREFIX + title,
 				"인증코드: " + code + "\n" + CODE_TTL.toMinutes() + "분 안에 입력해 주세요.\n"
 						+ "직접 요청하지 않았다면 이 메일은 무시해도 됩니다.");
