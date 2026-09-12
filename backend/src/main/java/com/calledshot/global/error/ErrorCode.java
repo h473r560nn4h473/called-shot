@@ -36,7 +36,8 @@ public enum ErrorCode {
 
 	UNSUPPORTED_IMAGE(HttpStatus.BAD_REQUEST, "jpg, png, webp 이미지만 올릴 수 있습니다."),
 	IMAGE_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE, "이미지는 10MB 이하만 올릴 수 있습니다."),
-	IMAGE_TOO_MANY_PIXELS(HttpStatus.BAD_REQUEST, "이미지 해상도가 너무 큽니다.");
+	IMAGE_TOO_MANY_PIXELS(HttpStatus.BAD_REQUEST, "이미지 해상도가 너무 큽니다."),
+	IMAGE_PROCESSING_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "지금 이미지를 처리하는 요청이 많습니다. 잠시 후 다시 시도해 주세요.");
 
 	private final HttpStatus status;
 	private final String message;

@@ -1,5 +1,6 @@
 package com.calledshot.auth.verification;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
@@ -61,6 +62,7 @@ public class EmailVerification {
 	@Column(name = "token_expires_at")
 	private LocalDateTime tokenExpiresAt;
 
+	// 토큰을 썼거나 새 코드를 발급하면서 이 코드·토큰을 더 쓸 수 없게 한 시각
 	@Column(name = "used_at")
 	private LocalDateTime usedAt;
 
@@ -78,27 +80,21 @@ public class EmailVerification {
 		return verification;
 	}
 
-	/** 아직 코드를 받아 줄 수 있는가(만료 전·시도 횟수 남음·아직 확인 전). */
+	/** 아직 코드를 받아 줄 수 있는가(만료 전·시도 횟수 남음·아직 확인 전·새 코드로 바뀌기 전). */
 	public boolean acceptsCodeAt(LocalDateTime now) {
-		return verifiedAt == null && attemptCount < MAX_ATTEMPTS && expiresAt.isAfter(now);
-	}
-
-	public void recordFailedAttempt() {
-		attemptCount++;
-	}
-
-	public void verify(LocalDateTime now, String tokenHash, LocalDateTime tokenExpiresAt) {
-		this.verifiedAt = now;
-		this.tokenHash = tokenHash;
-		this.tokenExpiresAt = tokenExpiresAt;
+		return verifiedAt == null && usedAt == null && attemptCount < MAX_ATTEMPTS && expiresAt.isAfter(now);
 	}
 
 	public boolean tokenUsableAt(LocalDateTime now) {
 		return usedAt == null && tokenExpiresAt != null && tokenExpiresAt.isAfter(now);
 	}
 
-	public void markTokenUsed(LocalDateTime now) {
-		this.usedAt = now;
+	/**
+	 * 발급 시각. created_at 은 JPA Auditing이 서버 시계로 채워 테스트 시계와 어긋나므로
+	 * 서비스 시계로 정한 만료 시각에서 유효시간을 빼서 구한다.
+	 */
+	public LocalDateTime issuedAt(Duration codeTtl) {
+		return expiresAt.minus(codeTtl);
 	}
 
 }

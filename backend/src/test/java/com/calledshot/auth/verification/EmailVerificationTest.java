@@ -53,6 +53,7 @@ class EmailVerificationTest extends IntegrationTest {
 	void registeredEmailGetsNoticeInsteadOfCode() throws Exception {
 		signUp("me@calledshot.test", "별지기");
 		mails.clear();
+		clock.advance(Duration.ofSeconds(61));
 
 		request("me@calledshot.test", "SIGNUP").andExpect(status().isAccepted());
 
@@ -70,6 +71,7 @@ class EmailVerificationTest extends IntegrationTest {
 	@Test
 	void responsesLookTheSameForRegisteredAndNew() throws Exception {
 		signUp("me@calledshot.test", "별지기");
+		clock.advance(Duration.ofSeconds(61));
 
 		MvcResult registered = request("me@calledshot.test", "SIGNUP").andReturn();
 		MvcResult fresh = request(NEW_EMAIL, "SIGNUP").andReturn();
@@ -131,6 +133,7 @@ class EmailVerificationTest extends IntegrationTest {
 	void newRequestReplacesOldCode() throws Exception {
 		request(NEW_EMAIL, "SIGNUP");
 		String first = lastCodeSentTo(NEW_EMAIL);
+		clock.advance(Duration.ofSeconds(61));
 		request(NEW_EMAIL, "SIGNUP");
 		String second = lastCodeSentTo(NEW_EMAIL);
 
@@ -138,6 +141,32 @@ class EmailVerificationTest extends IntegrationTest {
 			confirm(NEW_EMAIL, "SIGNUP", first).andExpect(status().isBadRequest());
 		}
 		confirm(NEW_EMAIL, "SIGNUP", second).andExpect(status().isOk());
+	}
+
+	@Test
+	void reRequestWithinOneMinuteSendsNothing() throws Exception {
+		request(NEW_EMAIL, "SIGNUP");
+		String code = lastCodeSentTo(NEW_EMAIL);
+
+		request(NEW_EMAIL, "SIGNUP").andExpect(status().isAccepted());
+
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(1);
+		confirm(NEW_EMAIL, "SIGNUP", code).andExpect(status().isOk());
+	}
+
+	@Test
+	void atMostFiveCodesPerHour() throws Exception {
+		// 다시 요청할 때마다 틀린 횟수가 0으로 돌아가므로 요청 횟수를 막지 않으면 코드를 끝없이 맞혀 볼 수 있다.
+		for (int i = 0; i < 6; i++) {
+			request(NEW_EMAIL, "PASSWORD_RESET");
+			request(NEW_EMAIL, "SIGNUP").andExpect(status().isAccepted());
+			clock.advance(Duration.ofSeconds(61));
+		}
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(5);
+
+		clock.advance(Duration.ofHours(1));
+		request(NEW_EMAIL, "SIGNUP");
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(6);
 	}
 
 	@Test
