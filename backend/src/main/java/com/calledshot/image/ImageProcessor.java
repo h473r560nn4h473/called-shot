@@ -6,6 +6,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.Iterator;
 import java.util.Locale;
 
@@ -37,6 +38,11 @@ public class ImageProcessor {
 
 	private static final float JPEG_QUALITY = 0.85f;
 
+	/** 한 번에 펼치는 이미지 수. 최악(5천만 화소)이라도 2장이면 메모리 수백 MB 안쪽에 머문다. */
+	private static final int MAX_CONCURRENT_DECODES = 2;
+
+	private final DecodeLimiter decodeLimiter = new DecodeLimiter(MAX_CONCURRENT_DECODES, Duration.ofSeconds(10));
+
 	private enum Format {
 		JPEG, PNG, WEBP
 	}
@@ -46,7 +52,8 @@ public class ImageProcessor {
 
 	public ProcessedImage process(byte[] bytes, int maxEdge) {
 		Header header = inspect(bytes);
-		BufferedImage resized = resize(bytes, Math.max(header.width(), header.height()) <= maxEdge, maxEdge);
+		BufferedImage resized = decodeLimiter.run(
+				() -> resize(bytes, Math.max(header.width(), header.height()) <= maxEdge, maxEdge));
 		// png는 투명 배경을 살리려고 png로 저장하고 나머지(jpg·webp)는 어느 브라우저에서나 보이는 jpg로 저장한다.
 		if (header.format() == Format.PNG) {
 			return new ProcessedImage(writePng(resized), "image/png", "png", resized.getWidth(), resized.getHeight());
