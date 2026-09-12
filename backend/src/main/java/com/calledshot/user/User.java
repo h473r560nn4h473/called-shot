@@ -6,9 +6,12 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 import lombok.AccessLevel;
@@ -16,6 +19,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import com.calledshot.global.entity.BaseTimeEntity;
+import com.calledshot.image.Image;
 
 @Getter
 @Entity
@@ -39,6 +43,10 @@ public class User extends BaseTimeEntity {
 
 	@Column(nullable = false, length = 30, unique = true)
 	private String nickname;
+
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "profile_image_id")
+	private Image profileImage;
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 10)
@@ -80,6 +88,10 @@ public class User extends BaseTimeEntity {
 		this.nickname = nickname;
 	}
 
+	public void changeProfileImage(Image profileImage) {
+		this.profileImage = profileImage;
+	}
+
 	public void changePassword(String passwordHash) {
 		this.passwordHash = passwordHash;
 	}
@@ -93,6 +105,7 @@ public class User extends BaseTimeEntity {
 		this.email = null;
 		this.emailVerifiedAt = null;
 		this.passwordHash = null;
+		this.profileImage = null;
 		this.nickname = "탈퇴회원#" + id;
 		this.deletedAt = now;
 	}

@@ -10,6 +10,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.calledshot.auth.RefreshTokenService;
 import com.calledshot.auth.verification.EmailVerificationService;
@@ -17,6 +18,9 @@ import com.calledshot.auth.verification.VerificationPurpose;
 import com.calledshot.global.config.AppProperties;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
+import com.calledshot.image.Image;
+import com.calledshot.image.ImagePurpose;
+import com.calledshot.image.ImageService;
 import com.calledshot.user.dto.MeResponse;
 import com.calledshot.user.dto.SignupRequest;
 import com.calledshot.user.dto.SignupResponse;
@@ -25,11 +29,15 @@ import com.calledshot.user.dto.SignupResponse;
 @RequiredArgsConstructor
 public class UserService {
 
+	/** 프로필 사진은 작게 보이므로 긴 변 400px로 줄여 저장한다. */
+	static final int PROFILE_IMAGE_MAX_EDGE = 400;
+
 	private final UserRepository userRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final AppProperties appProperties;
 	private final RefreshTokenService refreshTokenService;
 	private final EmailVerificationService emailVerificationService;
+	private final ImageService imageService;
 	private final Clock clock;
 
 	/** 같은 이메일을 대소문자·공백만 다르게 여러 번 가입하지 못하도록 한 가지 형태로 맞춘다. */
@@ -89,6 +97,24 @@ public class UserService {
 		return MeResponse.from(user);
 	}
 
+	/** 새 사진을 저장한 뒤 이전 사진을 지운다. */
+	@Transactional
+	public MeResponse changeProfileImage(Long userId, MultipartFile file) {
+		User user = activeUser(userId);
+		Image previous = user.getProfileImage();
+		user.changeProfileImage(imageService.store(file, ImagePurpose.PROFILE, userId, PROFILE_IMAGE_MAX_EDGE));
+		if (previous != null) {
+			imageService.delete(previous);
+		}
+		return MeResponse.from(user);
+	}
+
+	@Transactional
+	public void removeProfileImage(Long userId) {
+		User user = activeUser(userId);
+		removeProfileImage(user);
+	}
+
 	/** 비밀번호를 바꾸면 모든 기기에서 로그아웃시킨다(비밀번호를 바꾸는 흔한 이유가 계정 도용 의심이기 때문이다). */
 	@Transactional
 	public void changePassword(Long userId, String currentPassword, String newPassword) {
@@ -111,13 +137,22 @@ public class UserService {
 		refreshTokenService.revokeAll(user.getId());
 	}
 
-	/** 비밀번호로 본인을 확인한 뒤 탈퇴시키고 모든 기기에서 로그아웃시킨다. */
+	/** 비밀번호로 본인을 확인한 뒤 탈퇴시키고 모든 기기에서 로그아웃시킨다. 본인을 알아볼 수 있는 프로필 사진도 지운다. */
 	@Transactional
 	public void withdraw(Long userId, String password) {
 		User user = activeUser(userId);
 		checkPassword(user, password);
+		removeProfileImage(user);
 		user.withdraw(LocalDateTime.now(clock));
 		refreshTokenService.revokeAll(userId);
+	}
+
+	private void removeProfileImage(User user) {
+		Image image = user.getProfileImage();
+		if (image != null) {
+			user.changeProfileImage(null);
+			imageService.delete(image);
+		}
 	}
 
 	private User activeUser(Long userId) {

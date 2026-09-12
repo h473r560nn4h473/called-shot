@@ -45,7 +45,8 @@ import com.jayway.jsonpath.JsonPath;
 		"kakao.rest-api-key=",
 		"public-data.service-key=",
 		"app.admin-email=admin@calledshot.test",
-		"jwt.secret=Y2FsbGVkLXNob3QtdGVzdC1zZWNyZXQta2V5LTMyLWJ5dGVzISE="})
+		"jwt.secret=Y2FsbGVkLXNob3QtdGVzdC1zZWNyZXQta2V5LTMyLWJ5dGVzISE=",
+		"app.upload.dir=build/test-uploads"})
 public abstract class IntegrationTest {
 
 	@Autowired
