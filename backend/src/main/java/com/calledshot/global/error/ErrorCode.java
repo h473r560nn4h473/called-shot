@@ -32,7 +32,10 @@ public enum ErrorCode {
 	INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "다시 로그인해 주세요."),
 	PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "비밀번호가 올바르지 않습니다."),
 	INVALID_VERIFICATION_CODE(HttpStatus.BAD_REQUEST, "인증코드가 올바르지 않거나 만료되었습니다."),
-	INVALID_VERIFICATION_TOKEN(HttpStatus.BAD_REQUEST, "이메일 인증이 만료되었습니다. 다시 인증해 주세요.");
+	INVALID_VERIFICATION_TOKEN(HttpStatus.BAD_REQUEST, "이메일 인증이 만료되었습니다. 다시 인증해 주세요."),
+
+	UNSUPPORTED_IMAGE(HttpStatus.BAD_REQUEST, "jpg, png, webp 이미지만 올릴 수 있습니다."),
+	IMAGE_TOO_MANY_PIXELS(HttpStatus.BAD_REQUEST, "이미지 해상도가 너무 큽니다.");
 
 	private final HttpStatus status;
 	private final String message;
