@@ -1,7 +1,10 @@
 package com.calledshot.support;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.sql.Timestamp;
@@ -18,7 +21,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.test.context.ActiveProfiles;
@@ -27,8 +32,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import com.calledshot.TestcontainersConfiguration;
+import com.calledshot.auth.social.SignedCookieAuthorizationRequestRepository;
 import com.calledshot.restaurant.FoodGroup;
 import com.jayway.jsonpath.JsonPath;
 
@@ -39,7 +46,7 @@ import com.jayway.jsonpath.JsonPath;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import({TestcontainersConfiguration.class, TestClockConfig.class, TestMailConfig.class})
+@Import({TestcontainersConfiguration.class, TestClockConfig.class, TestMailConfig.class, FakeOAuth2Config.class})
 @Transactional
 @TestPropertySource(properties = {
 		"kakao.rest-api-key=",
@@ -124,6 +131,29 @@ public abstract class IntegrationTest {
 								.formatted(email, purpose, lastCodeSentTo(email))))
 				.andReturn().getResponse().getContentAsString();
 		return JsonPath.read(body, "$.verificationToken");
+	}
+
+	/** 소셜 로그인을 시작해 받은 인가 요청 쿠키와 state 를 그대로 들고 콜백으로 돌아온 응답. */
+	protected MockHttpServletResponse socialLogin(String provider, String providerUserId) throws Exception {
+		MockHttpServletResponse authorization = mockMvc.perform(get("/api/oauth2/authorization/" + provider))
+				.andReturn().getResponse();
+		return socialCallback(provider, providerUserId, authorization);
+	}
+
+	/** 인가 요청 응답(제공자로 보내는 302)에 이어 가짜 제공자가 code 를 붙여 콜백으로 돌려보낸 요청의 응답. */
+	protected MockHttpServletResponse socialCallback(String provider, String code,
+			MockHttpServletResponse authorization) throws Exception {
+		return mockMvc.perform(get("/api/login/oauth2/code/" + provider)
+						.param("code", code)
+						.param("state", stateOf(authorization))
+						.cookie(authorization.getCookie(SignedCookieAuthorizationRequestRepository.COOKIE_NAME)))
+				.andReturn().getResponse();
+	}
+
+	protected static String stateOf(MockHttpServletResponse authorization) {
+		String encoded = UriComponentsBuilder.fromUriString(authorization.getHeader(HttpHeaders.LOCATION)).build()
+				.getQueryParams().getFirst("state");
+		return URLDecoder.decode(encoded, StandardCharsets.UTF_8);
 	}
 
 	/** password1 로 로그인해 받은 Access 토큰. */
