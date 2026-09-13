@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.security.oauth2.client.autoconfigure.servlet.OAuth2ClientWebSecurityAutoConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -19,7 +20,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest(controllers = ErrorTestController.class)
+// 에러 응답 형식만 보는 테스트라 보안 필터는 끈다. OAuth2 클라이언트 자동 설정은 슬라이스에 없는 HttpSecurity 를 찾으므로 뺀다.
+@WebMvcTest(controllers = ErrorTestController.class, excludeAutoConfiguration = OAuth2ClientWebSecurityAutoConfiguration.class)
 @AutoConfigureMockMvc(addFilters = false)
 @ActiveProfiles("test")
 @Import(GlobalExceptionHandler.class)

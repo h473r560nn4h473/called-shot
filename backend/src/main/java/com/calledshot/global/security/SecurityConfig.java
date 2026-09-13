@@ -13,6 +13,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+import com.calledshot.auth.social.SignedCookieAuthorizationRequestRepository;
+
 /**
  * 토큰(JWT) 방식이라 서버 세션·폼 로그인을 쓰지 않는다.
  * CSRF 토큰도 쓰지 않는다. 대부분의 API는 브라우저가 자동으로 붙이지 않는 Authorization 헤더로 인증하고
@@ -27,6 +29,7 @@ public class SecurityConfig {
 	private final JsonAuthenticationEntryPoint authenticationEntryPoint;
 	private final JsonAccessDeniedHandler accessDeniedHandler;
 	private final JwtProvider jwtProvider;
+	private final SignedCookieAuthorizationRequestRepository authorizationRequestRepository;
 
 	@Bean
 	public PasswordEncoder passwordEncoder() {
@@ -46,6 +49,14 @@ public class SecurityConfig {
 						.accessDeniedHandler(accessDeniedHandler))
 				// 필터를 빈(@Component)으로 만들면 서블릿 필터로도 한 번 더 등록되므로 여기서 직접 만들어 넣는다.
 				.addFilterBefore(new JwtAuthenticationFilter(jwtProvider), UsernamePasswordAuthenticationFilter.class)
+				// 소셜 로그인: /api/oauth2/authorization/{제공자} 로 시작해 /api/login/oauth2/code/{제공자} 로 돌아온다.
+				// loginPage 를 지정해야 스프링 시큐리티의 기본 로그인 화면(/login)이 만들어지지 않는다(로그인 화면은 프론트 담당).
+				.oauth2Login(oauth2 -> oauth2
+						.loginPage("/login")
+						.authorizationEndpoint(endpoint -> endpoint
+								.baseUri("/api/oauth2/authorization")
+								.authorizationRequestRepository(authorizationRequestRepository))
+						.redirectionEndpoint(endpoint -> endpoint.baseUri("/api/login/oauth2/code/*")))
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers(HttpMethod.GET,
 								"/api/picks", "/api/restaurants/**", "/api/geocode", "/api/users/exists").permitAll()
