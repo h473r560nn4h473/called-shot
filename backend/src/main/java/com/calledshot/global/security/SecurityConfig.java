@@ -8,12 +8,13 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+import com.calledshot.auth.social.DiscardingAuthorizedClientRepository;
 import com.calledshot.auth.social.SignedCookieAuthorizationRequestRepository;
+import com.calledshot.auth.social.SocialLoginFailureHandler;
+import com.calledshot.auth.social.SocialLoginSuccessHandler;
 
 /**
  * 토큰(JWT) 방식이라 서버 세션·폼 로그인을 쓰지 않는다.
@@ -30,11 +31,8 @@ public class SecurityConfig {
 	private final JsonAccessDeniedHandler accessDeniedHandler;
 	private final JwtProvider jwtProvider;
 	private final SignedCookieAuthorizationRequestRepository authorizationRequestRepository;
-
-	@Bean
-	public PasswordEncoder passwordEncoder() {
-		return new BCryptPasswordEncoder();
-	}
+	private final SocialLoginSuccessHandler socialLoginSuccessHandler;
+	private final SocialLoginFailureHandler socialLoginFailureHandler;
 
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -56,7 +54,10 @@ public class SecurityConfig {
 						.authorizationEndpoint(endpoint -> endpoint
 								.baseUri("/api/oauth2/authorization")
 								.authorizationRequestRepository(authorizationRequestRepository))
-						.redirectionEndpoint(endpoint -> endpoint.baseUri("/api/login/oauth2/code/*")))
+						.redirectionEndpoint(endpoint -> endpoint.baseUri("/api/login/oauth2/code/*"))
+						.authorizedClientRepository(new DiscardingAuthorizedClientRepository())
+						.successHandler(socialLoginSuccessHandler)
+						.failureHandler(socialLoginFailureHandler))
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers(HttpMethod.GET,
 								"/api/picks", "/api/restaurants/**", "/api/geocode", "/api/users/exists").permitAll()

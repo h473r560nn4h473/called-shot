@@ -11,6 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.calledshot.auth.dto.LoginRequest;
 import com.calledshot.auth.dto.TokenResponse;
+import com.calledshot.auth.social.SocialAccountService;
+import com.calledshot.auth.social.SocialProfile;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
 import com.calledshot.global.security.JwtProvider;
@@ -28,16 +30,18 @@ public class AuthService {
 	private final PasswordEncoder passwordEncoder;
 	private final JwtProvider jwtProvider;
 	private final RefreshTokenService refreshTokenService;
+	private final SocialAccountService socialAccountService;
 	private final Clock clock;
 	// 없는 이메일로 로그인할 때도 비교할 가짜 해시. 실제 회원 비밀번호와는 아무 관계가 없다.
 	private final String dummyPasswordHash;
 
 	public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtProvider jwtProvider,
-			RefreshTokenService refreshTokenService, Clock clock) {
+			RefreshTokenService refreshTokenService, SocialAccountService socialAccountService, Clock clock) {
 		this.userRepository = userRepository;
 		this.passwordEncoder = passwordEncoder;
 		this.jwtProvider = jwtProvider;
 		this.refreshTokenService = refreshTokenService;
+		this.socialAccountService = socialAccountService;
 		this.clock = clock;
 		this.dummyPasswordHash = passwordEncoder.encode("timing-dummy-password-1");
 	}
@@ -45,7 +49,6 @@ public class AuthService {
 	/**
 	 * 로그인 응답의 내용과 걸리는 시간만으로는 "이메일이 없음"과 "비밀번호가 틀림"을 구분할 수 없게 한다.
 	 * 그래서 이메일이 없어도 가짜 해시와 한 번 비교해 BCrypt 비교 시간을 똑같이 쓴다.
-	 * (가입 화면의 중복 확인 API는 편의를 위해 이메일 등록 여부를 알려 준다. 막는 대상은 로그인 시도로 알아내는 경로다.)
 	 * 비밀번호를 확인한 뒤에야 정지 여부를 알려 준다(비밀번호를 모르는 사람에게 계정 상태를 드러내지 않는다).
 	 */
 	@Transactional
@@ -67,6 +70,25 @@ public class AuthService {
 		user.liftExpiredSuspension(now);
 
 		return new IssuedTokens(accessTokenFor(user), refreshTokenService.issue(user.getId(), deviceInfo(userAgent)));
+	}
+
+	/**
+	 * 소셜 로그인. 처음 보는 소셜 계정이면 회원을 새로 만든다.
+	 * Access 토큰은 돌려주지 않는다. 브라우저 이동 중이라 응답 본문으로 줄 수 없고 URL에 실으면 기록에 남기 때문이다.
+	 * 프론트는 Refresh 쿠키로 재발급을 불러 Access 토큰을 받는다.
+	 */
+	@Transactional
+	public String socialLogin(SocialProfile profile, String userAgent) {
+		User user = socialAccountService.findOrRegister(profile);
+		LocalDateTime now = LocalDateTime.now(clock);
+		if (user.isSuspendedAt(now)) {
+			throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
+		}
+		user.liftExpiredSuspension(now);
+		if (!user.isActive()) {
+			throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
+		}
+		return refreshTokenService.issue(user.getId(), deviceInfo(userAgent));
 	}
 
 	/**
