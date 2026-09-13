@@ -75,6 +75,15 @@ public class User extends BaseTimeEntity {
 		return user;
 	}
 
+	/** 소셜 로그인으로 처음 들어온 회원. 이메일·비밀번호 없이 소셜 계정으로만 로그인한다. */
+	public static User signUpSocial(String nickname) {
+		User user = new User();
+		user.nickname = nickname;
+		user.role = Role.USER;
+		user.status = UserStatus.ACTIVE;
+		return user;
+	}
+
 	public boolean isActive() {
 		return status == UserStatus.ACTIVE;
 	}
