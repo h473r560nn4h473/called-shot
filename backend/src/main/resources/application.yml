@@ -19,21 +19,21 @@ spring:
             client-secret: ${GOOGLE_CLIENT_SECRET:not-configured}
             # 회원 고유 ID만 쓰므로 이메일은 요청하지 않는다.
             scope: profile
-            redirect-uri: "{baseUrl}/api/login/oauth2/code/{registrationId}"
+            redirect-uri: "${app.base-url}/api/login/oauth2/code/{registrationId}"
           naver:
             client-id: ${NAVER_CLIENT_ID:not-configured}
             client-secret: ${NAVER_CLIENT_SECRET:not-configured}
             client-name: Naver
             authorization-grant-type: authorization_code
             client-authentication-method: client_secret_post
-            redirect-uri: "{baseUrl}/api/login/oauth2/code/{registrationId}"
+            redirect-uri: "${app.base-url}/api/login/oauth2/code/{registrationId}"
           kakao:
             client-id: ${KAKAO_CLIENT_ID:not-configured}
             client-secret: ${KAKAO_CLIENT_SECRET:not-configured}
             client-name: Kakao
             authorization-grant-type: authorization_code
             client-authentication-method: client_secret_post
-            redirect-uri: "{baseUrl}/api/login/oauth2/code/{registrationId}"
+            redirect-uri: "${app.base-url}/api/login/oauth2/code/{registrationId}"
         provider:
           naver:
             authorization-uri: https://nid.naver.com/oauth2.0/authorize
@@ -57,6 +57,9 @@ public-data:
   service-key: ${PUBLIC_DATA_SERVICE_KEY:}
 
 app:
+  # 사용자가 브라우저로 접속하는 서비스 주소. 소셜 로그인 콜백 주소를 만들 때 쓴다.
+  # 요청 주소로 만들면 Nginx(https) 뒤에서는 http 주소가 나가 제공자 콘솔에 등록한 주소와 달라진다.
+  base-url: ${APP_BASE_URL:http://localhost:5173}
   # 이 이메일로 가입한 계정은 관리자(ADMIN)가 된다.
   admin-email: ${ADMIN_EMAIL:}
   upload:
@@ -74,6 +77,11 @@ kakao:
   base-url: https://dapi.kakao.com
   # 비어 있으면 카카오 연동을 끄고 DB 데이터만 쓴다.
   rest-api-key: ${KAKAO_REST_API_KEY:}
+
+server:
+  tomcat:
+    # 리다이렉트 Location 을 상대 경로(/oauth/callback)로 보낸다. 절대 주소로 만들면 프록시 뒤에서 http 주소가 된다.
+    use-relative-redirects: true
 
 management:
   endpoints:

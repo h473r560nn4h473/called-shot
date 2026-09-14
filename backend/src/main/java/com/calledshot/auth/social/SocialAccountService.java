@@ -1,6 +1,7 @@
 package com.calledshot.auth.social;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 
 import lombok.RequiredArgsConstructor;
@@ -14,6 +15,7 @@ import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
 import com.calledshot.user.User;
 import com.calledshot.user.UserRepository;
+import com.calledshot.user.UserStatus;
 
 /**
  * 소셜 계정과 회원을 잇는다. 처음 보는 소셜 계정이면 그 자리에서 회원을 만든다(자동 가입).
@@ -28,11 +30,24 @@ public class SocialAccountService {
 	private final SocialAccountRepository socialAccountRepository;
 	private final UserRepository userRepository;
 
+	/**
+	 * 연결이 탈퇴한 회원에 남아 있으면(탈퇴와 연동이 동시에 일어난 경우) 그 연결을 지우고 새로 가입시킨다.
+	 * 그대로 두면 이 소셜 계정은 로그인도 못 하고 다른 회원에 연동도 영영 할 수 없게 된다.
+	 */
 	@Transactional
 	public User findOrRegister(SocialProfile profile) {
-		return socialAccountRepository.findByProviderAndProviderUserId(profile.provider(), profile.providerUserId())
-				.flatMap(account -> userRepository.findById(account.getUserId()))
-				.orElseGet(() -> register(profile));
+		Optional<SocialAccount> account = socialAccountRepository
+				.findByProviderAndProviderUserId(profile.provider(), profile.providerUserId());
+		if (account.isPresent()) {
+			Optional<User> user = userRepository.findById(account.get().getUserId())
+					.filter(found -> found.getStatus() != UserStatus.WITHDRAWN);
+			if (user.isPresent()) {
+				return user.get();
+			}
+			socialAccountRepository.delete(account.get());
+			socialAccountRepository.flush();
+		}
+		return register(profile);
 	}
 
 	/** 연동을 시작하기 전에 확인한다. 같은 제공자는 하나만 연동할 수 있다. */
@@ -43,10 +58,13 @@ public class SocialAccountService {
 		}
 	}
 
-	/** 로그인한 회원에 소셜 계정을 연결한다. 이미 이 회원에 연결돼 있으면 아무것도 하지 않는다. */
-	@Transactional
+	/**
+	 * 로그인한 회원에 소셜 계정을 연결한다. 이미 이 회원에 연결돼 있으면 아무것도 하지 않는다.
+	 * 탈퇴와 겹치면 탈퇴한 회원에 연결이 남을 수 있으므로 회원 행을 잠그고 최신 상태(READ COMMITTED)로 확인한다.
+	 */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void link(Long userId, SocialProfile profile) {
-		userRepository.findById(userId)
+		userRepository.findByIdForUpdate(userId)
 				.filter(User::isActive)
 				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
 		var existing = socialAccountRepository.findByProviderAndProviderUserId(profile.provider(),

@@ -66,6 +66,11 @@ public class SignedCookieAuthorizationRequestRepository
 		this.clock = clock;
 	}
 
+	/** 진행 중인 소셜 로그인·연동을 버리게 하는 만료 쿠키(로그아웃할 때 함께 보낸다). */
+	public static ResponseCookie expiredCookie() {
+		return cookie("", Duration.ZERO);
+	}
+
 	/** 연동하기로 시작한 콜백이면 연동할 회원 id 이고 아니면 null. removeAuthorizationRequest 이후 같은 요청 안에서만 읽힌다. */
 	public static Long linkUserIdOf(HttpServletRequest request) {
 		return (Long) request.getAttribute(REQUEST_ATTRIBUTE);
@@ -148,7 +153,7 @@ public class SignedCookieAuthorizationRequestRepository
 	}
 
 	private void expireCookie(HttpServletResponse response) {
-		response.addHeader(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO).toString());
+		response.addHeader(HttpHeaders.SET_COOKIE, expiredCookie().toString());
 	}
 
 	private static ResponseCookie cookie(String value, Duration maxAge) {

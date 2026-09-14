@@ -27,7 +27,8 @@ class OAuth2AuthorizationTest extends IntegrationTest {
 		assertThat(location).startsWith(authorizationUri)
 				.contains("client_id=test-" + provider)
 				.contains("state=")
-				.contains("redirect_uri=http://localhost/api/login/oauth2/code/" + provider);
+				// 프록시(Nginx) 뒤에서도 콘솔에 등록한 https 주소와 같도록 요청 주소가 아니라 설정한 서비스 주소로 만든다.
+				.contains("redirect_uri=https://calledshot.test/api/login/oauth2/code/" + provider);
 		assertThat(response.getCookie(SignedCookieAuthorizationRequestRepository.COOKIE_NAME)).isNotNull();
 	}
 
@@ -53,7 +54,8 @@ class OAuth2AuthorizationTest extends IntegrationTest {
 		// 스프링 시큐리티가 만드는 기본 로그인 화면이 프론트의 /login 을 가리지 않아야 한다.
 		MockHttpServletResponse response = mockMvc.perform(get("/login")).andReturn().getResponse();
 
-		assertThat(response.getContentAsString()).doesNotContain("<form");
+		assertThat(response.getStatus()).isEqualTo(404);
+		assertThat(response.getContentAsString()).doesNotContain("Login with OAuth 2.0");
 	}
 
 }
