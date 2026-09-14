@@ -31,6 +31,7 @@ public enum ErrorCode {
 	ACCOUNT_SUSPENDED(HttpStatus.FORBIDDEN, "이용이 정지된 계정입니다."),
 	INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "다시 로그인해 주세요."),
 	PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "비밀번호가 올바르지 않습니다."),
+	WITHDRAW_CONFIRMATION_MISMATCH(HttpStatus.BAD_REQUEST, "'탈퇴합니다'를 정확히 입력해 주세요."),
 	INVALID_VERIFICATION_CODE(HttpStatus.BAD_REQUEST, "인증코드가 올바르지 않거나 만료되었습니다."),
 	INVALID_VERIFICATION_TOKEN(HttpStatus.BAD_REQUEST, "이메일 인증이 만료되었습니다. 다시 인증해 주세요."),
 

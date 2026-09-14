@@ -83,7 +83,7 @@ public class UserController {
 	@DeleteMapping("/me")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void withdraw(@AuthenticationPrincipal AuthUser authUser, @Valid @RequestBody WithdrawRequest request) {
-		userService.withdraw(authUser.id(), request.password());
+		userService.withdraw(authUser.id(), request.password(), request.confirmation());
 	}
 
 	/**
