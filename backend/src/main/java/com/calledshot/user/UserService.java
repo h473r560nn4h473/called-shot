@@ -34,6 +34,9 @@ public class UserService {
 	/** 프로필 사진은 작게 보이므로 긴 변 400px로 줄여 저장한다. */
 	static final int PROFILE_IMAGE_MAX_EDGE = 400;
 
+	/** 소셜 전용 계정이 탈퇴할 때 입력하는 확인 문구 */
+	static final String WITHDRAW_CONFIRMATION = "탈퇴합니다";
+
 	private final UserRepository userRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final AppProperties appProperties;
@@ -140,17 +143,29 @@ public class UserService {
 		refreshTokenService.revokeAll(user.getId());
 	}
 
-	/** 비밀번호로 본인을 확인한 뒤 탈퇴시키고 모든 기기에서 로그아웃시킨다. 본인을 알아볼 수 있는 프로필 사진도 지운다. */
+	/**
+	 * 본인을 확인한 뒤 탈퇴시키고 모든 기기에서 로그아웃시킨다. 본인을 알아볼 수 있는 프로필 사진도 지운다.
+	 * 비밀번호가 있는 계정은 비밀번호로 본인을 확인하고 소셜 전용 계정은 확인 문구로 확인한다.
+	 * 소셜 연동도 끊으므로 같은 소셜 계정으로 다시 로그인하면 새 회원이 된다.
+	 */
 	@Transactional
-	public void withdraw(Long userId, String password) {
+	public void withdraw(Long userId, String password, String confirmation) {
 		User user = activeUser(userId);
-		checkPassword(user, password);
+		if (user.getPasswordHash() != null) {
+			checkPassword(user, password);
+		}
+		else if (!WITHDRAW_CONFIRMATION.equals(confirmation)) {
+			throw new BusinessException(ErrorCode.WITHDRAW_CONFIRMATION_MISMATCH);
+		}
 		String email = user.getEmail();
 		removeProfileImage(user);
 		user.withdraw(LocalDateTime.now(clock));
 		refreshTokenService.revokeAll(userId);
-		// 일괄 삭제 쿼리는 영속성 컨텍스트를 비우므로 회원 변경이 먼저 반영(flush)되도록 마지막에 둔다.
-		emailVerificationService.forget(email);
+		// 아래 일괄 삭제 쿼리들은 영속성 컨텍스트를 비우므로 회원 변경이 먼저 반영(flush)되도록 마지막에 둔다.
+		socialAccountService.unlinkAll(userId);
+		if (email != null) {
+			emailVerificationService.forget(email);
+		}
 	}
 
 	private void removeProfileImage(User user) {
