@@ -2,7 +2,6 @@ package com.calledshot.auth.social;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.LocalDateTime;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -52,15 +51,17 @@ class SocialAccountServiceTest extends IntegrationTest {
 	}
 
 	@Test
-	void withdrawnUsersSocialLoginCreatesNewUser() {
+	void accountLeftOnWithdrawnUserStartsOver() {
+		// 탈퇴와 연동이 동시에 일어나 탈퇴한 회원에 연결이 남은 경우에도 그 소셜 계정이 영영 못 쓰이게 되면 안 된다.
 		User first = socialAccountService.findOrRegister(KAKAO_USER);
-		socialAccountService.unlinkAll(first.getId());
-		first.withdraw(LocalDateTime.now(clock));
+		jdbc.update("UPDATE users SET status = 'WITHDRAWN' WHERE id = ?", first.getId());
 		clearPersistenceContext();
 
 		User again = socialAccountService.findOrRegister(KAKAO_USER);
+		clearPersistenceContext();
 
 		assertThat(again.getId()).isNotEqualTo(first.getId());
+		assertThat(jdbc.queryForObject("SELECT user_id FROM social_account", Long.class)).isEqualTo(again.getId());
 	}
 
 }

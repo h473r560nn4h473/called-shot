@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
+import org.springframework.test.web.servlet.MvcResult;
 
 import com.calledshot.support.FakeOAuth2Config;
 import com.calledshot.support.IntegrationTest;
@@ -44,6 +45,28 @@ class SocialLoginFlowTest extends IntegrationTest {
 		socialLogin("kakao", "4242");
 
 		assertThat((Object) authorizedClientService.loadAuthorizedClient("kakao", "4242")).isNull();
+	}
+
+	@Test
+	void loginDoesNotCreateServerSession() throws Exception {
+		MockHttpServletResponse authorization = mockMvc.perform(get("/api/oauth2/authorization/kakao"))
+				.andReturn().getResponse();
+
+		MvcResult callback = mockMvc.perform(get("/api/login/oauth2/code/kakao")
+						.param("code", "4242")
+						.param("state", stateOf(authorization))
+						.cookie(authorization.getCookie(SignedCookieAuthorizationRequestRepository.COOKIE_NAME)))
+				.andReturn();
+
+		assertThat(callback.getRequest().getSession(false)).isNull();
+	}
+
+	@Test
+	void logoutAlsoDropsUnfinishedSocialLogin() throws Exception {
+		// 공용 PC에서 연동을 시작만 하고 로그아웃한 뒤 다른 사람이 뒤로 가기로 제공자 화면을 이어 가지 못하게 한다.
+		MockHttpServletResponse response = mockMvc.perform(post("/api/auth/logout")).andReturn().getResponse();
+
+		assertThat(response.getCookie(SignedCookieAuthorizationRequestRepository.COOKIE_NAME).getMaxAge()).isZero();
 	}
 
 	@Test

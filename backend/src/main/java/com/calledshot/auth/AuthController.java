@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.calledshot.auth.dto.LoginRequest;
 import com.calledshot.auth.dto.PasswordResetRequest;
 import com.calledshot.auth.dto.TokenResponse;
+import com.calledshot.auth.social.SignedCookieAuthorizationRequestRepository;
 import com.calledshot.user.UserService;
 
 /** Access 토큰은 응답 본문으로 주고 Refresh 토큰은 HttpOnly 쿠키로 준다. */
@@ -44,8 +45,10 @@ public class AuthController {
 	public ResponseEntity<Void> logout(
 			@CookieValue(name = RefreshTokenCookie.NAME, required = false) String refreshToken) {
 		authService.logout(refreshToken);
+		// 공용 PC에서 시작만 하고 끝내지 않은 소셜 연동을 다음 사람이 이어 가지 못하게 함께 지운다.
 		return ResponseEntity.noContent()
 				.header(HttpHeaders.SET_COOKIE, refreshTokenCookie.expire().toString())
+				.header(HttpHeaders.SET_COOKIE, SignedCookieAuthorizationRequestRepository.expiredCookie().toString())
 				.build();
 	}
 

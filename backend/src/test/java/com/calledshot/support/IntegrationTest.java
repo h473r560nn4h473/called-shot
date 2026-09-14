@@ -55,6 +55,7 @@ import com.jayway.jsonpath.JsonPath;
 		"app.admin-email=admin@calledshot.test",
 		"jwt.secret=Y2FsbGVkLXNob3QtdGVzdC1zZWNyZXQta2V5LTMyLWJ5dGVzISE=",
 		"app.upload.dir=build/test-uploads",
+		"app.base-url=https://calledshot.test",
 		"spring.security.oauth2.client.registration.google.client-id=test-google",
 		"spring.security.oauth2.client.registration.naver.client-id=test-naver",
 		"spring.security.oauth2.client.registration.kakao.client-id=test-kakao"})
