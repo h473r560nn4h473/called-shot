@@ -15,6 +15,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import jakarta.persistence.EntityManager;
+import jakarta.servlet.http.Cookie;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -151,9 +152,21 @@ public abstract class IntegrationTest {
 	}
 
 	protected static String stateOf(MockHttpServletResponse authorization) {
-		String encoded = UriComponentsBuilder.fromUriString(authorization.getHeader(HttpHeaders.LOCATION)).build()
-				.getQueryParams().getFirst("state");
+		return stateIn(authorization.getHeader(HttpHeaders.LOCATION));
+	}
+
+	/** 제공자로 보내는 인가 주소에 붙은 state 값 */
+	protected static String stateIn(String authorizationUrl) {
+		String encoded = UriComponentsBuilder.fromUriString(authorizationUrl).build().getQueryParams().getFirst("state");
 		return URLDecoder.decode(encoded, StandardCharsets.UTF_8);
+	}
+
+	/** 소셜 로그인 후 Refresh 쿠키로 재발급받은 Access 토큰 */
+	protected String accessTokenForSocial(String provider, String providerUserId) throws Exception {
+		Cookie refresh = socialLogin(provider, providerUserId).getCookie("refresh_token");
+		String body = mockMvc.perform(post("/api/auth/reissue").cookie(refresh))
+				.andReturn().getResponse().getContentAsString();
+		return JsonPath.read(body, "$.accessToken");
 	}
 
 	/** password1 로 로그인해 받은 Access 토큰. */

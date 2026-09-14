@@ -1,12 +1,17 @@
 package com.calledshot.auth.social;
 
+import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.calledshot.global.error.BusinessException;
+import com.calledshot.global.error.ErrorCode;
 import com.calledshot.user.User;
 import com.calledshot.user.UserRepository;
 
@@ -28,6 +33,67 @@ public class SocialAccountService {
 		return socialAccountRepository.findByProviderAndProviderUserId(profile.provider(), profile.providerUserId())
 				.flatMap(account -> userRepository.findById(account.getUserId()))
 				.orElseGet(() -> register(profile));
+	}
+
+	/** 연동을 시작하기 전에 확인한다. 같은 제공자는 하나만 연동할 수 있다. */
+	@Transactional(readOnly = true)
+	public void checkLinkable(Long userId, SocialProvider provider) {
+		if (providersOf(userId).contains(provider)) {
+			throw new BusinessException(ErrorCode.SOCIAL_PROVIDER_ALREADY_LINKED);
+		}
+	}
+
+	/** 로그인한 회원에 소셜 계정을 연결한다. 이미 이 회원에 연결돼 있으면 아무것도 하지 않는다. */
+	@Transactional
+	public void link(Long userId, SocialProfile profile) {
+		userRepository.findById(userId)
+				.filter(User::isActive)
+				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+		var existing = socialAccountRepository.findByProviderAndProviderUserId(profile.provider(),
+				profile.providerUserId());
+		if (existing.isPresent()) {
+			if (!existing.get().getUserId().equals(userId)) {
+				throw new BusinessException(ErrorCode.SOCIAL_ACCOUNT_IN_USE);
+			}
+			return;
+		}
+		checkLinkable(userId, profile.provider());
+		try {
+			socialAccountRepository.saveAndFlush(SocialAccount.link(userId, profile));
+		}
+		catch (DataIntegrityViolationException e) {
+			// 확인과 저장 사이에 같은 소셜 계정이 다른 회원에 먼저 연결된 경우
+			throw new BusinessException(ErrorCode.SOCIAL_ACCOUNT_IN_USE);
+		}
+	}
+
+	/**
+	 * 연동을 해제한다. 해제한 뒤에도 로그인할 방법(비밀번호 또는 다른 소셜 계정)이 남아야 한다.
+	 * 남은 두 개를 동시에 해제하는 요청이 둘 다 "하나 더 있다"고 판단하지 않도록 회원 행을 잠그고 센다.
+	 * 잠근 뒤 최신 상태를 다시 읽어야 하므로 READ COMMITTED 로 둔다.
+	 */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public void unlink(Long userId, SocialProvider provider) {
+		User user = userRepository.findByIdForUpdate(userId)
+				.filter(User::isActive)
+				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+		List<SocialAccount> accounts = socialAccountRepository.findByUserIdOrderByProvider(userId);
+		SocialAccount target = accounts.stream()
+				.filter(account -> account.getProvider() == provider)
+				.findFirst()
+				.orElseThrow(() -> new BusinessException(ErrorCode.SOCIAL_ACCOUNT_NOT_LINKED));
+		boolean canLogInWithPassword = user.getEmail() != null && user.getPasswordHash() != null;
+		if (!canLogInWithPassword && accounts.size() == 1) {
+			throw new BusinessException(ErrorCode.LAST_LOGIN_METHOD);
+		}
+		socialAccountRepository.delete(target);
+	}
+
+	@Transactional(readOnly = true)
+	public List<SocialProvider> providersOf(Long userId) {
+		return socialAccountRepository.findByUserIdOrderByProvider(userId).stream()
+				.map(SocialAccount::getProvider)
+				.toList();
 	}
 
 	/** 탈퇴할 때 연결을 모두 끊는다. 같은 소셜 계정으로 다시 로그인하면 새 회원이 된다. */

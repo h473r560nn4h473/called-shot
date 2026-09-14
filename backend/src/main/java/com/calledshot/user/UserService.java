@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.calledshot.auth.RefreshTokenService;
+import com.calledshot.auth.social.SocialAccountService;
 import com.calledshot.auth.verification.EmailVerificationService;
 import com.calledshot.auth.verification.VerificationPurpose;
 import com.calledshot.global.config.AppProperties;
@@ -39,6 +40,7 @@ public class UserService {
 	private final RefreshTokenService refreshTokenService;
 	private final EmailVerificationService emailVerificationService;
 	private final ImageService imageService;
+	private final SocialAccountService socialAccountService;
 	private final Clock clock;
 
 	/** 같은 이메일을 대소문자·공백만 다르게 여러 번 가입하지 못하도록 한 가지 형태로 맞춘다. */
@@ -76,7 +78,7 @@ public class UserService {
 	public MeResponse getMe(Long userId) {
 		return userRepository.findById(userId)
 				.filter(User::isActive)
-				.map(MeResponse::from)
+				.map(this::meOf)
 				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
 	}
 
@@ -95,7 +97,7 @@ public class UserService {
 				throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME);
 			}
 		}
-		return MeResponse.from(user);
+		return meOf(user);
 	}
 
 	/** 새 사진을 저장한 뒤 이전 사진을 지운다. */
@@ -107,7 +109,7 @@ public class UserService {
 		if (previous != null) {
 			imageService.delete(previous);
 		}
-		return MeResponse.from(user);
+		return meOf(user);
 	}
 
 	@Transactional
@@ -157,6 +159,10 @@ public class UserService {
 			user.changeProfileImage(null);
 			imageService.delete(image);
 		}
+	}
+
+	private MeResponse meOf(User user) {
+		return MeResponse.from(user, socialAccountService.providersOf(user.getId()));
 	}
 
 	private User activeUser(Long userId) {

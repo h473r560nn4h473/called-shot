@@ -34,6 +34,12 @@ public enum ErrorCode {
 	INVALID_VERIFICATION_CODE(HttpStatus.BAD_REQUEST, "인증코드가 올바르지 않거나 만료되었습니다."),
 	INVALID_VERIFICATION_TOKEN(HttpStatus.BAD_REQUEST, "이메일 인증이 만료되었습니다. 다시 인증해 주세요."),
 
+	UNSUPPORTED_SOCIAL_PROVIDER(HttpStatus.BAD_REQUEST, "지원하지 않는 소셜 로그인입니다."),
+	SOCIAL_ACCOUNT_NOT_LINKED(HttpStatus.NOT_FOUND, "연동되지 않은 서비스입니다."),
+	SOCIAL_ACCOUNT_IN_USE(HttpStatus.CONFLICT, "이미 다른 회원에 연결된 소셜 계정입니다."),
+	SOCIAL_PROVIDER_ALREADY_LINKED(HttpStatus.CONFLICT, "이미 연동된 서비스입니다. 해제한 뒤 다시 연동해 주세요."),
+	LAST_LOGIN_METHOD(HttpStatus.CONFLICT, "마지막 남은 로그인 수단은 해제할 수 없습니다."),
+
 	UNSUPPORTED_IMAGE(HttpStatus.BAD_REQUEST, "jpg, png, webp 이미지만 올릴 수 있습니다."),
 	IMAGE_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE, "이미지는 10MB 이하만 올릴 수 있습니다."),
 	IMAGE_TOO_MANY_PIXELS(HttpStatus.BAD_REQUEST, "이미지 해상도가 너무 큽니다."),
