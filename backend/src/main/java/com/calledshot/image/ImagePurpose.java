@@ -11,7 +11,8 @@ public enum ImagePurpose {
 	PROFILE("profile"),
 	REVIEW("review"),
 	RECEIPT("receipt"),
-	POST("post");
+	POST("post"),
+	MENU_BOARD("menu");
 
 	private final String directory;
 

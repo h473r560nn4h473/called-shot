@@ -7,6 +7,9 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+    properties:
+      # 목록에서 연관 데이터(신청의 메뉴들·리뷰의 메뉴 등)를 한 건씩 따로 읽지 않고 최대 100건씩 묶어 읽는다(N+1 방지).
+      hibernate.default_batch_fetch_size: 100
   flyway:
     locations: classpath:db/migration
   security:

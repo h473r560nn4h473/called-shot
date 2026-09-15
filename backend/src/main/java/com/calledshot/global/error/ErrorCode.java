@@ -25,6 +25,9 @@ public enum ErrorCode {
 	EXTERNAL_API_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "지도 서비스에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요."),
 	ADDRESS_NOT_FOUND(HttpStatus.BAD_REQUEST, "주소나 장소를 찾을 수 없습니다."),
 
+	MENU_SUBMISSION_NOT_FOUND(HttpStatus.NOT_FOUND, "메뉴 신청을 찾을 수 없습니다."),
+	MENU_SUBMISSION_NOT_PENDING(HttpStatus.CONFLICT, "이미 처리된 신청은 바꿀 수 없습니다."),
+
 	DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 가입된 이메일입니다."),
 	DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다."),
 	INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다."),
