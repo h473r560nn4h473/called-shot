@@ -1,0 +1,102 @@
+package com.calledshot.menu.submission;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.calledshot.global.error.BusinessException;
+import com.calledshot.global.error.ErrorCode;
+import com.calledshot.global.web.PageResponse;
+import com.calledshot.image.Image;
+import com.calledshot.image.ImagePurpose;
+import com.calledshot.image.ImageService;
+import com.calledshot.menu.MenuDraft;
+import com.calledshot.menu.MenuNames;
+import com.calledshot.menu.submission.dto.MenuItemRequest;
+import com.calledshot.menu.submission.dto.MenuSubmissionResponse;
+import com.calledshot.restaurant.Restaurant;
+import com.calledshot.restaurant.RestaurantRepository;
+
+/** 회원의 메뉴 신청. 신청자는 관리자가 처리하기 전(PENDING)에만 메뉴를 고치거나 신청을 취소할 수 있다. */
+@Service
+@RequiredArgsConstructor
+public class MenuSubmissionService {
+
+	/** 메뉴판 글씨가 읽히도록 일반 사진과 같은 크기(긴 변 1600px)로 저장한다. */
+	static final int MENU_BOARD_MAX_EDGE = 1600;
+
+	private final MenuSubmissionRepository submissionRepository;
+	private final RestaurantRepository restaurantRepository;
+	private final ImageService imageService;
+
+	@Transactional
+	public MenuSubmissionResponse submit(Long userId, Long restaurantId, MultipartFile photo,
+			List<MenuItemRequest> items) {
+		Restaurant restaurant = restaurantRepository.findById(restaurantId)
+				.filter(found -> !found.isHidden())
+				.orElseThrow(() -> new BusinessException(ErrorCode.RESTAURANT_NOT_FOUND));
+		List<MenuDraft> drafts = toDrafts(items);
+		Image image = imageService.store(photo, ImagePurpose.MENU_BOARD, userId, MENU_BOARD_MAX_EDGE);
+		MenuSubmission submission = submissionRepository.save(MenuSubmission.submit(restaurant, userId, image, drafts));
+		image.attachTo(submission.getId());
+		return MenuSubmissionResponse.from(submission);
+	}
+
+	@Transactional(readOnly = true)
+	public PageResponse<MenuSubmissionResponse> mySubmissions(Long userId, Pageable pageable) {
+		return PageResponse.of(submissionRepository.findByUserIdOrderByIdDesc(userId, pageable),
+				MenuSubmissionResponse::from);
+	}
+
+	@Transactional
+	public MenuSubmissionResponse replaceItems(Long userId, Long submissionId, List<MenuItemRequest> items) {
+		MenuSubmission submission = pendingOwnedBy(userId, submissionId);
+		submission.replaceItems(toDrafts(items));
+		return MenuSubmissionResponse.from(submission);
+	}
+
+	/** 처리 전 신청을 취소한다. 공개된 적 없는 신청이라 기록을 남기지 않고 사진과 함께 지운다. */
+	@Transactional
+	public void cancel(Long userId, Long submissionId) {
+		MenuSubmission submission = pendingOwnedBy(userId, submissionId);
+		Image image = submission.getImage();
+		submissionRepository.delete(submission);
+		if (image != null) {
+			imageService.delete(image);
+		}
+	}
+
+	private MenuSubmission pendingOwnedBy(Long userId, Long submissionId) {
+		MenuSubmission submission = submissionRepository.findById(submissionId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.MENU_SUBMISSION_NOT_FOUND));
+		if (!submission.isSubmittedBy(userId)) {
+			throw new BusinessException(ErrorCode.FORBIDDEN);
+		}
+		if (!submission.isPending()) {
+			throw new BusinessException(ErrorCode.MENU_SUBMISSION_NOT_PENDING);
+		}
+		return submission;
+	}
+
+	/** 이름을 다듬고 한 신청 안에 같은 메뉴가 두 번 있으면 거절한다. */
+	private List<MenuDraft> toDrafts(List<MenuItemRequest> items) {
+		Set<String> keys = new HashSet<>();
+		List<MenuDraft> drafts = items.stream()
+				.map(item -> new MenuDraft(MenuNames.normalize(item.name()), item.price()))
+				.toList();
+		for (MenuDraft draft : drafts) {
+			if (!keys.add(MenuNames.key(draft.name()))) {
+				throw new BusinessException(ErrorCode.INVALID_INPUT, "같은 메뉴가 두 번 들어 있습니다: " + draft.name());
+			}
+		}
+		return drafts;
+	}
+
+}

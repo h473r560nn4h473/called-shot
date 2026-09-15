@@ -80,6 +80,10 @@ public class Image {
 		return image;
 	}
 
+	public void attachTo(Long targetId) {
+		this.targetId = targetId;
+	}
+
 	/** 브라우저가 이미지를 받아 가는 주소 */
 	public String url() {
 		return URL_PREFIX + storedPath;

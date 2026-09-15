@@ -1,6 +1,7 @@
 package com.calledshot.support;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import java.net.URLDecoder;
@@ -25,6 +26,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.test.context.ActiveProfiles;
@@ -37,6 +39,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import com.calledshot.TestcontainersConfiguration;
 import com.calledshot.auth.social.SignedCookieAuthorizationRequestRepository;
+import com.calledshot.image.TestImages;
 import com.calledshot.restaurant.FoodGroup;
 import com.jayway.jsonpath.JsonPath;
 
@@ -168,6 +171,24 @@ public abstract class IntegrationTest {
 		String body = mockMvc.perform(post("/api/auth/reissue").cookie(refresh))
 				.andReturn().getResponse().getContentAsString();
 		return JsonPath.read(body, "$.accessToken");
+	}
+
+	/**
+	 * 메뉴판 사진(10×10 png)과 메뉴 목록으로 메뉴 신청. items 는 JSON 배열 문자열이다.
+	 * 예: name 이 "김치찌개"이고 price 가 9000 인 항목 하나를 담은 배열.
+	 */
+	protected ResultActions submitMenus(String accessToken, long restaurantId, String itemsJson) throws Exception {
+		return mockMvc.perform(multipart("/api/restaurants/{id}/menu-submissions", restaurantId)
+				.file(TestImages.png(10, 10))
+				.file(new MockMultipartFile("request", "", MediaType.APPLICATION_JSON_VALUE,
+						("{\"items\": " + itemsJson + "}").getBytes(StandardCharsets.UTF_8)))
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken));
+	}
+
+	/** 메뉴 신청 후 신청 id */
+	protected long submittedMenus(String accessToken, long restaurantId, String itemsJson) throws Exception {
+		String body = submitMenus(accessToken, restaurantId, itemsJson).andReturn().getResponse().getContentAsString();
+		return ((Number) JsonPath.read(body, "$.id")).longValue();
 	}
 
 	/** password1 로 로그인해 받은 Access 토큰. */
