@@ -33,6 +33,8 @@ import com.calledshot.user.UserRepository;
 @RequiredArgsConstructor
 public class MenuSubmissionReviewService {
 
+	private static final int KEPT_PHOTOS = 2;
+
 	private final MenuSubmissionRepository submissionRepository;
 	private final MenuService menuService;
 	private final ImageService imageService;
@@ -87,7 +89,27 @@ public class MenuSubmissionReviewService {
 		if (approved.isEmpty()) {
 			removePhoto(submission);
 		}
+		else {
+			pruneOldPhotos(submission.getRestaurant().getId());
+		}
 		return MenuSubmissionResponse.from(submission);
+	}
+
+	/** 최신 메뉴판 사진에 문제가 있을 때 관리자가 내린다. 직전 사진이 다시 보이고 메뉴는 그대로 둔다. */
+	@Transactional
+	public void removePhoto(Long submissionId) {
+		removePhoto(submissionRepository.findById(submissionId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.MENU_SUBMISSION_NOT_FOUND)));
+	}
+
+	/**
+	 * 가게마다 메뉴판 사진은 최신(공개)과 직전(되돌리기용) 두 장만 둔다. 더 오래된 사진은 보여 줄 일이 없어 지운다.
+	 * 신청 기록과 메뉴는 남긴다.
+	 */
+	private void pruneOldPhotos(Long restaurantId) {
+		submissionRepository.findWithPhoto(restaurantId, ApprovalStatus.APPROVED).stream()
+				.skip(KEPT_PHOTOS)
+				.forEach(this::removePhoto);
 	}
 
 	private void removePhoto(MenuSubmission submission) {

@@ -7,10 +7,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.calledshot.global.entity.ApprovalStatus;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
 import com.calledshot.global.geo.GeoPoint;
 import com.calledshot.menu.MenuRepository;
+import com.calledshot.menu.submission.MenuSubmissionRepository;
 import com.calledshot.restaurant.dto.RestaurantDetail;
 import com.calledshot.restaurant.dto.RestaurantSearchRequest;
 import com.calledshot.restaurant.dto.RestaurantSummary;
@@ -21,6 +23,7 @@ public class RestaurantService {
 
 	private final RestaurantRepository restaurantRepository;
 	private final MenuRepository menuRepository;
+	private final MenuSubmissionRepository submissionRepository;
 	private final RestaurantFinder restaurantFinder;
 
 	@Transactional(readOnly = true)
@@ -28,8 +31,12 @@ public class RestaurantService {
 		Restaurant restaurant = restaurantRepository.findById(id)
 				.filter(found -> !found.isHidden())
 				.orElseThrow(() -> new BusinessException(ErrorCode.RESTAURANT_NOT_FOUND));
+		String menuBoardPhotoUrl = submissionRepository.findWithPhoto(id, ApprovalStatus.APPROVED).stream()
+				.findFirst()
+				.map(submission -> submission.getImage().url())
+				.orElse(null);
 		return RestaurantDetail.of(restaurant,
-				menuRepository.findByRestaurantIdAndHiddenFalseAndDeletedAtIsNullOrderByIdAsc(id));
+				menuRepository.findByRestaurantIdAndHiddenFalseAndDeletedAtIsNullOrderByIdAsc(id), menuBoardPhotoUrl);
 	}
 
 	@Transactional(readOnly = true)

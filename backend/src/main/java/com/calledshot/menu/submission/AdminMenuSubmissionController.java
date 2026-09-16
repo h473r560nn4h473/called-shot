@@ -7,13 +7,16 @@ import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.calledshot.global.entity.ApprovalStatus;
@@ -37,6 +40,12 @@ public class AdminMenuSubmissionController {
 			@RequestParam(defaultValue = "0") @Min(0) int page,
 			@RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
 		return reviewService.queue(status, PageRequest.of(page, size));
+	}
+
+	@DeleteMapping("/{id}/photo")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void removePhoto(@PathVariable Long id) {
+		reviewService.removePhoto(id);
 	}
 
 	@PostMapping("/{id}/review")

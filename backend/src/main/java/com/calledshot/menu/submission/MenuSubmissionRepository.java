@@ -1,5 +1,6 @@
 package com.calledshot.menu.submission;
 
+import java.util.List;
 import java.util.Optional;
 
 import jakarta.persistence.LockModeType;
@@ -19,6 +20,12 @@ public interface MenuSubmissionRepository extends JpaRepository<MenuSubmission, 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT s FROM MenuSubmission s WHERE s.id = :id")
 	Optional<MenuSubmission> findByIdForUpdate(Long id);
+
+	/** 사진이 남아 있는 처리된 신청을 최근 승인 순으로. 메뉴판 사진은 이 중 첫 번째만 공개하고 두 번째까지 보관한다. */
+	@Query("SELECT s FROM MenuSubmission s JOIN FETCH s.image"
+			+ " WHERE s.restaurant.id = :restaurantId AND s.status = :status"
+			+ " ORDER BY s.reviewedAt DESC, s.id DESC")
+	List<MenuSubmission> findWithPhoto(Long restaurantId, ApprovalStatus status);
 
 	/** 처리 대기열은 먼저 들어온 신청부터. */
 	@EntityGraph(attributePaths = {"restaurant", "image"})
