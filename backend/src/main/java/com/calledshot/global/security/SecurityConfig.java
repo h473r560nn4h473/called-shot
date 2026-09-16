@@ -66,6 +66,7 @@ public class SecurityConfig {
 								"/api/auth/email-verifications", "/api/auth/email-verifications/confirm").permitAll()
 						.requestMatchers("/api/actuator/health",
 								"/api/docs/**", "/api/swagger-ui/**", "/api/swagger-ui.html", "/error").permitAll()
+						.requestMatchers("/api/admin/**").hasRole("ADMIN")
 						.requestMatchers("/api/**").authenticated()
 						.anyRequest().permitAll());
 		return http.build();

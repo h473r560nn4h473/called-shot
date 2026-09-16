@@ -49,6 +49,15 @@ public class MenuSubmissionItem {
 	@Column(name = "sort_order", nullable = false)
 	private int sortOrder;
 
+	void approve(Long menuId) {
+		this.status = ApprovalStatus.APPROVED;
+		this.menuId = menuId;
+	}
+
+	void reject() {
+		this.status = ApprovalStatus.REJECTED;
+	}
+
 	static MenuSubmissionItem of(MenuSubmission submission, MenuDraft draft, int sortOrder) {
 		MenuSubmissionItem item = new MenuSubmissionItem();
 		item.submission = submission;

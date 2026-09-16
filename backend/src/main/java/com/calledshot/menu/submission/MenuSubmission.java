@@ -90,6 +90,19 @@ public class MenuSubmission extends BaseTimeEntity {
 		return status == ApprovalStatus.PENDING;
 	}
 
+	/** 관리자 처리 결과. 하나라도 승인되면 APPROVED 이고 모두 반려면 REJECTED. */
+	public void complete(boolean anyApproved, String rejectReason, Long adminId, LocalDateTime now) {
+		this.status = anyApproved ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED;
+		this.rejectReason = rejectReason;
+		this.reviewedBy = adminId;
+		this.reviewedAt = now;
+	}
+
+	/** 사진과의 연결을 끊는다(사진 자체는 호출한 쪽이 지운다). */
+	public void detachImage() {
+		this.image = null;
+	}
+
 	public void replaceItems(List<MenuDraft> drafts) {
 		items.clear();
 		for (int i = 0; i < drafts.size(); i++) {
