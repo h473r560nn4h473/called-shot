@@ -47,4 +47,35 @@ public class Menu extends BaseTimeEntity {
 	@Column(name = "deleted_at")
 	private LocalDateTime deletedAt;
 
+	// 같은 메뉴인지 비교하는 키(DB가 이름에서 만드는 생성 컬럼이고 삭제된 메뉴는 null). 읽기만 한다.
+	@Column(name = "name_key", insertable = false, updatable = false)
+	private String nameKey;
+
+	/** 관리자가 승인한 메뉴. createdBy 는 신청한 회원. */
+	public static Menu register(Restaurant restaurant, String name, Integer price, Long createdBy) {
+		Menu menu = new Menu();
+		menu.restaurant = restaurant;
+		menu.name = name;
+		menu.price = price;
+		menu.createdBy = createdBy;
+		return menu;
+	}
+
+	public void changePrice(Integer price) {
+		this.price = price;
+	}
+
+	public void update(String name, Integer price) {
+		this.name = name;
+		this.price = price;
+	}
+
+	public boolean isDeleted() {
+		return deletedAt != null;
+	}
+
+	public void delete(LocalDateTime now) {
+		this.deletedAt = now;
+	}
+
 }
