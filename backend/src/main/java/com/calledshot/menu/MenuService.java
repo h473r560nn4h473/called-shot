@@ -1,5 +1,8 @@
 package com.calledshot.menu;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
+
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -16,6 +19,7 @@ import com.calledshot.restaurant.Restaurant;
 public class MenuService {
 
 	private final MenuRepository menuRepository;
+	private final Clock clock;
 
 	/**
 	 * 승인된 메뉴를 가게 메뉴에 반영한다. 같은 이름이 이미 있으면 새로 만들지 않고 가격만 바꾼다(가격을 안 적었으면 그대로).
@@ -40,6 +44,32 @@ public class MenuService {
 		catch (DataIntegrityViolationException e) {
 			throw new BusinessException(ErrorCode.DUPLICATE_MENU);
 		}
+	}
+
+	/** 관리자의 메뉴 수정. 다른 메뉴와 이름이 겹치면 409. */
+	@Transactional
+	public Menu update(Long menuId, String name, Integer price) {
+		Menu menu = activeMenu(menuId);
+		String normalized = MenuNames.normalize(name);
+		menuRepository.findActiveByNameKey(menu.getRestaurant().getId(), nameKey(normalized))
+				.filter(other -> !other.getId().equals(menuId))
+				.ifPresent(other -> {
+					throw new BusinessException(ErrorCode.DUPLICATE_MENU);
+				});
+		menu.update(normalized, price);
+		return saveUnique(menu);
+	}
+
+	/** 관리자의 메뉴 삭제. 리뷰에 남은 메뉴 이름을 보여 줄 수 있게 행은 남기고 삭제 표시만 한다. */
+	@Transactional
+	public void delete(Long menuId) {
+		activeMenu(menuId).delete(LocalDateTime.now(clock));
+	}
+
+	private Menu activeMenu(Long menuId) {
+		return menuRepository.findById(menuId)
+				.filter(menu -> !menu.isDeleted())
+				.orElseThrow(() -> new BusinessException(ErrorCode.MENU_NOT_FOUND));
 	}
 
 	/** DB 생성 컬럼(menu.name_key)과 같은 규칙: 다듬은 이름에서 공백을 뺀다. 대소문자는 DB 비교에서 무시된다. */

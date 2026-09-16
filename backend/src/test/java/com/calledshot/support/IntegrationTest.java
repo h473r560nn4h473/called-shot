@@ -11,6 +11,7 @@ import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.random.RandomGenerator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -189,6 +190,16 @@ public abstract class IntegrationTest {
 	protected long submittedMenus(String accessToken, long restaurantId, String itemsJson) throws Exception {
 		String body = submitMenus(accessToken, restaurantId, itemsJson).andReturn().getResponse().getContentAsString();
 		return ((Number) JsonPath.read(body, "$.id")).longValue();
+	}
+
+	/** 신청한 메뉴를 모두 승인한다. */
+	protected ResultActions approveAllMenus(String adminToken, long submissionId) throws Exception {
+		List<Long> itemIds = jdbc.queryForList("SELECT id FROM menu_submission_item WHERE submission_id = ?", Long.class,
+				submissionId);
+		return mockMvc.perform(post("/api/admin/menu-submissions/{id}/review", submissionId)
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"approvedItemIds\": " + itemIds + "}"));
 	}
 
 	/** password1 로 로그인해 받은 Access 토큰. */

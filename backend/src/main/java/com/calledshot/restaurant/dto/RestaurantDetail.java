@@ -15,7 +15,8 @@ public record RestaurantDetail(
 		String roadAddress,
 		double lat,
 		double lng,
-		List<MenuItem> menus) {
+		List<MenuItem> menus,
+		String menuBoardPhotoUrl) {
 
 	public record MenuItem(Long id, String name, Integer price) {
 
@@ -25,7 +26,8 @@ public record RestaurantDetail(
 
 	}
 
-	public static RestaurantDetail of(Restaurant restaurant, List<Menu> menus) {
+	/** menuBoardPhotoUrl 은 가장 최근에 승인된 메뉴판 사진(없으면 null). */
+	public static RestaurantDetail of(Restaurant restaurant, List<Menu> menus, String menuBoardPhotoUrl) {
 		return new RestaurantDetail(
 				restaurant.getId(),
 				restaurant.getName(),
@@ -35,7 +37,8 @@ public record RestaurantDetail(
 				restaurant.getRoadAddress(),
 				restaurant.getLat().doubleValue(),
 				restaurant.getLng().doubleValue(),
-				menus.stream().map(MenuItem::from).toList());
+				menus.stream().map(MenuItem::from).toList(),
+				menuBoardPhotoUrl);
 	}
 
 }
