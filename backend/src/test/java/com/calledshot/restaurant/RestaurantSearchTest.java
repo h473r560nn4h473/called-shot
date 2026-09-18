@@ -4,13 +4,23 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
+import jakarta.persistence.EntityManagerFactory;
+
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.calledshot.support.IntegrationTest;
 
 /** 저장된 가게를 내 위치 근처에서 이름으로 찾는다. */
 class RestaurantSearchTest extends IntegrationTest {
+
+	@Autowired
+	EntityManagerFactory entityManagerFactory;
 
 	private ResultActions search(String query) throws Exception {
 		return mockMvc.perform(get("/api/restaurants/search")
@@ -65,6 +75,19 @@ class RestaurantSearchTest extends IntegrationTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(1))
 				.andExpect(jsonPath("$[0].name").value("100% 국밥"));
+	}
+
+	@Test
+	void searchLoadsOnlyTheRowsItReturns() throws Exception {
+		for (int i = 0; i < 40; i++) {
+			insertRestaurant("72" + i, "국밥집 " + i, "음식 › 한식 › 국/탕/찌개류", 37.5180 + i * 0.0001, 126.8863);
+		}
+		Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+		statistics.clear();
+
+		search("국밥").andExpect(status().isOk());
+
+		assertThat(statistics.getEntityStatistics(Restaurant.class.getName()).getLoadCount()).isLessThanOrEqualTo(30);
 	}
 
 }

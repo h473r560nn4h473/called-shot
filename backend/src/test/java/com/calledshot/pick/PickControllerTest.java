@@ -13,13 +13,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.Map;
 
+import jakarta.persistence.EntityManagerFactory;
+
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.calledshot.restaurant.FoodGroup;
+import com.calledshot.restaurant.Restaurant;
 import com.calledshot.support.IntegrationTest;
 
 class PickControllerTest extends IntegrationTest {
+
+	@Autowired
+	EntityManagerFactory entityManagerFactory;
 
 	// 사용자 위치: 서울시청
 	private static final double USER_LAT = 37.5663;
@@ -199,6 +208,19 @@ class PickControllerTest extends IntegrationTest {
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors[0].field").value("groups"))
 				.andExpect(jsonPath("$.fieldErrors[0].message").value("형식이 올바르지 않습니다."));
+	}
+
+	@Test
+	void pickLoadsOnlyTheChosenRestaurant() throws Exception {
+		for (int i = 0; i < 20; i++) {
+			insertRestaurant("39" + i, "국밥집 " + i, FoodGroup.KOREAN, 37.5665 + i * 0.0001, USER_LNG);
+		}
+		Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+		statistics.clear();
+
+		pick("500").andExpect(status().isOk());
+
+		assertThat(statistics.getEntityStatistics(Restaurant.class.getName()).getLoadCount()).isEqualTo(1);
 	}
 
 }
