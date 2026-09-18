@@ -7,11 +7,14 @@ import java.util.List;
 
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.calledshot.global.entity.ApprovalStatus;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
+import com.calledshot.global.web.PageResponse;
 import com.calledshot.menu.Menu;
 import com.calledshot.menu.MenuRepository;
 import com.calledshot.restaurant.Restaurant;
@@ -31,6 +34,30 @@ public class ReviewService {
 	private final MenuRepository menuRepository;
 	private final UserRepository userRepository;
 	private final Clock clock;
+
+	/** 가게의 공개 리뷰(승인됐고 숨김·삭제 아님)를 최신순으로. */
+	@Transactional(readOnly = true)
+	public PageResponse<ReviewResponse> listOf(Long restaurantId, Pageable pageable) {
+		restaurantRepository.findById(restaurantId)
+				.filter(found -> !found.isHidden())
+				.orElseThrow(() -> new BusinessException(ErrorCode.RESTAURANT_NOT_FOUND));
+		return PageResponse.of(reviewRepository.findByRestaurantIdAndStatusAndHiddenFalseAndDeletedAtIsNullOrderByIdDesc(
+				restaurantId, ApprovalStatus.APPROVED, pageable), ReviewResponse::from);
+	}
+
+	@Transactional(readOnly = true)
+	public PageResponse<ReviewResponse> myReviews(Long userId, Pageable pageable) {
+		return PageResponse.of(reviewRepository.findByAuthorIdAndDeletedAtIsNullOrderByIdDesc(userId, pageable),
+				ReviewResponse::from);
+	}
+
+	@Transactional(readOnly = true)
+	public ReviewResponse myReview(Long userId, Long reviewId) {
+		Review review = reviewRepository.findById(reviewId)
+				.filter(found -> found.getDeletedAt() == null && found.isWrittenBy(userId))
+				.orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
+		return ReviewResponse.from(review);
+	}
 
 	@Transactional
 	public ReviewResponse write(Long userId, Long restaurantId, ReviewRequest request) {
