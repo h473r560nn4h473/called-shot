@@ -1,20 +1,26 @@
 package com.calledshot.review;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.calledshot.global.security.AuthUser;
+import com.calledshot.global.web.PageResponse;
 import com.calledshot.review.dto.ReviewRequest;
 import com.calledshot.review.dto.ReviewResponse;
 
@@ -23,6 +29,26 @@ import com.calledshot.review.dto.ReviewResponse;
 public class ReviewController {
 
 	private final ReviewService reviewService;
+
+	@GetMapping("/api/restaurants/{restaurantId}/reviews")
+	public PageResponse<ReviewResponse> list(@PathVariable Long restaurantId,
+			@RequestParam(defaultValue = "0") @Min(0) int page,
+			@RequestParam(defaultValue = "10") @Min(1) @Max(50) int size) {
+		return reviewService.listOf(restaurantId, PageRequest.of(page, size));
+	}
+
+	@GetMapping("/api/users/me/reviews")
+	public PageResponse<ReviewResponse> myReviews(@AuthenticationPrincipal AuthUser authUser,
+			@RequestParam(defaultValue = "0") @Min(0) int page,
+			@RequestParam(defaultValue = "10") @Min(1) @Max(50) int size) {
+		return reviewService.myReviews(authUser.id(), PageRequest.of(page, size));
+	}
+
+	/** 목록의 쪽수와 상관없이 내 리뷰 하나를 읽는다(대기·반려 포함). */
+	@GetMapping("/api/users/me/reviews/{id}")
+	public ReviewResponse myReview(@AuthenticationPrincipal AuthUser authUser, @PathVariable Long id) {
+		return reviewService.myReview(authUser.id(), id);
+	}
 
 	@PostMapping("/api/restaurants/{restaurantId}/reviews")
 	@ResponseStatus(HttpStatus.CREATED)
