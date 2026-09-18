@@ -16,6 +16,7 @@ import com.calledshot.menu.submission.MenuSubmissionRepository;
 import com.calledshot.restaurant.dto.RestaurantDetail;
 import com.calledshot.restaurant.dto.RestaurantSearchRequest;
 import com.calledshot.restaurant.dto.RestaurantSummary;
+import com.calledshot.review.ReviewRepository;
 
 @Service
 @RequiredArgsConstructor
@@ -24,6 +25,7 @@ public class RestaurantService {
 	private final RestaurantRepository restaurantRepository;
 	private final MenuRepository menuRepository;
 	private final MenuSubmissionRepository submissionRepository;
+	private final ReviewRepository reviewRepository;
 	private final RestaurantFinder restaurantFinder;
 
 	@Transactional(readOnly = true)
@@ -36,7 +38,8 @@ public class RestaurantService {
 				.map(submission -> submission.getImage().url())
 				.orElse(null);
 		return RestaurantDetail.of(restaurant,
-				menuRepository.findByRestaurantIdAndHiddenFalseAndDeletedAtIsNullOrderByIdAsc(id), menuBoardPhotoUrl);
+				menuRepository.findByRestaurantIdAndHiddenFalseAndDeletedAtIsNullOrderByIdAsc(id), menuBoardPhotoUrl,
+				reviewRepository.ratingOf(id, ApprovalStatus.APPROVED));
 	}
 
 	@Transactional(readOnly = true)

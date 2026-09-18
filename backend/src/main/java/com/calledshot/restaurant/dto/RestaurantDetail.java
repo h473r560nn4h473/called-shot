@@ -5,6 +5,7 @@ import java.util.List;
 import com.calledshot.menu.Menu;
 import com.calledshot.restaurant.FoodGroup;
 import com.calledshot.restaurant.Restaurant;
+import com.calledshot.review.RatingSummary;
 
 public record RestaurantDetail(
 		Long id,
@@ -16,7 +17,8 @@ public record RestaurantDetail(
 		double lat,
 		double lng,
 		List<MenuItem> menus,
-		String menuBoardPhotoUrl) {
+		String menuBoardPhotoUrl,
+		RatingSummary rating) {
 
 	public record MenuItem(Long id, String name, Integer price) {
 
@@ -26,8 +28,9 @@ public record RestaurantDetail(
 
 	}
 
-	/** menuBoardPhotoUrl 은 가장 최근에 승인된 메뉴판 사진(없으면 null). */
-	public static RestaurantDetail of(Restaurant restaurant, List<Menu> menus, String menuBoardPhotoUrl) {
+	/** menuBoardPhotoUrl 은 가장 최근에 승인된 메뉴판 사진(없으면 null). rating 은 공개 리뷰의 평균 별점·개수. */
+	public static RestaurantDetail of(Restaurant restaurant, List<Menu> menus, String menuBoardPhotoUrl,
+			RatingSummary rating) {
 		return new RestaurantDetail(
 				restaurant.getId(),
 				restaurant.getName(),
@@ -38,7 +41,8 @@ public record RestaurantDetail(
 				restaurant.getLat().doubleValue(),
 				restaurant.getLng().doubleValue(),
 				menus.stream().map(MenuItem::from).toList(),
-				menuBoardPhotoUrl);
+				menuBoardPhotoUrl,
+				rating);
 	}
 
 }

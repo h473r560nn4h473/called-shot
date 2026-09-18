@@ -4,6 +4,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 import com.calledshot.global.entity.ApprovalStatus;
 
@@ -16,6 +17,12 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 	@EntityGraph(attributePaths = {"author", "author.profileImage", "restaurant"})
 	Page<Review> findByRestaurantIdAndStatusAndHiddenFalseAndDeletedAtIsNullOrderByIdDesc(Long restaurantId,
 			ApprovalStatus status, Pageable pageable);
+
+	/** 평균 별점은 공개 목록과 같은 조건(승인됐고 숨김·삭제 아님)의 리뷰로 매번 계산한다. */
+	@Query("SELECT new com.calledshot.review.RatingSummary(AVG(r.rating), COUNT(r)) FROM Review r"
+			+ " WHERE r.restaurant.id = :restaurantId AND r.status = :status"
+			+ " AND r.hidden = false AND r.deletedAt IS NULL")
+	RatingSummary ratingOf(Long restaurantId, ApprovalStatus status);
 
 	/** 내 리뷰는 승인 대기·반려를 포함해 지우지 않은 것 모두. */
 	@EntityGraph(attributePaths = {"author", "author.profileImage", "restaurant"})
