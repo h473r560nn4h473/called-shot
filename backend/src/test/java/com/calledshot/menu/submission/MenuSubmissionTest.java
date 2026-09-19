@@ -69,6 +69,24 @@ class MenuSubmissionTest extends IntegrationTest {
 	}
 
 	@Test
+	void tabsAndUnicodeSpacesAreNormalizedToo() throws Exception {
+		// 탭과 줄 없는 공백(NBSP)과 전각 공백도 일반 공백처럼 다룬다. 안 그러면 같은 메뉴가 따로 등록된다.
+		submitMenus(token, restaurantId, "[{\"name\": \"김치\\t찌개\"}, {\"name\": \"된장\\u00A0찌개\"},"
+				+ " {\"name\": \"부대\\u3000찌개\"}]")
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.items[0].name").value("김치 찌개"))
+				.andExpect(jsonPath("$.items[1].name").value("된장 찌개"))
+				.andExpect(jsonPath("$.items[2].name").value("부대 찌개"));
+		submitMenus(token, restaurantId, "[{\"name\": \"김치찌개\"}, {\"name\": \"김치\\u00A0찌개\"}]")
+				.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void nullItemIs400() throws Exception {
+		submitMenus(token, restaurantId, "[null]").andExpect(status().isBadRequest());
+	}
+
+	@Test
 	void sameNameTwiceInOneRequestIs400() throws Exception {
 		submitMenus(token, restaurantId, "[{\"name\": \"김치찌개\"}, {\"name\": \"김치 찌개\"}]")
 				.andExpect(status().isBadRequest())

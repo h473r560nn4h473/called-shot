@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -55,7 +56,7 @@ public class MenuSubmissionService {
 				MenuSubmissionResponse::from);
 	}
 
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public MenuSubmissionResponse replaceItems(Long userId, Long submissionId, List<MenuItemRequest> items) {
 		MenuSubmission submission = pendingOwnedBy(userId, submissionId);
 		submission.replaceItems(toDrafts(items));
@@ -63,7 +64,7 @@ public class MenuSubmissionService {
 	}
 
 	/** 처리 전 신청을 취소한다. 공개된 적 없는 신청이라 기록을 남기지 않고 사진과 함께 지운다. */
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void cancel(Long userId, Long submissionId) {
 		MenuSubmission submission = pendingOwnedBy(userId, submissionId);
 		Image image = submission.getImage();
@@ -73,8 +74,12 @@ public class MenuSubmissionService {
 		}
 	}
 
+	/**
+	 * 관리자 처리와 겹치지 않도록 신청 행을 잠그고 읽는다(관리자 처리도 같은 행을 잠근다). 먼저 잠근 쪽이 끝난 뒤
+	 * 최신 상태를 다시 읽어야 "이미 처리됨"을 알 수 있으므로 부르는 쪽 트랜잭션은 READ COMMITTED 다.
+	 */
 	private MenuSubmission pendingOwnedBy(Long userId, Long submissionId) {
-		MenuSubmission submission = submissionRepository.findById(submissionId)
+		MenuSubmission submission = submissionRepository.findByIdForUpdate(submissionId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.MENU_SUBMISSION_NOT_FOUND));
 		if (!submission.isSubmittedBy(userId)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN);
