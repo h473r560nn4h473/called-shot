@@ -17,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -55,6 +56,7 @@ public class ReviewService {
 	private final UserRepository userRepository;
 	private final ImageService imageService;
 	private final ImageRepository imageRepository;
+	private final ReviewResponses reviewResponses;
 	private final Clock clock;
 
 	/** 가게의 공개 리뷰(승인됐고 숨김·삭제 아님)를 최신순으로. */
@@ -77,7 +79,7 @@ public class ReviewService {
 		Review review = reviewRepository.findById(reviewId)
 				.filter(found -> found.getDeletedAt() == null && found.isWrittenBy(userId))
 				.orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
-		return ReviewResponse.of(review, photosOf(review));
+		return reviewResponses.of(review);
 	}
 
 	@Transactional
@@ -109,7 +111,7 @@ public class ReviewService {
 	 * 승인 대기 중이면 그대로 대기하고 반려됐으면 다시 대기로 돌리며(영수증이 정리돼 없으면 새 영수증 필요) 승인됐으면 바로 반영한다.
 	 * 사진은 keepPhotoIds 로 남길 것을 고르고(그 순서로) 새 사진을 뒤에 붙인다. 합쳐 5장까지.
 	 */
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public ReviewResponse edit(Long userId, Long reviewId, ReviewRequest request, MultipartFile receipt,
 			List<MultipartFile> photos) {
 		Review review = ownReview(userId, reviewId);
@@ -158,7 +160,7 @@ public class ReviewService {
 	}
 
 	/** 삭제는 기록만 남기는 소프트 삭제지만 영수증과 사진은 더 쓸 일이 없어 바로 지운다. */
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void delete(Long userId, Long reviewId) {
 		Review review = ownReview(userId, reviewId);
 		review.delete(LocalDateTime.now(clock));
@@ -170,8 +172,12 @@ public class ReviewService {
 		photosOf(review).forEach(imageService::delete);
 	}
 
+	/**
+	 * 관리자 처리와 겹치지 않도록 리뷰 행을 잠그고 읽는다(관리자 처리도 같은 행을 잠근다).
+	 * 먼저 잠근 쪽이 끝난 뒤 최신 상태를 읽어야 하므로 부르는 쪽 트랜잭션은 READ COMMITTED 다.
+	 */
 	private Review ownReview(Long userId, Long reviewId) {
-		Review review = reviewRepository.findById(reviewId)
+		Review review = reviewRepository.findByIdForUpdate(reviewId)
 				.filter(found -> !found.isDeleted())
 				.orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
 		if (!review.isWrittenBy(userId)) {
@@ -181,10 +187,7 @@ public class ReviewService {
 	}
 
 	private PageResponse<ReviewResponse> toResponses(Page<Review> page) {
-		Map<Long, List<Image>> photos = imageRepository.findByPurposeAndTargetIdInOrderBySortOrderAsc(
-						ImagePurpose.REVIEW, page.getContent().stream().map(Review::getId).toList()).stream()
-				.collect(Collectors.groupingBy(Image::getTargetId));
-		return PageResponse.of(page, review -> ReviewResponse.of(review, photos.getOrDefault(review.getId(), List.of())));
+		return reviewResponses.page(page);
 	}
 
 	private List<Image> photosOf(Review review) {
