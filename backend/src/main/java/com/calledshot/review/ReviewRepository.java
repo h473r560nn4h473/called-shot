@@ -1,5 +1,8 @@
 package com.calledshot.review;
 
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import jakarta.persistence.LockModeType;
@@ -23,6 +26,12 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT r FROM Review r WHERE r.id = :id")
 	Optional<Review> findByIdForUpdate(Long id);
+
+	/** 처리(승인·반려)된 지 오래돼 영수증을 지울 리뷰들. */
+	@Query("SELECT r FROM Review r JOIN FETCH r.receipt"
+			+ " WHERE r.status IN :statuses AND r.reviewedAt < :cutoff ORDER BY r.id")
+	List<Review> findWithReceiptReviewedBefore(Collection<ApprovalStatus> statuses, LocalDateTime cutoff,
+			Pageable pageable);
 
 	/** 관리자 처리 대기열은 먼저 들어온 리뷰부터. */
 	@EntityGraph(attributePaths = {"author", "author.profileImage", "restaurant"})
