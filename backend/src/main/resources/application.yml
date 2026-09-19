@@ -66,8 +66,10 @@ app:
   # 이 이메일로 가입한 계정은 관리자(ADMIN)가 된다.
   admin-email: ${ADMIN_EMAIL:}
   upload:
-    # 업로드한 이미지를 저장하는 폴더
+    # 업로드한 이미지를 저장하는 폴더(공개 폴더이며 /uploads 로 서빙)
     dir: ${UPLOAD_DIR:./uploads}
+    # 영수증 등 비공개 이미지 폴더(웹으로는 서빙하지 않고 관리자 API로만 내줌)
+    private-dir: ${UPLOAD_PRIVATE_DIR:./uploads-private}
   mail:
     # 보내는 사람 주소. Gmail SMTP는 로그인한 계정 주소로만 보낼 수 있다.
     from: ${MAIL_USERNAME:no-reply@localhost}

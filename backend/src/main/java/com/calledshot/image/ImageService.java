@@ -34,16 +34,22 @@ public class ImageService {
 			throw new BusinessException(ErrorCode.IMAGE_TOO_LARGE);
 		}
 		ProcessedImage processed = imageProcessor.process(bytesOf(file), maxEdge);
-		String storedPath = imageStorage.save(purpose.getDirectory(), processed.extension(), processed.bytes());
-		afterRollback(() -> imageStorage.delete(storedPath));
+		String storedPath = imageStorage.save(purpose, processed.extension(), processed.bytes());
+		afterRollback(() -> imageStorage.delete(purpose, storedPath));
 		return imageRepository.save(Image.of(uploaderId, purpose, storedPath, processed));
+	}
+
+	/** 비공개 이미지(영수증)를 내려줄 때 쓴다. 권한 확인은 부르는 쪽 책임이다. */
+	public byte[] read(Image image) {
+		return imageStorage.read(image.getPurpose(), image.getStoredPath());
 	}
 
 	@Transactional
 	public void delete(Image image) {
 		imageRepository.delete(image);
 		String storedPath = image.getStoredPath();
-		afterCommit(() -> imageStorage.delete(storedPath));
+		ImagePurpose purpose = image.getPurpose();
+		afterCommit(() -> imageStorage.delete(purpose, storedPath));
 	}
 
 	private byte[] bytesOf(MultipartFile file) {

@@ -3,18 +3,31 @@ package com.calledshot.review;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.calledshot.global.entity.ApprovalStatus;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
 import com.calledshot.global.web.PageResponse;
+import com.calledshot.image.Image;
+import com.calledshot.image.ImagePurpose;
+import com.calledshot.image.ImageRepository;
+import com.calledshot.image.ImageService;
 import com.calledshot.menu.Menu;
 import com.calledshot.menu.MenuRepository;
 import com.calledshot.restaurant.Restaurant;
@@ -24,15 +37,24 @@ import com.calledshot.review.dto.ReviewResponse;
 import com.calledshot.user.User;
 import com.calledshot.user.UserRepository;
 
-/** 리뷰 작성·수정·삭제. 수정·삭제는 작성자만 한다(관리자의 숨김·삭제는 관리자 기능에서). */
+/**
+ * 리뷰 작성·수정·삭제. 수정·삭제는 작성자만 한다(관리자의 숨김·삭제는 관리자 기능에서).
+ * 작성할 때 영수증 1장이 꼭 필요하고 사진은 5장까지 붙일 수 있다.
+ */
 @Service
 @RequiredArgsConstructor
 public class ReviewService {
+
+	static final int MAX_PHOTOS = 5;
+	/** 영수증 글씨와 음식 사진이 잘 보이도록 일반 사진 크기(긴 변 1600px)로 저장한다. */
+	static final int IMAGE_MAX_EDGE = 1600;
 
 	private final ReviewRepository reviewRepository;
 	private final RestaurantRepository restaurantRepository;
 	private final MenuRepository menuRepository;
 	private final UserRepository userRepository;
+	private final ImageService imageService;
+	private final ImageRepository imageRepository;
 	private final Clock clock;
 
 	/** 가게의 공개 리뷰(승인됐고 숨김·삭제 아님)를 최신순으로. */
@@ -41,14 +63,13 @@ public class ReviewService {
 		restaurantRepository.findById(restaurantId)
 				.filter(found -> !found.isHidden())
 				.orElseThrow(() -> new BusinessException(ErrorCode.RESTAURANT_NOT_FOUND));
-		return PageResponse.of(reviewRepository.findByRestaurantIdAndStatusAndHiddenFalseAndDeletedAtIsNullOrderByIdDesc(
-				restaurantId, ApprovalStatus.APPROVED, pageable), ReviewResponse::from);
+		return toResponses(reviewRepository.findByRestaurantIdAndStatusAndHiddenFalseAndDeletedAtIsNullOrderByIdDesc(
+				restaurantId, ApprovalStatus.APPROVED, pageable));
 	}
 
 	@Transactional(readOnly = true)
 	public PageResponse<ReviewResponse> myReviews(Long userId, Pageable pageable) {
-		return PageResponse.of(reviewRepository.findByAuthorIdAndDeletedAtIsNullOrderByIdDesc(userId, pageable),
-				ReviewResponse::from);
+		return toResponses(reviewRepository.findByAuthorIdAndDeletedAtIsNullOrderByIdDesc(userId, pageable));
 	}
 
 	@Transactional(readOnly = true)
@@ -56,11 +77,12 @@ public class ReviewService {
 		Review review = reviewRepository.findById(reviewId)
 				.filter(found -> found.getDeletedAt() == null && found.isWrittenBy(userId))
 				.orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
-		return ReviewResponse.from(review);
+		return ReviewResponse.of(review, photosOf(review));
 	}
 
 	@Transactional
-	public ReviewResponse write(Long userId, Long restaurantId, ReviewRequest request) {
+	public ReviewResponse write(Long userId, Long restaurantId, ReviewRequest request, MultipartFile receipt,
+			List<MultipartFile> photos) {
 		Restaurant restaurant = restaurantRepository.findById(restaurantId)
 				.filter(found -> !found.isHidden())
 				.orElseThrow(() -> new BusinessException(ErrorCode.RESTAURANT_NOT_FOUND));
@@ -68,23 +90,84 @@ public class ReviewService {
 				.filter(User::isActive)
 				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
 		checkVisitDate(request.visitDate());
-		Review review = reviewRepository.save(Review.write(restaurant, author, request.rating(), request.content(),
-				request.visitDate(), eatenMenus(restaurantId, request.menuIds())));
-		return ReviewResponse.from(review);
+		List<Menu> menus = eatenMenus(restaurantId, request.menuIds());
+		List<MultipartFile> newPhotos = nonEmpty(photos);
+		checkPhotoCount(newPhotos.size());
+		if (receipt == null || receipt.isEmpty()) {
+			throw new BusinessException(ErrorCode.RECEIPT_REQUIRED);
+		}
+
+		// 파일 처리는 무거우므로 입력 검사를 모두 마친 뒤에 한다.
+		Image receiptImage = storeReceipt(receipt, userId);
+		Review review = reviewRepository.save(Review.write(restaurant, author, receiptImage, request.rating(),
+				request.content(), request.visitDate(), menus));
+		receiptImage.attachTo(review.getId());
+		return ReviewResponse.of(review, storePhotos(review, newPhotos, new ArrayList<>(), userId));
 	}
 
+	/**
+	 * 승인 대기 중이면 그대로 대기하고 반려됐으면 다시 대기로 돌리며(영수증이 정리돼 없으면 새 영수증 필요) 승인됐으면 바로 반영한다.
+	 * 사진은 keepPhotoIds 로 남길 것을 고르고(그 순서로) 새 사진을 뒤에 붙인다. 합쳐 5장까지.
+	 */
 	@Transactional
-	public ReviewResponse edit(Long userId, Long reviewId, ReviewRequest request) {
+	public ReviewResponse edit(Long userId, Long reviewId, ReviewRequest request, MultipartFile receipt,
+			List<MultipartFile> photos) {
 		Review review = ownReview(userId, reviewId);
 		checkVisitDate(request.visitDate());
-		review.edit(request.rating(), request.content(), request.visitDate(),
-				eatenMenus(review.getRestaurant().getId(), request.menuIds()));
-		return ReviewResponse.from(review);
+		List<Menu> menus = eatenMenus(review.getRestaurant().getId(), request.menuIds());
+
+		Map<Long, Image> current = photosOf(review).stream()
+				.collect(Collectors.toMap(Image::getId, Function.identity()));
+		Set<Long> keepIds = new LinkedHashSet<>(request.keepPhotoIds());
+		if (!current.keySet().containsAll(keepIds)) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT, "이 리뷰의 사진이 아닙니다.");
+		}
+		List<MultipartFile> newPhotos = nonEmpty(photos);
+		checkPhotoCount(keepIds.size() + newPhotos.size());
+
+		boolean newReceipt = receipt != null && !receipt.isEmpty();
+		if (newReceipt && review.isApproved()) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT, "승인된 리뷰의 영수증은 바꿀 수 없습니다.");
+		}
+		if (review.isRejected() && !newReceipt && review.getReceipt() == null) {
+			throw new BusinessException(ErrorCode.RECEIPT_REQUIRED);
+		}
+
+		if (newReceipt) {
+			Image old = review.getReceipt();
+			Image replacement = storeReceipt(receipt, userId);
+			replacement.attachTo(review.getId());
+			review.replaceReceipt(replacement);
+			if (old != null) {
+				imageService.delete(old);
+			}
+		}
+		if (review.isRejected()) {
+			review.resubmit();
+		}
+		review.edit(request.rating(), request.content(), request.visitDate(), menus);
+
+		List<Image> kept = new ArrayList<>();
+		for (Long id : keepIds) {
+			Image image = current.remove(id);
+			image.attachTo(review.getId(), kept.size());
+			kept.add(image);
+		}
+		current.values().forEach(imageService::delete);
+		return ReviewResponse.of(review, storePhotos(review, newPhotos, kept, userId));
 	}
 
+	/** 삭제는 기록만 남기는 소프트 삭제지만 영수증과 사진은 더 쓸 일이 없어 바로 지운다. */
 	@Transactional
 	public void delete(Long userId, Long reviewId) {
-		ownReview(userId, reviewId).delete(LocalDateTime.now(clock));
+		Review review = ownReview(userId, reviewId);
+		review.delete(LocalDateTime.now(clock));
+		Image receipt = review.getReceipt();
+		if (receipt != null) {
+			review.detachReceipt();
+			imageService.delete(receipt);
+		}
+		photosOf(review).forEach(imageService::delete);
 	}
 
 	private Review ownReview(Long userId, Long reviewId) {
@@ -95,6 +178,43 @@ public class ReviewService {
 			throw new BusinessException(ErrorCode.FORBIDDEN);
 		}
 		return review;
+	}
+
+	private PageResponse<ReviewResponse> toResponses(Page<Review> page) {
+		Map<Long, List<Image>> photos = imageRepository.findByPurposeAndTargetIdInOrderBySortOrderAsc(
+						ImagePurpose.REVIEW, page.getContent().stream().map(Review::getId).toList()).stream()
+				.collect(Collectors.groupingBy(Image::getTargetId));
+		return PageResponse.of(page, review -> ReviewResponse.of(review, photos.getOrDefault(review.getId(), List.of())));
+	}
+
+	private List<Image> photosOf(Review review) {
+		return imageRepository.findByPurposeAndTargetIdOrderBySortOrderAsc(ImagePurpose.REVIEW, review.getId());
+	}
+
+	private Image storeReceipt(MultipartFile receipt, Long userId) {
+		return imageService.store(receipt, ImagePurpose.RECEIPT, userId, IMAGE_MAX_EDGE);
+	}
+
+	/** 새 사진을 저장해 kept 뒤에 이어 붙이고 리뷰의 사진 전체(보여 줄 순서)를 돌려준다. */
+	private List<Image> storePhotos(Review review, List<MultipartFile> files, List<Image> kept, Long userId) {
+		List<Image> all = new ArrayList<>(kept);
+		for (MultipartFile file : files) {
+			Image image = imageService.store(file, ImagePurpose.REVIEW, userId, IMAGE_MAX_EDGE);
+			image.attachTo(review.getId(), all.size());
+			all.add(image);
+		}
+		all.sort(Comparator.comparing(Image::getSortOrder));
+		return all;
+	}
+
+	private static List<MultipartFile> nonEmpty(List<MultipartFile> files) {
+		return files == null ? List.of() : files.stream().filter(file -> !file.isEmpty()).toList();
+	}
+
+	private static void checkPhotoCount(int count) {
+		if (count > MAX_PHOTOS) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT, "사진은 " + MAX_PHOTOS + "장까지 올릴 수 있습니다.");
+		}
 	}
 
 	private void checkVisitDate(LocalDate visitDate) {
@@ -109,7 +229,7 @@ public class ReviewService {
 		List<Menu> menus = menuRepository.findAllById(distinctIds).stream()
 				.filter(menu -> menu.getRestaurant().getId().equals(restaurantId))
 				.filter(menu -> !menu.isHidden() && !menu.isDeleted())
-				.sorted((a, b) -> Long.compare(a.getId(), b.getId()))
+				.sorted(Comparator.comparing(Menu::getId))
 				.toList();
 		if (menus.size() != distinctIds.size()) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT, "이 가게의 메뉴가 아닙니다.");

@@ -1,5 +1,7 @@
 package com.calledshot.review;
 
+import java.util.List;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -8,16 +10,18 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.calledshot.global.security.AuthUser;
 import com.calledshot.global.web.PageResponse;
@@ -50,17 +54,23 @@ public class ReviewController {
 		return reviewService.myReview(authUser.id(), id);
 	}
 
-	@PostMapping("/api/restaurants/{restaurantId}/reviews")
+	/** 내용(request 는 JSON) + 영수증(receipt 는 필수) + 사진(photos 는 0~5장)을 한 요청에 담아 보낸다. */
+	@PostMapping(path = "/api/restaurants/{restaurantId}/reviews", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	@ResponseStatus(HttpStatus.CREATED)
 	public ReviewResponse write(@AuthenticationPrincipal AuthUser authUser, @PathVariable Long restaurantId,
-			@Valid @RequestBody ReviewRequest request) {
-		return reviewService.write(authUser.id(), restaurantId, request);
+			@Valid @RequestPart("request") ReviewRequest request,
+			@RequestPart("receipt") MultipartFile receipt,
+			@RequestPart(name = "photos", required = false) List<MultipartFile> photos) {
+		return reviewService.write(authUser.id(), restaurantId, request, receipt, photos);
 	}
 
-	@PutMapping("/api/reviews/{id}")
+	/** 영수증은 바꿀 때만(반려 후 재제출 등) 보내고 사진은 새로 붙일 것만 보낸다. 남길 기존 사진은 request.keepPhotoIds. */
+	@PutMapping(path = "/api/reviews/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	public ReviewResponse edit(@AuthenticationPrincipal AuthUser authUser, @PathVariable Long id,
-			@Valid @RequestBody ReviewRequest request) {
-		return reviewService.edit(authUser.id(), id, request);
+			@Valid @RequestPart("request") ReviewRequest request,
+			@RequestPart(name = "receipt", required = false) MultipartFile receipt,
+			@RequestPart(name = "photos", required = false) List<MultipartFile> photos) {
+		return reviewService.edit(authUser.id(), id, request, receipt, photos);
 	}
 
 	@DeleteMapping("/api/reviews/{id}")

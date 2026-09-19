@@ -2,12 +2,9 @@ package com.calledshot.review;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -17,7 +14,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.calledshot.support.IntegrationTest;
-import com.jayway.jsonpath.JsonPath;
 
 class ReviewListTest extends IntegrationTest {
 
@@ -33,15 +29,11 @@ class ReviewListTest extends IntegrationTest {
 		token = accessTokenFor("me@calledshot.test");
 	}
 
+	/** 리뷰를 쓰고 승인까지 마친 것처럼 공개한다. */
 	private long write(String accessToken, String content, List<Long> menuIds) throws Exception {
-		String today = LocalDate.now(clock.withZone(ZoneId.of("Asia/Seoul"))).toString();
-		String body = mockMvc.perform(post("/api/restaurants/{id}/reviews", restaurantId)
-						.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"rating\": 4, \"content\": \"%s\", \"visitDate\": \"%s\", \"menuIds\": %s}"
-								.formatted(content, today, menuIds)))
-				.andReturn().getResponse().getContentAsString();
-		return ((Number) JsonPath.read(body, "$.id")).longValue();
+		long id = writtenReview(accessToken, restaurantId, reviewJson(4, content, today(), menuIds.toString()));
+		approveReview(id);
+		return id;
 	}
 
 	private ResultActions list(String query) throws Exception {
@@ -69,12 +61,11 @@ class ReviewListTest extends IntegrationTest {
 	void hidesDeletedHiddenAndUnapprovedReviews() throws Exception {
 		long deleted = write(token, "삭제", List.of());
 		long hidden = write(token, "숨김", List.of());
-		long pending = write(token, "대기", List.of());
+		writtenReview(token, restaurantId, reviewJson(4, "대기", today(), "[]"));
 		write(token, "공개", List.of());
 		mockMvc.perform(delete("/api/reviews/{id}", deleted).header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
 		clearPersistenceContext();
 		jdbc.update("UPDATE review SET hidden = TRUE WHERE id = ?", hidden);
-		jdbc.update("UPDATE review SET status = 'PENDING' WHERE id = ?", pending);
 
 		list("")
 				.andExpect(jsonPath("$.totalElements").value(1))
@@ -116,10 +107,10 @@ class ReviewListTest extends IntegrationTest {
 	}
 
 	@Test
-	void myReviewsIncludeRestaurantAndStatus() throws Exception {
-		write(token, "내 리뷰", List.of());
+	void myReviewsIncludeRestaurantAndPendingStatus() throws Exception {
+		writtenReview(token, restaurantId, reviewJson(4, "내 리뷰", today(), "[]"));
 		signUp("you@calledshot.test", "다른사람");
-		write(accessTokenFor("you@calledshot.test"), "남의 리뷰", List.of());
+		writtenReview(accessTokenFor("you@calledshot.test"), restaurantId, reviewJson(4, "남의 리뷰", today(), "[]"));
 		clearPersistenceContext();
 
 		mockMvc.perform(get("/api/users/me/reviews").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
@@ -127,23 +118,23 @@ class ReviewListTest extends IntegrationTest {
 				.andExpect(jsonPath("$.totalElements").value(1))
 				.andExpect(jsonPath("$.content[0].content").value("내 리뷰"))
 				.andExpect(jsonPath("$.content[0].restaurantName").value("별식당"))
-				.andExpect(jsonPath("$.content[0].status").value("APPROVED"));
+				.andExpect(jsonPath("$.content[0].status").value("PENDING"));
 	}
 
 	@Test
-	void myReviewCanBeReadDirectly() throws Exception {
-		long id = write(token, "고칠 내 리뷰", List.of());
+	void myReviewCanBeReadDirectlyIncludingPendingReceipt() throws Exception {
+		long id = writtenReview(token, restaurantId, reviewJson(4, "고칠 내 리뷰", today(), "[]"));
 		clearPersistenceContext();
 		mockMvc.perform(get("/api/users/me/reviews/{id}", id).header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(id))
 				.andExpect(jsonPath("$.content").value("고칠 내 리뷰"))
-				.andExpect(jsonPath("$.status").value("APPROVED"));
+				.andExpect(jsonPath("$.status").value("PENDING"));
 	}
 
 	@Test
 	void myReviewDoesNotExposeOtherMembersOrDeletedReviews() throws Exception {
-		long id = write(token, "내 리뷰", List.of());
+		long id = writtenReview(token, restaurantId, reviewJson(4, "내 리뷰", today(), "[]"));
 		signUp("you@calledshot.test", "다른사람");
 		String otherToken = accessTokenFor("you@calledshot.test");
 		mockMvc.perform(get("/api/users/me/reviews/{id}", id).header(HttpHeaders.AUTHORIZATION, "Bearer " + otherToken))

@@ -5,11 +5,13 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import com.calledshot.global.entity.ApprovalStatus;
+import com.calledshot.image.Image;
 import com.calledshot.menu.Menu;
 import com.calledshot.review.Review;
 import com.calledshot.user.User;
 import com.calledshot.user.UserStatus;
 
+/** rejectReason 은 반려됐을 때만 있다(작성자 본인의 내 리뷰 화면용). 영수증은 응답에 싣지 않는다. */
 public record ReviewResponse(
 		Long id,
 		Long restaurantId,
@@ -18,8 +20,10 @@ public record ReviewResponse(
 		String content,
 		LocalDate visitDate,
 		ApprovalStatus status,
+		String rejectReason,
 		Author author,
 		List<EatenMenu> menus,
+		List<Photo> photos,
 		LocalDateTime createdAt,
 		LocalDateTime updatedAt) {
 
@@ -28,7 +32,7 @@ public record ReviewResponse(
 
 		static final String WITHDRAWN_NICKNAME = "탈퇴한 회원";
 
-		static Author from(User user) {
+		public static Author from(User user) {
 			if (user.getStatus() == UserStatus.WITHDRAWN) {
 				return new Author(null, WITHDRAWN_NICKNAME, null);
 			}
@@ -47,7 +51,16 @@ public record ReviewResponse(
 
 	}
 
-	public static ReviewResponse from(Review review) {
+	public record Photo(Long id, String url) {
+
+		static Photo from(Image image) {
+			return new Photo(image.getId(), image.url());
+		}
+
+	}
+
+	/** photos 는 이 리뷰의 사진(보여 줄 순서대로). */
+	public static ReviewResponse of(Review review, List<Image> photos) {
 		return new ReviewResponse(
 				review.getId(),
 				review.getRestaurant().getId(),
@@ -56,8 +69,10 @@ public record ReviewResponse(
 				review.getContent(),
 				review.getVisitDate(),
 				review.getStatus(),
+				review.getRejectReason(),
 				Author.from(review.getAuthor()),
 				review.getMenus().stream().map(EatenMenu::from).toList(),
+				photos.stream().map(Photo::from).toList(),
 				review.getCreatedAt(),
 				review.getUpdatedAt());
 	}

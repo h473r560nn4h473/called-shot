@@ -84,8 +84,17 @@ public class Image {
 		this.targetId = targetId;
 	}
 
-	/** 브라우저가 이미지를 받아 가는 주소 */
+	/** 여러 장이 한 대상에 붙을 때(리뷰 사진) 보여 줄 순서도 함께 정한다. */
+	public void attachTo(Long targetId, int sortOrder) {
+		this.targetId = targetId;
+		this.sortOrder = sortOrder;
+	}
+
+	/** 브라우저가 이미지를 받아 가는 주소. 비공개 이미지(영수증)는 공개 주소가 없다. */
 	public String url() {
+		if (purpose.isPrivateFile()) {
+			throw new IllegalStateException("비공개 이미지에는 공개 주소가 없습니다");
+		}
 		return URL_PREFIX + storedPath;
 	}
 

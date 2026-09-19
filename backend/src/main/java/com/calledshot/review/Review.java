@@ -27,13 +27,15 @@ import lombok.NoArgsConstructor;
 
 import com.calledshot.global.entity.ApprovalStatus;
 import com.calledshot.global.entity.BaseTimeEntity;
+import com.calledshot.image.Image;
 import com.calledshot.menu.Menu;
 import com.calledshot.restaurant.Restaurant;
 import com.calledshot.user.User;
 
 /**
  * 가게 리뷰. 같은 가게에 여러 번(방문마다) 쓸 수 있다.
- * 작성하면 바로 공개(APPROVED)된다.
+ * 영수증으로 방문을 인증하고 관리자가 승인해야 공개된다. 승인된 리뷰의 내용 수정은 바로 반영된다
+ * (영수증은 방문 인증이지 내용 검수가 아니다).
  */
 @Getter
 @Entity
@@ -66,6 +68,20 @@ public class Review extends BaseTimeEntity {
 	@Column(nullable = false, length = 10)
 	private ApprovalStatus status;
 
+	// 방문 인증용 영수증(비공개). 승인·반려 30일 뒤 지워지면 null.
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "receipt_image_id")
+	private Image receipt;
+
+	@Column(name = "reject_reason", length = 200)
+	private String rejectReason;
+
+	@Column(name = "reviewed_by")
+	private Long reviewedBy;
+
+	@Column(name = "reviewed_at")
+	private LocalDateTime reviewedAt;
+
 	@Column(nullable = false)
 	private boolean hidden;
 
@@ -80,14 +96,41 @@ public class Review extends BaseTimeEntity {
 	@OrderBy("id")
 	private Set<Menu> menus = new LinkedHashSet<>();
 
-	public static Review write(Restaurant restaurant, User author, int rating, String content, LocalDate visitDate,
-			List<Menu> menus) {
+	/** 영수증과 함께 쓴 리뷰는 관리자가 확인할 때까지 승인 대기(PENDING)다. */
+	public static Review write(Restaurant restaurant, User author, Image receipt, int rating, String content,
+			LocalDate visitDate, List<Menu> menus) {
 		Review review = new Review();
 		review.restaurant = restaurant;
 		review.author = author;
-		review.status = ApprovalStatus.APPROVED;
+		review.receipt = receipt;
+		review.status = ApprovalStatus.PENDING;
 		review.edit(rating, content, visitDate, menus);
 		return review;
+	}
+
+	public boolean isApproved() {
+		return status == ApprovalStatus.APPROVED;
+	}
+
+	public boolean isRejected() {
+		return status == ApprovalStatus.REJECTED;
+	}
+
+	public void replaceReceipt(Image receipt) {
+		this.receipt = receipt;
+	}
+
+	/** 영수증과의 연결을 끊는다(이미지 자체는 호출한 쪽이 지운다). */
+	public void detachReceipt() {
+		this.receipt = null;
+	}
+
+	/** 반려된 리뷰를 고쳐 다시 내면 처음처럼 승인 대기로 돌아간다. */
+	public void resubmit() {
+		this.status = ApprovalStatus.PENDING;
+		this.rejectReason = null;
+		this.reviewedBy = null;
+		this.reviewedAt = null;
 	}
 
 	public void edit(int rating, String content, LocalDate visitDate, List<Menu> menus) {
