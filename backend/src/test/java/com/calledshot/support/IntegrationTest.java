@@ -10,7 +10,9 @@ import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.random.RandomGenerator;
 import java.util.regex.Matcher;
@@ -25,6 +27,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
@@ -59,6 +62,7 @@ import com.jayway.jsonpath.JsonPath;
 		"app.admin-email=admin@calledshot.test",
 		"jwt.secret=Y2FsbGVkLXNob3QtdGVzdC1zZWNyZXQta2V5LTMyLWJ5dGVzISE=",
 		"app.upload.dir=build/test-uploads",
+		"app.upload.private-dir=build/test-uploads-private",
 		"app.base-url=https://calledshot.test",
 		"spring.jpa.properties.hibernate.generate_statistics=true",
 		"spring.security.oauth2.client.registration.google.client-id=test-google",
@@ -201,6 +205,55 @@ public abstract class IntegrationTest {
 				.header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"approvedItemIds\": " + itemIds + "}"));
+	}
+
+	/** 리뷰 작성 요청 본문. menuIds 는 JSON 배열 문자열(예: "[]"). */
+	protected static String reviewJson(int rating, String content, String visitDate, String menuIds) {
+		return "{\"rating\": %d, \"content\": \"%s\", \"visitDate\": \"%s\", \"menuIds\": %s}"
+				.formatted(rating, content, visitDate, menuIds);
+	}
+
+	/** 오늘(서울 시간대의 서비스 시계) 날짜 */
+	protected String today() {
+		return LocalDate.now(clock.withZone(ZoneId.of("Asia/Seoul"))).toString();
+	}
+
+	protected static MockMultipartFile jsonPart(String json) {
+		return new MockMultipartFile("request", "", MediaType.APPLICATION_JSON_VALUE,
+				json.getBytes(StandardCharsets.UTF_8));
+	}
+
+	/** 영수증(receipt)을 붙여 리뷰를 쓴다. files 로 사진(photos)을 더 붙일 수 있다. */
+	protected ResultActions writeReview(String accessToken, long restaurantId, String requestJson,
+			MockMultipartFile... files) throws Exception {
+		var request = multipart("/api/restaurants/{id}/reviews", restaurantId)
+				.file(TestImages.png("receipt", 10, 10))
+				.file(jsonPart(requestJson));
+		for (MockMultipartFile file : files) {
+			request.file(file);
+		}
+		return mockMvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken));
+	}
+
+	protected long writtenReview(String accessToken, long restaurantId, String requestJson) throws Exception {
+		String body = writeReview(accessToken, restaurantId, requestJson).andReturn().getResponse().getContentAsString();
+		return ((Number) JsonPath.read(body, "$.id")).longValue();
+	}
+
+	/** 리뷰 수정. files 로 새 영수증(receipt)·사진(photos)을 붙일 수 있다. */
+	protected ResultActions editReview(String accessToken, long reviewId, String requestJson,
+			MockMultipartFile... files) throws Exception {
+		var request = multipart(HttpMethod.PUT, "/api/reviews/{id}", reviewId).file(jsonPart(requestJson));
+		for (MockMultipartFile file : files) {
+			request.file(file);
+		}
+		return mockMvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken));
+	}
+
+	/** 관리자 승인을 거친 것처럼 리뷰를 공개 상태로 바꾼다. */
+	protected void approveReview(long reviewId) {
+		jdbc.update("UPDATE review SET status = 'APPROVED' WHERE id = ?", reviewId);
+		clearPersistenceContext();
 	}
 
 	/** password1 로 로그인해 받은 Access 토큰. */
