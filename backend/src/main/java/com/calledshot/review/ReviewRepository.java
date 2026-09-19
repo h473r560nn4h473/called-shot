@@ -1,9 +1,14 @@
 package com.calledshot.review;
 
+import java.util.Optional;
+
+import jakarta.persistence.LockModeType;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 import com.calledshot.global.entity.ApprovalStatus;
@@ -13,6 +18,15 @@ import com.calledshot.global.entity.ApprovalStatus;
  * 페이지 처리가 메모리에서 일어나므로 따로 묶어 읽게 둔다(hibernate.default_batch_fetch_size).
  */
 public interface ReviewRepository extends JpaRepository<Review, Long> {
+
+	/** 리뷰 행을 잠그고 읽는다. 관리자 처리와 작성자 수정·삭제가 서로의 변경을 덮어쓰지 않게 한다. */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT r FROM Review r WHERE r.id = :id")
+	Optional<Review> findByIdForUpdate(Long id);
+
+	/** 관리자 처리 대기열은 먼저 들어온 리뷰부터. */
+	@EntityGraph(attributePaths = {"author", "author.profileImage", "restaurant"})
+	Page<Review> findByStatusAndDeletedAtIsNullOrderByIdAsc(ApprovalStatus status, Pageable pageable);
 
 	@EntityGraph(attributePaths = {"author", "author.profileImage", "restaurant"})
 	Page<Review> findByRestaurantIdAndStatusAndHiddenFalseAndDeletedAtIsNullOrderByIdDesc(Long restaurantId,

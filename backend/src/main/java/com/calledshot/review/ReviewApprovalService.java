@@ -1,0 +1,78 @@
+package com.calledshot.review;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.calledshot.global.entity.ApprovalStatus;
+import com.calledshot.global.error.BusinessException;
+import com.calledshot.global.error.ErrorCode;
+import com.calledshot.global.web.PageResponse;
+import com.calledshot.image.Image;
+import com.calledshot.image.ImageService;
+import com.calledshot.review.dto.AdminReviewResponse;
+import com.calledshot.review.dto.ReviewResponse;
+
+/**
+ * 관리자의 리뷰 처리. 영수증의 가게 이름·방문일을 보고 승인하거나 사유와 함께 반려한다.
+ * 리뷰 행을 잠그고 처리하므로 작성자의 수정·삭제와 겹쳐도 서로의 변경을 덮어쓰지 않는다.
+ * 잠근 뒤 최신 상태를 읽어야 하므로 READ COMMITTED 로 둔다.
+ */
+@Service
+@RequiredArgsConstructor
+public class ReviewApprovalService {
+
+	private final ReviewRepository reviewRepository;
+	private final ReviewResponses reviewResponses;
+	private final ImageService imageService;
+	private final Clock clock;
+
+	/** 영수증 사진(파일 내용과 형식). 처리 후 30일이 지나 지워졌으면 404. */
+	public record Receipt(byte[] bytes, String contentType) {
+	}
+
+	@Transactional(readOnly = true)
+	public PageResponse<AdminReviewResponse> queue(ApprovalStatus status, Pageable pageable) {
+		return reviewResponses.page(reviewRepository.findByStatusAndDeletedAtIsNullOrderByIdAsc(status, pageable),
+				AdminReviewResponse::of);
+	}
+
+	@Transactional(readOnly = true)
+	public Receipt receipt(Long reviewId) {
+		Image receipt = reviewRepository.findById(reviewId)
+				.map(Review::getReceipt)
+				.orElseThrow(() -> new BusinessException(ErrorCode.RECEIPT_NOT_FOUND));
+		return new Receipt(imageService.read(receipt), receipt.getContentType());
+	}
+
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public ReviewResponse approve(Long adminId, Long reviewId) {
+		Review review = pendingReview(reviewId);
+		review.approve(adminId, LocalDateTime.now(clock));
+		return reviewResponses.of(review);
+	}
+
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public ReviewResponse reject(Long adminId, Long reviewId, String reason) {
+		Review review = pendingReview(reviewId);
+		review.reject(adminId, reason.strip(), LocalDateTime.now(clock));
+		return reviewResponses.of(review);
+	}
+
+	private Review pendingReview(Long reviewId) {
+		Review review = reviewRepository.findByIdForUpdate(reviewId)
+				.filter(found -> !found.isDeleted())
+				.orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
+		if (!review.isPending()) {
+			throw new BusinessException(ErrorCode.REVIEW_NOT_PENDING);
+		}
+		return review;
+	}
+
+}

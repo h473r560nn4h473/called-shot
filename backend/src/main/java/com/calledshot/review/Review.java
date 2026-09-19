@@ -125,6 +125,23 @@ public class Review extends BaseTimeEntity {
 		this.receipt = null;
 	}
 
+	public boolean isPending() {
+		return status == ApprovalStatus.PENDING;
+	}
+
+	public void approve(Long adminId, LocalDateTime now) {
+		this.status = ApprovalStatus.APPROVED;
+		this.reviewedBy = adminId;
+		this.reviewedAt = now;
+	}
+
+	public void reject(Long adminId, String reason, LocalDateTime now) {
+		this.status = ApprovalStatus.REJECTED;
+		this.rejectReason = reason;
+		this.reviewedBy = adminId;
+		this.reviewedAt = now;
+	}
+
 	/** 반려된 리뷰를 고쳐 다시 내면 처음처럼 승인 대기로 돌아간다. */
 	public void resubmit() {
 		this.status = ApprovalStatus.PENDING;

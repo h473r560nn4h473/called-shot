@@ -32,6 +32,8 @@ public enum ErrorCode {
 	REJECT_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "반려 사유를 입력해 주세요."),
 	REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "리뷰를 찾을 수 없습니다."),
 	RECEIPT_REQUIRED(HttpStatus.BAD_REQUEST, "영수증 사진을 첨부해 주세요."),
+	RECEIPT_NOT_FOUND(HttpStatus.NOT_FOUND, "영수증이 없습니다(처리 후 30일이 지나 삭제됐을 수 있습니다)."),
+	REVIEW_NOT_PENDING(HttpStatus.CONFLICT, "이미 처리된 리뷰입니다."),
 
 	DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 가입된 이메일입니다."),
 	DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다."),
