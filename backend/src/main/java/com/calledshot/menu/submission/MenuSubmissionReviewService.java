@@ -96,9 +96,9 @@ public class MenuSubmissionReviewService {
 	}
 
 	/** 최신 메뉴판 사진에 문제가 있을 때 관리자가 내린다. 직전 사진이 다시 보이고 메뉴는 그대로 둔다. */
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void removePhoto(Long submissionId) {
-		removePhoto(submissionRepository.findById(submissionId)
+		removePhoto(submissionRepository.findByIdForUpdate(submissionId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.MENU_SUBMISSION_NOT_FOUND)));
 	}
 
