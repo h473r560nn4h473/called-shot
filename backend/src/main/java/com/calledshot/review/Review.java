@@ -25,6 +25,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import com.calledshot.comment.Commentable;
 import com.calledshot.global.entity.ApprovalStatus;
 import com.calledshot.global.entity.BaseTimeEntity;
 import com.calledshot.image.Image;
@@ -42,7 +43,7 @@ import com.calledshot.vote.Votable;
 @Entity
 @Table(name = "review")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class Review extends BaseTimeEntity implements Votable {
+public class Review extends BaseTimeEntity implements Votable, Commentable {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -150,6 +151,11 @@ public class Review extends BaseTimeEntity implements Votable {
 	public void changeVoteCounts(int upDelta, int downDelta) {
 		this.upCount += upDelta;
 		this.downCount += downDelta;
+	}
+
+	@Override
+	public void changeCommentCount(int delta) {
+		this.commentCount += delta;
 	}
 
 	public boolean isPending() {
