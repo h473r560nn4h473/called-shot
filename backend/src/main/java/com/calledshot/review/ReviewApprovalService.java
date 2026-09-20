@@ -40,7 +40,7 @@ public class ReviewApprovalService {
 	@Transactional(readOnly = true)
 	public PageResponse<AdminReviewResponse> queue(ApprovalStatus status, Pageable pageable) {
 		return reviewResponses.page(reviewRepository.findByStatusAndDeletedAtIsNullOrderByIdAsc(status, pageable),
-				AdminReviewResponse::of);
+				null, AdminReviewResponse::of);
 	}
 
 	@Transactional(readOnly = true)

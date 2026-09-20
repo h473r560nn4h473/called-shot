@@ -34,11 +34,15 @@ public class ReviewController {
 
 	private final ReviewService reviewService;
 
+	/** 로그인하지 않아도 볼 수 있다. 로그인했으면 리뷰마다 내가 누른 표(myVote)도 함께 준다. */
 	@GetMapping("/api/restaurants/{restaurantId}/reviews")
-	public PageResponse<ReviewResponse> list(@PathVariable Long restaurantId,
+	public PageResponse<ReviewResponse> list(@AuthenticationPrincipal AuthUser authUser,
+			@PathVariable Long restaurantId,
+			@RequestParam(defaultValue = "latest") String sort,
 			@RequestParam(defaultValue = "0") @Min(0) int page,
 			@RequestParam(defaultValue = "10") @Min(1) @Max(50) int size) {
-		return reviewService.listOf(restaurantId, PageRequest.of(page, size));
+		return reviewService.listOf(restaurantId, ReviewSort.from(sort), authUser == null ? null : authUser.id(),
+				PageRequest.of(page, size));
 	}
 
 	@GetMapping("/api/users/me/reviews")

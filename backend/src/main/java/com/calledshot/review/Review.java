@@ -31,6 +31,7 @@ import com.calledshot.image.Image;
 import com.calledshot.menu.Menu;
 import com.calledshot.restaurant.Restaurant;
 import com.calledshot.user.User;
+import com.calledshot.vote.Votable;
 
 /**
  * 가게 리뷰. 같은 가게에 여러 번(방문마다) 쓸 수 있다.
@@ -41,7 +42,7 @@ import com.calledshot.user.User;
 @Entity
 @Table(name = "review")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class Review extends BaseTimeEntity {
+public class Review extends BaseTimeEntity implements Votable {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -81,6 +82,16 @@ public class Review extends BaseTimeEntity {
 
 	@Column(name = "reviewed_at")
 	private LocalDateTime reviewedAt;
+
+	// 목록 표시·추천순 정렬용으로 리뷰 행에 함께 둔다. 표를 처리할 때 리뷰 행을 잠그고 바꾼다.
+	@Column(name = "up_count", nullable = false)
+	private int upCount;
+
+	@Column(name = "down_count", nullable = false)
+	private int downCount;
+
+	@Column(name = "comment_count", nullable = false)
+	private int commentCount;
 
 	@Column(nullable = false)
 	private boolean hidden;
@@ -123,6 +134,22 @@ public class Review extends BaseTimeEntity {
 	/** 영수증과의 연결을 끊는다(이미지 자체는 호출한 쪽이 지운다). */
 	public void detachReceipt() {
 		this.receipt = null;
+	}
+
+	/** 누구나 볼 수 있는 리뷰(승인됐고 숨김·삭제 아님). 추천·댓글은 이런 리뷰에만 단다. */
+	public boolean isPublic() {
+		return isApproved() && !hidden && !isDeleted();
+	}
+
+	@Override
+	public Long authorId() {
+		return author.getId();
+	}
+
+	@Override
+	public void changeVoteCounts(int upDelta, int downDelta) {
+		this.upCount += upDelta;
+		this.downCount += downDelta;
 	}
 
 	public boolean isPending() {

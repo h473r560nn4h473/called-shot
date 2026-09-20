@@ -10,6 +10,7 @@ import com.calledshot.menu.Menu;
 import com.calledshot.review.Review;
 import com.calledshot.user.User;
 import com.calledshot.user.UserStatus;
+import com.calledshot.vote.VoteType;
 
 /** rejectReason 은 반려됐을 때만 있다(작성자 본인의 내 리뷰 화면용). 영수증은 응답에 싣지 않는다. */
 public record ReviewResponse(
@@ -24,6 +25,9 @@ public record ReviewResponse(
 		Author author,
 		List<EatenMenu> menus,
 		List<Photo> photos,
+		int upCount,
+		int downCount,
+		VoteType myVote,
 		LocalDateTime createdAt,
 		LocalDateTime updatedAt) {
 
@@ -59,8 +63,8 @@ public record ReviewResponse(
 
 	}
 
-	/** photos 는 이 리뷰의 사진(보여 줄 순서대로). */
-	public static ReviewResponse of(Review review, List<Image> photos) {
+	/** photos 는 이 리뷰의 사진(보여 줄 순서대로)이고 myVote 는 보는 사람이 누른 표(없으면 null). */
+	public static ReviewResponse of(Review review, List<Image> photos, VoteType myVote) {
 		return new ReviewResponse(
 				review.getId(),
 				review.getRestaurant().getId(),
@@ -73,6 +77,9 @@ public record ReviewResponse(
 				Author.from(review.getAuthor()),
 				review.getMenus().stream().map(EatenMenu::from).toList(),
 				photos.stream().map(Photo::from).toList(),
+				review.getUpCount(),
+				review.getDownCount(),
+				myVote,
 				review.getCreatedAt(),
 				review.getUpdatedAt());
 	}
