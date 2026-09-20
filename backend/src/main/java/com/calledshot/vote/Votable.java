@@ -9,6 +9,4 @@ public interface Votable {
 
 	int getDownCount();
 
-	void changeVoteCounts(int upDelta, int downDelta);
-
 }

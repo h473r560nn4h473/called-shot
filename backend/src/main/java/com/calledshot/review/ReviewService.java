@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -171,7 +172,24 @@ public class ReviewService {
 	/** 삭제는 기록만 남기는 소프트 삭제지만 영수증과 사진은 더 쓸 일이 없어 바로 지운다. */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void delete(Long userId, Long reviewId) {
-		Review review = ownReview(userId, reviewId);
+		discard(ownReview(userId, reviewId));
+	}
+
+	/**
+	 * 탈퇴하는 회원의 아직 공개되지 않은 리뷰(승인 대기·반려)를 영수증·사진과 함께 지운다.
+	 * 그대로 두면 처리할 사람이 없는 영수증이 계속 남는다. 승인된 리뷰는 "탈퇴한 회원"의 글로 남긴다.
+	 */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public void discardUnpublishedOf(Long userId) {
+		for (Long id : reviewRepository.findIdsByAuthorAndStatusIn(userId,
+				EnumSet.of(ApprovalStatus.PENDING, ApprovalStatus.REJECTED))) {
+			reviewRepository.findByIdForUpdate(id)
+					.filter(review -> !review.isDeleted() && !review.isApproved())
+					.ifPresent(this::discard);
+		}
+	}
+
+	private void discard(Review review) {
 		review.delete(LocalDateTime.now(clock));
 		Image receipt = review.getReceipt();
 		if (receipt != null) {

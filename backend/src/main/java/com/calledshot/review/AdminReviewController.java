@@ -23,6 +23,7 @@ import com.calledshot.global.entity.ApprovalStatus;
 import com.calledshot.global.security.AuthUser;
 import com.calledshot.global.web.PageResponse;
 import com.calledshot.review.dto.AdminReviewResponse;
+import com.calledshot.review.dto.ApproveRequest;
 import com.calledshot.review.dto.RejectRequest;
 import com.calledshot.review.dto.ReviewResponse;
 
@@ -53,14 +54,15 @@ public class AdminReviewController {
 	}
 
 	@PostMapping("/{id}/approve")
-	public ReviewResponse approve(@AuthenticationPrincipal AuthUser authUser, @PathVariable Long id) {
-		return approvalService.approve(authUser.id(), id);
+	public ReviewResponse approve(@AuthenticationPrincipal AuthUser authUser, @PathVariable Long id,
+			@Valid @RequestBody ApproveRequest request) {
+		return approvalService.approve(authUser.id(), id, request.updatedAt());
 	}
 
 	@PostMapping("/{id}/reject")
 	public ReviewResponse reject(@AuthenticationPrincipal AuthUser authUser, @PathVariable Long id,
 			@Valid @RequestBody RejectRequest request) {
-		return approvalService.reject(authUser.id(), id, request.reason());
+		return approvalService.reject(authUser.id(), id, request.reason(), request.updatedAt());
 	}
 
 }

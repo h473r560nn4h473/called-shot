@@ -13,4 +13,7 @@ public interface VoteTarget {
 	 */
 	Votable lockForVote(Long targetId);
 
+	/** 추천·비추천 수만 바꾼다(글의 수정 시각은 그대로). lockForVote 로 잠근 뒤에 부른다. */
+	void addVotes(Long targetId, int upDelta, int downDelta);
+
 }

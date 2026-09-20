@@ -84,6 +84,19 @@ class VoteTest extends IntegrationTest {
 	}
 
 	@Test
+	void votingDoesNotMarkReviewAsEdited() throws Exception {
+		// 리뷰의 수정 시각은 "작성자가 고쳤다"는 뜻이다. 남이 추천해도 바뀌면 안 된다.
+		clearPersistenceContext();
+		jdbc.update("UPDATE review SET updated_at = '2026-01-01 12:00:00' WHERE id = ?", reviewId);
+
+		vote(voterToken, reviewId, "UP").andExpect(status().isOk());
+
+		clearPersistenceContext();
+		assertThat(jdbc.queryForObject("SELECT updated_at FROM review WHERE id = ?", String.class, reviewId))
+				.startsWith("2026-01-01");
+	}
+
+	@Test
 	void cannotVoteOwnReview() throws Exception {
 		vote(authorToken, reviewId, "UP")
 				.andExpect(status().isBadRequest())

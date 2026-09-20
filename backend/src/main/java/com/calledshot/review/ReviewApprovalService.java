@@ -51,26 +51,34 @@ public class ReviewApprovalService {
 		return new Receipt(imageService.read(receipt), receipt.getContentType());
 	}
 
+	/** seenUpdatedAt: 관리자가 본 리뷰의 수정 시각. 영수증이 없는 리뷰는 승인할 수 없다. */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
-	public ReviewResponse approve(Long adminId, Long reviewId) {
-		Review review = pendingReview(reviewId);
+	public ReviewResponse approve(Long adminId, Long reviewId, LocalDateTime seenUpdatedAt) {
+		Review review = pendingReview(reviewId, seenUpdatedAt);
+		if (review.getReceipt() == null) {
+			throw new BusinessException(ErrorCode.CANNOT_APPROVE_WITHOUT_RECEIPT);
+		}
 		review.approve(adminId, LocalDateTime.now(clock));
 		return reviewResponses.of(review);
 	}
 
 	@Transactional(isolation = Isolation.READ_COMMITTED)
-	public ReviewResponse reject(Long adminId, Long reviewId, String reason) {
-		Review review = pendingReview(reviewId);
+	public ReviewResponse reject(Long adminId, Long reviewId, String reason, LocalDateTime seenUpdatedAt) {
+		Review review = pendingReview(reviewId, seenUpdatedAt);
 		review.reject(adminId, reason.strip(), LocalDateTime.now(clock));
 		return reviewResponses.of(review);
 	}
 
-	private Review pendingReview(Long reviewId) {
+	/** 대기 중이고 관리자가 본 뒤로 작성자가 고치지 않은 리뷰(고쳤으면 다시 보고 처리해야 한다). */
+	private Review pendingReview(Long reviewId, LocalDateTime seenUpdatedAt) {
 		Review review = reviewRepository.findByIdForUpdate(reviewId)
 				.filter(found -> !found.isDeleted())
 				.orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
 		if (!review.isPending()) {
 			throw new BusinessException(ErrorCode.REVIEW_NOT_PENDING);
+		}
+		if (!review.getUpdatedAt().equals(seenUpdatedAt)) {
+			throw new BusinessException(ErrorCode.REVIEW_CHANGED);
 		}
 		return review;
 	}

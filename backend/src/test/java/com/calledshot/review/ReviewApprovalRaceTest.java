@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -49,13 +50,24 @@ class ReviewApprovalRaceTest extends IntegrationTest {
 				+ " VALUES ('경합작성자', 'USER', 'ACTIVE', NOW(6), NOW(6))");
 		adminId = insert("INSERT INTO users (nickname, role, status, created_at, updated_at)"
 				+ " VALUES ('경합관리자', 'ADMIN', 'ACTIVE', NOW(6), NOW(6))");
+		long receipt = insert("INSERT INTO image (uploader_id, purpose, stored_path, content_type, size_bytes, width,"
+				+ " height, created_at) VALUES (?, 'RECEIPT', CONCAT('receipt/race-', UUID(), '.png'), 'image/png', 1, 1, 1,"
+				+ " NOW(6))", authorId);
 		reviewId = insert("INSERT INTO review (restaurant_id, user_id, rating, content, visit_date, status,"
-				+ " created_at, updated_at) VALUES (?, ?, 3, '처음 내용', '2026-09-01', 'PENDING', NOW(6), NOW(6))",
-				restaurantId, authorId);
+				+ " receipt_image_id, created_at, updated_at)"
+				+ " VALUES (?, ?, 3, '처음 내용', '2026-09-01', 'PENDING', ?, NOW(6), NOW(6))",
+				restaurantId, authorId, receipt);
+	}
+
+	/** 관리자가 화면에서 본 수정 시각 */
+	private LocalDateTime seenVersion() {
+		return jdbc.queryForObject("SELECT updated_at FROM review WHERE id = ?", LocalDateTime.class, reviewId);
 	}
 
 	@AfterEach
 	void cleanUp() {
+		jdbc.update("UPDATE review SET receipt_image_id = NULL WHERE restaurant_id = ?", restaurantId);
+		jdbc.update("DELETE FROM image WHERE uploader_id = ?", authorId);
 		jdbc.update("DELETE FROM review WHERE restaurant_id = ?", restaurantId);
 		jdbc.update("DELETE FROM restaurant WHERE id = ?", restaurantId);
 		jdbc.update("DELETE FROM users WHERE id IN (?, ?)", authorId, adminId);
@@ -99,14 +111,16 @@ class ReviewApprovalRaceTest extends IntegrationTest {
 	void approvalRacingEditKeepsBothChanges() throws Exception {
 		ReviewRequest edit = new ReviewRequest(4, "고친 내용", LocalDate.of(2026, 9, 1), List.of(), List.of());
 
+		LocalDateTime seen = seenVersion();
 		race(() -> reviewService.edit(authorId, reviewId, edit, null, null),
-				() -> approvalService.approve(adminId, reviewId));
+				() -> approvalService.approve(adminId, reviewId, seen));
 
-		// 둘 다 성공해야 한다(대기 중 수정과 승인은 서로 막을 이유가 없다). 어느 한쪽 변경도 덮여 사라지면 안 된다.
+		// 수정은 언제나 반영된다. 승인이 먼저면 승인된 뒤 수정된 것이고 수정이 먼저면 관리자가 본 내용이 아니므로
+		// 승인은 거절돼 대기 상태로 남는다. 어느 쪽이든 덮여 사라진 변경은 없어야 한다.
 		assertThat(jdbc.queryForObject("SELECT content FROM review WHERE id = ?", String.class, reviewId))
 				.isEqualTo("고친 내용");
 		assertThat(jdbc.queryForObject("SELECT status FROM review WHERE id = ?", String.class, reviewId))
-				.isEqualTo("APPROVED");
+				.isIn("APPROVED", "PENDING");
 	}
 
 	@RepeatedTest(3)
@@ -114,7 +128,7 @@ class ReviewApprovalRaceTest extends IntegrationTest {
 		race(() -> {
 			reviewService.delete(authorId, reviewId);
 			return null;
-		}, () -> approvalService.approve(adminId, reviewId));
+		}, () -> approvalService.approve(adminId, reviewId, seenVersion()));
 
 		// 삭제는 언제나 성공한다(승인 뒤 삭제도 정상). 승인 쪽이 삭제 표시를 덮어써 되살리면 안 된다.
 		assertThat(jdbc.queryForObject("SELECT deleted_at FROM review WHERE id = ?", Object.class, reviewId)).isNotNull();
