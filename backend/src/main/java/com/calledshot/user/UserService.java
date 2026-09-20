@@ -23,6 +23,7 @@ import com.calledshot.global.error.ErrorCode;
 import com.calledshot.image.Image;
 import com.calledshot.image.ImagePurpose;
 import com.calledshot.image.ImageService;
+import com.calledshot.review.ReviewService;
 import com.calledshot.user.dto.MeResponse;
 import com.calledshot.user.dto.SignupRequest;
 import com.calledshot.user.dto.SignupResponse;
@@ -44,6 +45,7 @@ public class UserService {
 	private final EmailVerificationService emailVerificationService;
 	private final ImageService imageService;
 	private final SocialAccountService socialAccountService;
+	private final ReviewService reviewService;
 	private final Clock clock;
 
 	/** 같은 이메일을 대소문자·공백만 다르게 여러 번 가입하지 못하도록 한 가지 형태로 맞춘다. */
@@ -158,6 +160,7 @@ public class UserService {
 			throw new BusinessException(ErrorCode.WITHDRAW_CONFIRMATION_MISMATCH);
 		}
 		String email = user.getEmail();
+		reviewService.discardUnpublishedOf(userId);
 		removeProfileImage(user);
 		user.withdraw(LocalDateTime.now(clock));
 		refreshTokenService.revokeAll(userId);

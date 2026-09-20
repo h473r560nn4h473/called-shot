@@ -34,6 +34,8 @@ public enum ErrorCode {
 	RECEIPT_REQUIRED(HttpStatus.BAD_REQUEST, "영수증 사진을 첨부해 주세요."),
 	RECEIPT_NOT_FOUND(HttpStatus.NOT_FOUND, "영수증이 없습니다(처리 후 30일이 지나 삭제됐을 수 있습니다)."),
 	REVIEW_NOT_PENDING(HttpStatus.CONFLICT, "이미 처리된 리뷰입니다."),
+	REVIEW_CHANGED(HttpStatus.CONFLICT, "확인한 뒤에 리뷰가 수정됐습니다. 다시 확인해 주세요."),
+	CANNOT_APPROVE_WITHOUT_RECEIPT(HttpStatus.CONFLICT, "영수증이 없는 리뷰는 승인할 수 없습니다."),
 	CANNOT_VOTE_OWN(HttpStatus.BAD_REQUEST, "자기 글에는 추천·비추천할 수 없습니다."),
 	COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."),
 

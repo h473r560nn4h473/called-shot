@@ -6,7 +6,6 @@ import org.springframework.stereotype.Component;
 
 import com.calledshot.comment.CommentTarget;
 import com.calledshot.comment.CommentTargetType;
-import com.calledshot.comment.Commentable;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
 
@@ -30,10 +29,15 @@ public class ReviewCommentTarget implements CommentTarget {
 	}
 
 	@Override
-	public Commentable lock(Long targetId, boolean openOnly) {
-		return reviewRepository.findByIdForUpdate(targetId)
+	public void lock(Long targetId, boolean openOnly) {
+		reviewRepository.findByIdForUpdate(targetId)
 				.filter(review -> !openOnly || review.isPublic())
 				.orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
+	}
+
+	@Override
+	public void addComments(Long targetId, int delta) {
+		reviewRepository.addComments(targetId, delta);
 	}
 
 }

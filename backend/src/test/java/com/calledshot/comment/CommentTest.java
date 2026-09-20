@@ -194,6 +194,37 @@ class CommentTest extends IntegrationTest {
 	}
 
 	@Test
+	void commentingDoesNotMarkReviewAsEdited() throws Exception {
+		clearPersistenceContext();
+		jdbc.update("UPDATE review SET updated_at = '2026-01-01 12:00:00' WHERE id = ?", reviewId);
+
+		long id = commented(youToken, "댓글", null);
+		remove(youToken, id);
+
+		clearPersistenceContext();
+		assertThat(jdbc.queryForObject("SELECT updated_at FROM review WHERE id = ?", String.class, reviewId))
+				.startsWith("2026-01-01");
+	}
+
+	@Test
+	void withdrawingRemovesUnapprovedReviewsAndTheirReceipts() throws Exception {
+		// 탈퇴한 회원의 승인 대기 리뷰가 영수증과 함께 영영 남지 않게 한다(승인된 리뷰는 "탈퇴한 회원"으로 남는다).
+		long pending = writtenReview(youToken, restaurantId, reviewJson(4, "대기 중", today(), "[]"));
+		long approved = writtenReview(youToken, restaurantId, reviewJson(4, "승인됨", today(), "[]"));
+		approveReview(approved);
+
+		mockMvc.perform(delete("/api/users/me")
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + youToken)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"password\": \"password1\"}"));
+
+		clearPersistenceContext();
+		assertThat(jdbc.queryForObject("SELECT deleted_at FROM review WHERE id = ?", Object.class, pending)).isNotNull();
+		assertThat(jdbc.queryForObject("SELECT receipt_image_id FROM review WHERE id = ?", Long.class, pending)).isNull();
+		assertThat(jdbc.queryForObject("SELECT deleted_at FROM review WHERE id = ?", Object.class, approved)).isNull();
+	}
+
+	@Test
 	void unpublishedReviewHasNoComments() throws Exception {
 		long pending = writtenReview(meToken, restaurantId, reviewJson(4, "대기", today(), "[]"));
 

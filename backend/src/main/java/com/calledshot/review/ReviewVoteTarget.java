@@ -29,4 +29,9 @@ public class ReviewVoteTarget implements VoteTarget {
 				.orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
 	}
 
+	@Override
+	public void addVotes(Long targetId, int upDelta, int downDelta) {
+		reviewRepository.addVotes(targetId, upDelta, downDelta);
+	}
+
 }

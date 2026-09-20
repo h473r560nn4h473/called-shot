@@ -25,7 +25,6 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-import com.calledshot.comment.Commentable;
 import com.calledshot.global.entity.ApprovalStatus;
 import com.calledshot.global.entity.BaseTimeEntity;
 import com.calledshot.image.Image;
@@ -43,7 +42,7 @@ import com.calledshot.vote.Votable;
 @Entity
 @Table(name = "review")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class Review extends BaseTimeEntity implements Votable, Commentable {
+public class Review extends BaseTimeEntity implements Votable {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -84,7 +83,7 @@ public class Review extends BaseTimeEntity implements Votable, Commentable {
 	@Column(name = "reviewed_at")
 	private LocalDateTime reviewedAt;
 
-	// 목록 표시·추천순 정렬용으로 리뷰 행에 함께 둔다. 표를 처리할 때 리뷰 행을 잠그고 바꾼다.
+	// 목록 표시·추천순 정렬용으로 리뷰 행에 함께 둔다. 리뷰 행을 잠근 뒤 이 컬럼만 바꾸는 쿼리로 고친다(ReviewRepository).
 	@Column(name = "up_count", nullable = false)
 	private int upCount;
 
@@ -145,17 +144,6 @@ public class Review extends BaseTimeEntity implements Votable, Commentable {
 	@Override
 	public Long authorId() {
 		return author.getId();
-	}
-
-	@Override
-	public void changeVoteCounts(int upDelta, int downDelta) {
-		this.upCount += upDelta;
-		this.downCount += downDelta;
-	}
-
-	@Override
-	public void changeCommentCount(int delta) {
-		this.commentCount += delta;
 	}
 
 	public boolean isPending() {

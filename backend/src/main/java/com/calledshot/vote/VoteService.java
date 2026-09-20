@@ -33,29 +33,33 @@ public class VoteService {
 
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public VoteResult vote(VoteTargetType targetType, Long targetId, Long userId, VoteType choice) {
-		Votable target = targets.get(targetType).lockForVote(targetId);
+		VoteTarget voteTarget = targets.get(targetType);
+		Votable target = voteTarget.lockForVote(targetId);
 		if (target.authorId().equals(userId)) {
 			throw new BusinessException(ErrorCode.CANNOT_VOTE_OWN);
 		}
 		Optional<Vote> existing = voteRepository.findByTargetTypeAndTargetIdAndUserId(targetType, targetId, userId);
+		Counts delta = new Counts();
 		VoteType myVote;
 		if (existing.isEmpty()) {
 			voteRepository.save(Vote.cast(targetType, targetId, userId, choice));
-			apply(target, choice, 1);
+			delta.add(choice, 1);
 			myVote = choice;
 		}
 		else if (existing.get().type() == choice) {
 			voteRepository.delete(existing.get());
-			apply(target, choice, -1);
+			delta.add(choice, -1);
 			myVote = null;
 		}
 		else {
-			apply(target, existing.get().type(), -1);
+			delta.add(existing.get().type(), -1);
 			existing.get().change(choice);
-			apply(target, choice, 1);
+			delta.add(choice, 1);
 			myVote = choice;
 		}
-		return new VoteResult(target.getUpCount(), target.getDownCount(), myVote);
+		voteTarget.addVotes(targetId, delta.up, delta.down);
+		// 잠근 뒤 읽은 값이 최신이므로 바뀐 만큼만 더해 응답한다.
+		return new VoteResult(target.getUpCount() + delta.up, target.getDownCount() + delta.down, myVote);
 	}
 
 	/** 목록에 "내가 누른 표"를 함께 보여 줄 때 쓴다. 로그인하지 않았으면 빈 결과. */
@@ -68,13 +72,21 @@ public class VoteService {
 				.collect(Collectors.toMap(Vote::getTargetId, Vote::type));
 	}
 
-	private static void apply(Votable target, VoteType type, int delta) {
-		if (type == VoteType.UP) {
-			target.changeVoteCounts(delta, 0);
+	/** 이번 처리로 바뀌는 추천·비추천 수 */
+	private static final class Counts {
+
+		int up;
+		int down;
+
+		void add(VoteType type, int amount) {
+			if (type == VoteType.UP) {
+				up += amount;
+			}
+			else {
+				down += amount;
+			}
 		}
-		else {
-			target.changeVoteCounts(0, delta);
-		}
+
 	}
 
 }

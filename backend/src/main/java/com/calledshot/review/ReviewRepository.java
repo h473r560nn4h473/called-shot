@@ -12,6 +12,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import com.calledshot.global.entity.ApprovalStatus;
@@ -27,11 +28,35 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 	@Query("SELECT r FROM Review r WHERE r.id = :id")
 	Optional<Review> findByIdForUpdate(Long id);
 
-	/** 처리(승인·반려)된 지 오래돼 영수증을 지울 리뷰들. */
-	@Query("SELECT r FROM Review r JOIN FETCH r.receipt"
-			+ " WHERE r.status IN :statuses AND r.reviewedAt < :cutoff ORDER BY r.id")
-	List<Review> findWithReceiptReviewedBefore(Collection<ApprovalStatus> statuses, LocalDateTime cutoff,
+	/** 처리(승인·반려)된 지 오래돼 영수증을 지울 후보. 실제로 지우기 전에 행을 잠그고 다시 확인한다. */
+	@Query("SELECT r.id FROM Review r"
+			+ " WHERE r.status IN :statuses AND r.reviewedAt < :cutoff AND r.receipt IS NOT NULL ORDER BY r.id")
+	List<Long> findIdsWithReceiptReviewedBefore(Collection<ApprovalStatus> statuses, LocalDateTime cutoff,
 			Pageable pageable);
+
+	/** 작성자의 리뷰 중 아직 공개되지 않은 것(승인 대기·반려). 탈퇴할 때 정리한다. */
+	@Query("SELECT r.id FROM Review r WHERE r.author.id = :authorId AND r.status IN :statuses"
+			+ " AND r.deletedAt IS NULL")
+	List<Long> findIdsByAuthorAndStatusIn(Long authorId, Collection<ApprovalStatus> statuses);
+
+	/*
+	 * 아래 세 쿼리는 엔티티를 거치지 않고 해당 컬럼만 바꾼다. 엔티티를 바꾸면 행 전체가 다시 쓰이고
+	 * 수정 시각(updated_at = "작성자가 고친 시각")까지 바뀌기 때문이다. 부르기 전에 리뷰 행을 잠가 둔다.
+	 * 실행 뒤에는 영속성 컨텍스트를 비워 이미 읽어 둔 리뷰의 옛 값이 다시 쓰이거나 읽히지 않게 한다.
+	 */
+
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("UPDATE Review r SET r.upCount = r.upCount + :upDelta, r.downCount = r.downCount + :downDelta"
+			+ " WHERE r.id = :id")
+	int addVotes(Long id, int upDelta, int downDelta);
+
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("UPDATE Review r SET r.commentCount = r.commentCount + :delta WHERE r.id = :id")
+	int addComments(Long id, int delta);
+
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("UPDATE Review r SET r.receipt = NULL WHERE r.id = :id")
+	int detachReceipt(Long id);
 
 	/** 관리자 처리 대기열은 먼저 들어온 리뷰부터. */
 	@EntityGraph(attributePaths = {"author", "author.profileImage", "restaurant"})

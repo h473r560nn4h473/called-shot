@@ -103,8 +103,4 @@ public class Comment extends BaseTimeEntity {
 		this.content = content;
 	}
 
-	public void delete(LocalDateTime now) {
-		this.deletedAt = now;
-	}
-
 }

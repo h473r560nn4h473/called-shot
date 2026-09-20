@@ -8,12 +8,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.calledshot.image.TestImages;
 import com.calledshot.support.IntegrationTest;
 
 class ReviewApprovalTest extends IntegrationTest {
@@ -36,16 +40,52 @@ class ReviewApprovalTest extends IntegrationTest {
 		return writtenReview(memberToken, restaurantId, reviewJson(5, content, today(), "[]"));
 	}
 
+	/** 관리자가 화면에서 본 리뷰의 수정 시각(대기열 응답의 updatedAt 과 같은 값) */
+	private String seenVersion(long reviewId) {
+		clearPersistenceContext();
+		return jdbc.queryForObject("SELECT updated_at FROM review WHERE id = ?", LocalDateTime.class, reviewId)
+				.toString();
+	}
+
 	private ResultActions approve(String token, long reviewId) throws Exception {
+		return approve(token, reviewId, seenVersion(reviewId));
+	}
+
+	private ResultActions approve(String token, long reviewId, String seenVersion) throws Exception {
 		return mockMvc.perform(post("/api/admin/reviews/{id}/approve", reviewId)
-				.header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"updatedAt\": \"%s\"}".formatted(seenVersion)));
 	}
 
 	private ResultActions reject(String token, long reviewId, String reason) throws Exception {
 		return mockMvc.perform(post("/api/admin/reviews/{id}/reject", reviewId)
 				.header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
 				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"reason\": \"%s\"}".formatted(reason)));
+				.content("{\"reason\": \"%s\", \"updatedAt\": \"%s\"}".formatted(reason, seenVersion(reviewId))));
+	}
+
+	@Test
+	void approvingVersionChangedSinceViewedIs409() throws Exception {
+		long id = pendingReview("처음 내용");
+		String seen = seenVersion(id);
+		clock.advance(Duration.ofSeconds(1));
+		editReview(memberToken, id, reviewJson(5, "몰래 고친 내용", today(), "[]"), TestImages.png("receipt", 10, 10));
+
+		approve(adminToken, id, seen)
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("REVIEW_CHANGED"));
+	}
+
+	@Test
+	void reviewWithoutReceiptCannotBeApproved() throws Exception {
+		long id = pendingReview("맛있어요");
+		clearPersistenceContext();
+		jdbc.update("UPDATE review SET receipt_image_id = NULL WHERE id = ?", id);
+
+		approve(adminToken, id)
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("CANNOT_APPROVE_WITHOUT_RECEIPT"));
 	}
 
 	@Test

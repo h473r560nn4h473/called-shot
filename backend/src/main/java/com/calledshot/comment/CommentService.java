@@ -59,7 +59,8 @@ public class CommentService {
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public CommentResponse write(CommentTargetType targetType, Long targetId, Long userId, String content,
 			Long parentId) {
-		Commentable target = targets.get(targetType).lock(targetId, true);
+		CommentTarget target = targets.get(targetType);
+		target.lock(targetId, true);
 		User author = userRepository.findById(userId)
 				.filter(User::isActive)
 				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
@@ -67,8 +68,10 @@ public class CommentService {
 				? Comment.root(targetType, targetId, author, content)
 				: replyTo(targetType, targetId, parentId, author, content);
 		commentRepository.save(comment);
-		target.changeCommentCount(1);
-		return CommentResponse.of(comment);
+		// 댓글 수를 바꾸는 쿼리가 영속성 컨텍스트를 비우므로 응답을 먼저 만든다.
+		CommentResponse response = CommentResponse.of(comment);
+		target.addComments(targetId, 1);
+		return response;
 	}
 
 	@Transactional
@@ -78,11 +81,18 @@ public class CommentService {
 		return CommentResponse.of(comment);
 	}
 
+	/**
+	 * 글 행을 잠근 뒤 "아직 안 지워졌을 때만 지우기"로 지운다. 같은 댓글을 두 번 지우는 요청이 겹쳐도
+	 * 실제로 지운 쪽만 댓글 수를 줄인다.
+	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void delete(Long userId, Long commentId) {
 		Comment comment = ownComment(userId, commentId);
-		targets.get(comment.getTargetType()).lock(comment.getTargetId(), false).changeCommentCount(-1);
-		comment.delete(LocalDateTime.now(clock));
+		CommentTarget target = targets.get(comment.getTargetType());
+		target.lock(comment.getTargetId(), false);
+		if (commentRepository.markDeleted(commentId, LocalDateTime.now(clock)) == 1) {
+			target.addComments(comment.getTargetId(), -1);
+		}
 	}
 
 	private Comment replyTo(CommentTargetType targetType, Long targetId, Long parentId, User author, String content) {
