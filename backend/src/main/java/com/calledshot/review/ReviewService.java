@@ -162,7 +162,10 @@ public class ReviewService {
 			kept.add(image);
 		}
 		current.values().forEach(imageService::delete);
-		return ReviewResponse.of(review, storePhotos(review, newPhotos, kept, userId), null);
+		List<Image> allPhotos = storePhotos(review, newPhotos, kept, userId);
+		// 수정 시각은 저장(flush)할 때 기록되므로 응답에 새 시각이 실리도록 먼저 저장한다.
+		reviewRepository.flush();
+		return ReviewResponse.of(review, allPhotos, null);
 	}
 
 	/** 삭제는 기록만 남기는 소프트 삭제지만 영수증과 사진은 더 쓸 일이 없어 바로 지운다. */
