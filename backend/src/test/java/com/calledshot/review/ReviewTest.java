@@ -17,6 +17,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.calledshot.support.IntegrationTest;
+import com.jayway.jsonpath.JsonPath;
 
 class ReviewTest extends IntegrationTest {
 
@@ -131,6 +132,24 @@ class ReviewTest extends IntegrationTest {
 				.andExpect(jsonPath("$.rating").value(4))
 				.andExpect(jsonPath("$.content").value("다시 가 보니 괜찮음"))
 				.andExpect(jsonPath("$.menus[*].name").value(contains("제육볶음")));
+	}
+
+	@Test
+	void editResponseHasFreshUpdatedAtEvenForMenuOnlyChange() throws Exception {
+		long id = writtenReview(token, restaurantId, body(3, "보통", List.of(kimchi)));
+		clearPersistenceContext();
+		jdbc.update("UPDATE review SET created_at = '2026-01-01 12:00:00', updated_at = '2026-01-01 12:00:00'"
+				+ " WHERE id = ?", id);
+
+		// 별점·내용·방문일은 그대로 두고 먹은 메뉴만 바꾼다.
+		String response = editReview(token, id, body(3, "보통", List.of(jeyuk)))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+
+		assertThat((String) JsonPath.read(response, "$.updatedAt")).doesNotStartWith("2026-01-01");
+		clearPersistenceContext();
+		assertThat(jdbc.queryForObject("SELECT updated_at FROM review WHERE id = ?", String.class, id))
+				.doesNotStartWith("2026-01-01");
 	}
 
 	@Test

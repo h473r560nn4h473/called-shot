@@ -189,6 +189,8 @@ public class Review extends BaseTimeEntity implements Votable, Commentable {
 		this.visitDate = visitDate;
 		this.menus.clear();
 		this.menus.addAll(menus);
+		// 먹은 메뉴만 바꿔도 수정 시각이 갱신되게 한다(연관 목록 변경은 리뷰 행을 바꾸지 않는다).
+		markModified();
 	}
 
 	public boolean isWrittenBy(Long userId) {
