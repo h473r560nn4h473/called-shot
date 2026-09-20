@@ -59,19 +59,25 @@ public class ReviewService {
 	private final ReviewResponses reviewResponses;
 	private final Clock clock;
 
-	/** 가게의 공개 리뷰(승인됐고 숨김·삭제 아님)를 최신순으로. */
+	/** 가게의 공개 리뷰(승인됐고 숨김·삭제 아님). viewerId 는 내 표를 표시할 때 쓰는 보는 사람(로그인 안 했으면 null). */
 	@Transactional(readOnly = true)
-	public PageResponse<ReviewResponse> listOf(Long restaurantId, Pageable pageable) {
+	public PageResponse<ReviewResponse> listOf(Long restaurantId, ReviewSort sort, Long viewerId, Pageable pageable) {
 		restaurantRepository.findById(restaurantId)
 				.filter(found -> !found.isHidden())
 				.orElseThrow(() -> new BusinessException(ErrorCode.RESTAURANT_NOT_FOUND));
-		return toResponses(reviewRepository.findByRestaurantIdAndStatusAndHiddenFalseAndDeletedAtIsNullOrderByIdDesc(
-				restaurantId, ApprovalStatus.APPROVED, pageable));
+		Page<Review> page = switch (sort) {
+			case LATEST -> reviewRepository.findByRestaurantIdAndStatusAndHiddenFalseAndDeletedAtIsNullOrderByIdDesc(
+					restaurantId, ApprovalStatus.APPROVED, pageable);
+			case RECOMMENDED -> reviewRepository.findPublicByRecommendation(restaurantId, ApprovalStatus.APPROVED,
+					pageable);
+		};
+		return reviewResponses.page(page, viewerId);
 	}
 
 	@Transactional(readOnly = true)
 	public PageResponse<ReviewResponse> myReviews(Long userId, Pageable pageable) {
-		return toResponses(reviewRepository.findByAuthorIdAndDeletedAtIsNullOrderByIdDesc(userId, pageable));
+		return reviewResponses.page(reviewRepository.findByAuthorIdAndDeletedAtIsNullOrderByIdDesc(userId, pageable),
+				null);
 	}
 
 	@Transactional(readOnly = true)
@@ -104,7 +110,7 @@ public class ReviewService {
 		Review review = reviewRepository.save(Review.write(restaurant, author, receiptImage, request.rating(),
 				request.content(), request.visitDate(), menus));
 		receiptImage.attachTo(review.getId());
-		return ReviewResponse.of(review, storePhotos(review, newPhotos, new ArrayList<>(), userId));
+		return ReviewResponse.of(review, storePhotos(review, newPhotos, new ArrayList<>(), userId), null);
 	}
 
 	/**
@@ -156,7 +162,7 @@ public class ReviewService {
 			kept.add(image);
 		}
 		current.values().forEach(imageService::delete);
-		return ReviewResponse.of(review, storePhotos(review, newPhotos, kept, userId));
+		return ReviewResponse.of(review, storePhotos(review, newPhotos, kept, userId), null);
 	}
 
 	/** 삭제는 기록만 남기는 소프트 삭제지만 영수증과 사진은 더 쓸 일이 없어 바로 지운다. */
@@ -184,10 +190,6 @@ public class ReviewService {
 			throw new BusinessException(ErrorCode.FORBIDDEN);
 		}
 		return review;
-	}
-
-	private PageResponse<ReviewResponse> toResponses(Page<Review> page) {
-		return reviewResponses.page(page);
 	}
 
 	private List<Image> photosOf(Review review) {
