@@ -31,6 +31,8 @@ dependencies {
 	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0'
 	implementation 'org.flywaydb:flyway-mysql'
 	implementation 'net.coobird:thumbnailator:0.4.21'
+	// 게시글 본문(HTML)에서 허용한 태그만 남기고 걸러 내기
+	implementation 'org.jsoup:jsoup:1.21.1'
 	compileOnly 'org.projectlombok:lombok'
 	runtimeOnly 'org.mariadb.jdbc:mariadb-java-client'
 	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.13.0'

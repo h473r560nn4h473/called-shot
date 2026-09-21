@@ -1,0 +1,38 @@
+package com.calledshot.post;
+
+import java.util.List;
+import java.util.Optional;
+
+import jakarta.persistence.LockModeType;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+
+public interface PostRepository extends JpaRepository<Post, Long>, JpaSpecificationExecutor<Post> {
+
+	/** 목록·검색. 조건은 PostSearch 가 만든다. 작성자·프로필 사진은 함께 읽는다. */
+	@Override
+	@EntityGraph(attributePaths = {"author", "author.profileImage"})
+	Page<Post> findAll(Specification<Post> spec, Pageable pageable);
+
+	/** 상단에 고정한 공지(숨김·삭제 제외)를 최신순으로. */
+	@EntityGraph(attributePaths = {"author", "author.profileImage"})
+	@Query("SELECT p FROM Post p WHERE p.pinned = true AND p.hidden = false AND p.deletedAt IS NULL ORDER BY p.id DESC")
+	List<Post> findPinned();
+
+	@EntityGraph(attributePaths = {"author", "author.profileImage"})
+	@Query("SELECT p FROM Post p WHERE p.id = :id")
+	Optional<Post> findWithAuthor(Long id);
+
+	/** 글 행을 잠그고 읽는다. 작성자 수정·삭제와 추천·댓글 수 변경이 서로의 값을 덮어쓰지 않게 한다. */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT p FROM Post p WHERE p.id = :id")
+	Optional<Post> findByIdForUpdate(Long id);
+
+}
