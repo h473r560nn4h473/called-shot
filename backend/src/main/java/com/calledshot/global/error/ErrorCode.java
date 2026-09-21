@@ -38,6 +38,7 @@ public enum ErrorCode {
 	CANNOT_APPROVE_WITHOUT_RECEIPT(HttpStatus.CONFLICT, "영수증이 없는 리뷰는 승인할 수 없습니다."),
 	CANNOT_VOTE_OWN(HttpStatus.BAD_REQUEST, "자기 글에는 추천·비추천할 수 없습니다."),
 	COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."),
+	POST_NOT_FOUND(HttpStatus.NOT_FOUND, "게시글을 찾을 수 없습니다."),
 
 	DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 가입된 이메일입니다."),
 	DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다."),
