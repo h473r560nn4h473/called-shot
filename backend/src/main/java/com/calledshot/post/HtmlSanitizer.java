@@ -2,6 +2,7 @@ package com.calledshot.post;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -43,6 +44,11 @@ public class HtmlSanitizer {
 	}
 
 	public Result sanitize(String html) {
+		return sanitize(html, path -> true);
+	}
+
+	/** allowImage 가 받아들이지 않는 이미지(남이 올렸거나 다른 글에 붙은 것 등)도 지운다. */
+	public Result sanitize(String html, Predicate<String> allowImage) {
 		Document.OutputSettings output = new Document.OutputSettings().prettyPrint(false);
 		Document document = Jsoup.parseBodyFragment(Jsoup.clean(html, "", SAFELIST, output));
 		document.outputSettings(output);
@@ -50,7 +56,7 @@ public class HtmlSanitizer {
 		List<String> imagePaths = new ArrayList<>();
 		for (Element image : document.select("img")) {
 			Matcher matcher = POST_IMAGE.matcher(image.attr("src"));
-			if (matcher.matches()) {
+			if (matcher.matches() && allowImage.test(matcher.group(1))) {
 				imagePaths.add(matcher.group(1));
 			}
 			else {

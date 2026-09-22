@@ -11,12 +11,14 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
 import com.calledshot.global.security.AuthUser;
 import com.calledshot.global.web.PageResponse;
 import com.calledshot.post.dto.PostDetail;
+import com.calledshot.post.dto.PostImageResponse;
 import com.calledshot.post.dto.PostListResponse;
 import com.calledshot.post.dto.PostRequest;
 import com.calledshot.post.dto.PostSummary;
@@ -26,7 +28,7 @@ import com.calledshot.user.UserRepository;
 
 /**
  * 게시판. 일반 글은 회원 누구나 쓰고 공지는 관리자만 쓴다(공지만 상단 고정 가능). 수정·삭제는 작성자만 한다.
- * 본문은 저장하기 전에 허용한 태그만 남기고 걸러 낸다.
+ * 본문은 저장하기 전에 허용한 태그만 남기고 걸러 내며 본문에 든 이미지만 글에 붙인다.
  */
 @Service
 @RequiredArgsConstructor
@@ -34,7 +36,7 @@ public class PostService {
 
 	private final PostRepository postRepository;
 	private final UserRepository userRepository;
-	private final HtmlSanitizer htmlSanitizer;
+	private final PostImages postImages;
 	private final Clock clock;
 
 	/** 검색어가 없으면 고정 공지는 첫 페이지 위에 따로 주고 목록에서는 뺀다. 검색할 때는 모든 글에서 찾는다. */
@@ -63,9 +65,10 @@ public class PostService {
 			throw new BusinessException(ErrorCode.FORBIDDEN);
 		}
 		checkPinnable(request.type(), request.pinned());
-		HtmlSanitizer.Result content = sanitize(request.contentHtml());
+		HtmlSanitizer.Result content = postImages.sanitize(request.contentHtml(), author.getId(), null);
 		Post post = postRepository.save(Post.write(request.type(), author, request.title(), content.html(),
 				content.text(), request.pinned()));
+		postImages.sync(post.getId(), content.imagePaths());
 		return PostDetail.of(post, null);
 	}
 
@@ -73,8 +76,9 @@ public class PostService {
 	public PostDetail edit(Long userId, Long postId, PostRequest request) {
 		Post post = ownPost(userId, postId);
 		checkPinnable(post.getType(), request.pinned());
-		HtmlSanitizer.Result content = sanitize(request.contentHtml());
+		HtmlSanitizer.Result content = postImages.sanitize(request.contentHtml(), userId, postId);
 		post.edit(request.title(), content.html(), content.text(), request.pinned());
+		postImages.sync(postId, content.imagePaths());
 		postRepository.flush();
 		return PostDetail.of(post, null);
 	}
@@ -82,6 +86,13 @@ public class PostService {
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void delete(Long userId, Long postId) {
 		ownPost(userId, postId).delete(LocalDateTime.now(clock));
+		postImages.deleteAllOf(postId);
+	}
+
+	/** 에디터에서 올린 이미지. 글을 저장할 때 본문에 들어 있으면 그 글에 붙는다. */
+	@Transactional
+	public PostImageResponse uploadImage(Long userId, MultipartFile file) {
+		return PostImageResponse.from(postImages.upload(userId, file));
 	}
 
 	private Post publicPost(Long postId) {
@@ -105,15 +116,6 @@ public class PostService {
 		if (pinned && type != PostType.NOTICE) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT, "상단 고정은 공지에만 할 수 있습니다.");
 		}
-	}
-
-	/** 걸러 내고 나서 글자도 이미지도 남지 않으면(스크립트만 있던 본문 등) 빈 글로 본다. */
-	private HtmlSanitizer.Result sanitize(String html) {
-		HtmlSanitizer.Result content = htmlSanitizer.sanitize(html);
-		if (content.text().isBlank() && content.imagePaths().isEmpty()) {
-			throw new BusinessException(ErrorCode.INVALID_INPUT, "내용을 입력해 주세요.");
-		}
-		return content;
 	}
 
 }
