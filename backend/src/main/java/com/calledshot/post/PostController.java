@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,11 +20,14 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.calledshot.global.security.AuthUser;
 import com.calledshot.post.dto.PostDetail;
+import com.calledshot.post.dto.PostImageResponse;
 import com.calledshot.post.dto.PostListResponse;
 import com.calledshot.post.dto.PostRequest;
 
@@ -55,6 +59,14 @@ public class PostController {
 	@ResponseStatus(HttpStatus.CREATED)
 	public PostDetail write(@AuthenticationPrincipal AuthUser authUser, @Valid @RequestBody PostRequest request) {
 		return postService.write(authUser, request);
+	}
+
+	/** 에디터에서 이미지를 넣을 때 먼저 올리고 돌려받은 주소를 본문의 img 에 쓴다. */
+	@PostMapping(path = "/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	@ResponseStatus(HttpStatus.CREATED)
+	public PostImageResponse uploadImage(@AuthenticationPrincipal AuthUser authUser,
+			@RequestPart("file") MultipartFile file) {
+		return postService.uploadImage(authUser.id(), file);
 	}
 
 	@PutMapping("/{id}")
