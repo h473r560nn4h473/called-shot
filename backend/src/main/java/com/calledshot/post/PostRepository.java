@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 public interface PostRepository extends JpaRepository<Post, Long>, JpaSpecificationExecutor<Post> {
@@ -29,6 +30,11 @@ public interface PostRepository extends JpaRepository<Post, Long>, JpaSpecificat
 	@EntityGraph(attributePaths = {"author", "author.profileImage"})
 	@Query("SELECT p FROM Post p WHERE p.id = :id")
 	Optional<Post> findWithAuthor(Long id);
+
+	/** 조회수만 올린다(엔티티를 거치지 않아 글의 수정 시각은 그대로다). */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("UPDATE Post p SET p.viewCount = p.viewCount + 1 WHERE p.id = :id")
+	int increaseViewCount(Long id);
 
 	/** 글 행을 잠그고 읽는다. 작성자 수정·삭제와 추천·댓글 수 변경이 서로의 값을 덮어쓰지 않게 한다. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)

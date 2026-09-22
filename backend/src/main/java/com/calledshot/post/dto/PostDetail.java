@@ -23,6 +23,11 @@ public record PostDetail(
 		LocalDateTime createdAt,
 		LocalDateTime updatedAt) {
 
+	public PostDetail withViewCount(int viewCount) {
+		return new PostDetail(id, type, pinned, title, contentHtml, author, viewCount, upCount, downCount, myVote,
+				commentCount, createdAt, updatedAt);
+	}
+
 	public static PostDetail of(Post post, VoteType myVote) {
 		return new PostDetail(post.getId(), post.getType(), post.isPinned(), post.getTitle(), post.getContentHtml(),
 				AuthorResponse.from(post.getAuthor()), post.getViewCount(), post.getUpCount(), post.getDownCount(),
