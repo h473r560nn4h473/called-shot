@@ -37,6 +37,7 @@ public class PostService {
 	private final PostRepository postRepository;
 	private final UserRepository userRepository;
 	private final PostImages postImages;
+	private final PostViewCounter viewCounter;
 	private final Clock clock;
 
 	/** 검색어가 없으면 고정 공지는 첫 페이지 위에 따로 주고 목록에서는 뺀다. 검색할 때는 모든 글에서 찾는다. */
@@ -51,9 +52,19 @@ public class PostService {
 		return new PostListResponse(pinned, PageResponse.of(postRepository.findAll(spec, pageable), PostSummary::from));
 	}
 
-	@Transactional(readOnly = true)
-	public PostDetail detail(Long postId) {
-		return PostDetail.of(publicPost(postId), null);
+	/**
+	 * viewerKey(회원은 "u:id"이고 비회원은 IP·브라우저 정보 해시)가 이 글을 24시간 안에 처음 볼 때만 조회수를 올린다.
+	 * 응답은 올린 뒤의 조회수를 싣는다.
+	 */
+	@Transactional
+	public PostDetail detail(Long postId, String viewerKey) {
+		Post post = publicPost(postId);
+		PostDetail detail = PostDetail.of(post, null);
+		if (!viewCounter.isFirstView(postId, viewerKey)) {
+			return detail;
+		}
+		postRepository.increaseViewCount(postId);
+		return detail.withViewCount(detail.viewCount() + 1);
 	}
 
 	@Transactional
