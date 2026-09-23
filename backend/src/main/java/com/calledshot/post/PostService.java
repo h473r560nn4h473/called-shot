@@ -25,6 +25,8 @@ import com.calledshot.post.dto.PostSummary;
 import com.calledshot.user.Role;
 import com.calledshot.user.User;
 import com.calledshot.user.UserRepository;
+import com.calledshot.vote.VoteService;
+import com.calledshot.vote.VoteTargetType;
 
 /**
  * 게시판. 일반 글은 회원 누구나 쓰고 공지는 관리자만 쓴다(공지만 상단 고정 가능). 수정·삭제는 작성자만 한다.
@@ -38,6 +40,7 @@ public class PostService {
 	private final UserRepository userRepository;
 	private final PostImages postImages;
 	private final PostViewCounter viewCounter;
+	private final VoteService voteService;
 	private final Clock clock;
 
 	/** 검색어가 없으면 고정 공지는 첫 페이지 위에 따로 주고 목록에서는 뺀다. 검색할 때는 모든 글에서 찾는다. */
@@ -57,9 +60,10 @@ public class PostService {
 	 * 응답은 올린 뒤의 조회수를 싣는다.
 	 */
 	@Transactional
-	public PostDetail detail(Long postId, String viewerKey) {
+	public PostDetail detail(Long postId, String viewerKey, Long viewerId) {
 		Post post = publicPost(postId);
-		PostDetail detail = PostDetail.of(post, null);
+		PostDetail detail = PostDetail.of(post,
+				voteService.myVotes(VoteTargetType.POST, viewerId, List.of(postId)).get(postId));
 		if (!viewCounter.isFirstView(postId, viewerKey)) {
 			return detail;
 		}
