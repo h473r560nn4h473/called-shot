@@ -21,6 +21,12 @@ public class VoteController {
 
 	private final VoteService voteService;
 
+	@PostMapping("/api/posts/{id}/votes")
+	public VoteResult votePost(@AuthenticationPrincipal AuthUser authUser, @PathVariable Long id,
+			@Valid @RequestBody VoteRequest request) {
+		return voteService.vote(VoteTargetType.POST, id, authUser.id(), request.type());
+	}
+
 	@PostMapping("/api/reviews/{id}/votes")
 	public VoteResult voteReview(@AuthenticationPrincipal AuthUser authUser, @PathVariable Long id,
 			@Valid @RequestBody VoteRequest request) {

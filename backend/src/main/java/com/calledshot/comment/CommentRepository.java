@@ -11,7 +11,28 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
+import com.calledshot.comment.dto.MyCommentResponse;
+
 public interface CommentRepository extends JpaRepository<Comment, Long> {
+
+	/** 내 댓글·답글을 최신순으로. 숨긴 내 댓글은 표시하고 볼 수 없는 원문의 정보는 내보내지 않는다. */
+	@Query(value = """
+			SELECT new com.calledshot.comment.dto.MyCommentResponse(
+			    c.id, c.content, c.hidden, c.createdAt, c.targetType, c.targetId,
+			    CASE WHEN p.hidden = false AND p.deletedAt IS NULL THEN p.title
+			         WHEN r.hidden = false AND r.deletedAt IS NULL
+			              AND r.status = com.calledshot.global.entity.ApprovalStatus.APPROVED
+			              AND restaurant.hidden = false THEN restaurant.name ELSE null END,
+			    CASE WHEN r.hidden = false AND r.deletedAt IS NULL
+			              AND r.status = com.calledshot.global.entity.ApprovalStatus.APPROVED
+			              AND restaurant.hidden = false THEN restaurant.id ELSE null END)
+			FROM Comment c
+			LEFT JOIN Post p ON c.targetType = com.calledshot.comment.CommentTargetType.POST AND p.id = c.targetId
+			LEFT JOIN Review r ON c.targetType = com.calledshot.comment.CommentTargetType.REVIEW AND r.id = c.targetId
+			LEFT JOIN r.restaurant restaurant
+			WHERE c.author.id = :userId AND c.deletedAt IS NULL ORDER BY c.id DESC
+			""", countQuery = "SELECT COUNT(c) FROM Comment c WHERE c.author.id = :userId AND c.deletedAt IS NULL")
+	Page<MyCommentResponse> findMine(Long userId, Pageable pageable);
 
 	/**
 	 * 보여 줄 루트 댓글을 오래된 순으로. 지운 루트라도 남은 답글이 있으면 자리("삭제된 댓글입니다")를 지키도록 포함한다.

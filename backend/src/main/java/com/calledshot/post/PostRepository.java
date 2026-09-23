@@ -36,6 +36,17 @@ public interface PostRepository extends JpaRepository<Post, Long>, JpaSpecificat
 	@Query("UPDATE Post p SET p.viewCount = p.viewCount + 1 WHERE p.id = :id")
 	int increaseViewCount(Long id);
 
+	/** 추천·비추천 수만 바꾼다. 글 행을 잠근 뒤에 부른다. */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("UPDATE Post p SET p.upCount = p.upCount + :upDelta, p.downCount = p.downCount + :downDelta"
+			+ " WHERE p.id = :id")
+	int addVotes(Long id, int upDelta, int downDelta);
+
+	/** 댓글 수만 바꾼다. 글 행을 잠근 뒤에 부른다. */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("UPDATE Post p SET p.commentCount = p.commentCount + :delta WHERE p.id = :id")
+	int addComments(Long id, int delta);
+
 	/** 글 행을 잠그고 읽는다. 작성자 수정·삭제와 추천·댓글 수 변경이 서로의 값을 덮어쓰지 않게 한다. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT p FROM Post p WHERE p.id = :id")

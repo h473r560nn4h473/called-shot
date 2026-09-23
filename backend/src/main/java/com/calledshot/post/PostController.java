@@ -60,7 +60,7 @@ public class PostController {
 		String viewerKey = authUser != null
 				? "u:" + authUser.id()
 				: "a:" + SecureTokens.sha256Hex(request.getRemoteAddr() + "|" + request.getHeader(HttpHeaders.USER_AGENT));
-		return postService.detail(id, viewerKey);
+		return postService.detail(id, viewerKey, authUser == null ? null : authUser.id());
 	}
 
 	@PostMapping

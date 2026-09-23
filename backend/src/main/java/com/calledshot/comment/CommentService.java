@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.calledshot.comment.dto.CommentResponse;
+import com.calledshot.comment.dto.MyCommentResponse;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
 import com.calledshot.global.web.PageResponse;
@@ -38,6 +39,11 @@ public class CommentService {
 		this.userRepository = userRepository;
 		this.clock = clock;
 		targets.forEach(target -> this.targets.put(target.type(), target));
+	}
+
+	@Transactional(readOnly = true)
+	public PageResponse<MyCommentResponse> myComments(Long userId, Pageable pageable) {
+		return PageResponse.of(commentRepository.findMine(userId, pageable), comment -> comment);
 	}
 
 	@Transactional(readOnly = true)
