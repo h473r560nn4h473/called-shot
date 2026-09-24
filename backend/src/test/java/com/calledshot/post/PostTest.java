@@ -99,6 +99,23 @@ class PostTest extends IntegrationTest {
 	}
 
 	@Test
+	void demotedAdminCannotEditNoticesOrWriteNewOnes() throws Exception {
+		String body = write(adminToken, json("NOTICE", "공지", "<p>공지</p>", true)).andReturn().getResponse()
+				.getContentAsString();
+		long notice = ((Number) JsonPath.read(body, "$.id")).longValue();
+		clearPersistenceContext();
+		// 권한을 잃었지만 아직 예전(관리자) 토큰을 들고 있는 경우
+		jdbc.update("UPDATE users SET role = 'USER' WHERE email = 'admin@calledshot.test'");
+
+		mockMvc.perform(put("/api/posts/{id}", notice)
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"title\": \"바뀐 공지\", \"contentHtml\": \"<p>피싱 링크</p>\", \"pinned\": true}"))
+				.andExpect(status().isForbidden());
+		write(adminToken, json("NOTICE", "새 공지", "<p>공지</p>", false)).andExpect(status().isForbidden());
+	}
+
+	@Test
 	void pinnedNoticesComeFirstAndPostsNewestFirst() throws Exception {
 		written(memberToken, "첫째", "<p>1</p>");
 		write(adminToken, json("NOTICE", "고정 공지", "<p>공지</p>", true));

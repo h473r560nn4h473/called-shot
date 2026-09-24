@@ -4,8 +4,11 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
+import jakarta.persistence.LockModeType;
+
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 public interface ImageRepository extends JpaRepository<Image, Long> {
@@ -14,6 +17,14 @@ public interface ImageRepository extends JpaRepository<Image, Long> {
 	List<Image> findByPurposeAndTargetIdOrderBySortOrderAsc(ImagePurpose purpose, Long targetId);
 
 	List<Image> findByPurposeAndStoredPathIn(ImagePurpose purpose, Collection<String> storedPaths);
+
+	/** 같은 이미지를 두 요청이 동시에 붙이지 못하도록 행을 잠그고 읽는다. */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT i FROM Image i WHERE i.purpose = :purpose AND i.storedPath IN :storedPaths")
+	List<Image> findForUpdate(ImagePurpose purpose, Collection<String> storedPaths);
+
+	long countByUploaderIdAndPurposeAndTargetIdIsNullAndCreatedAtAfter(Long uploaderId, ImagePurpose purpose,
+			LocalDateTime after);
 
 	/** 어디에도 붙지 않은 채(target_id 없음) 기준 시각보다 먼저 올라온 이미지. */
 	@Query("SELECT i FROM Image i WHERE i.purpose = :purpose AND i.targetId IS NULL AND i.createdAt < :before"

@@ -71,12 +71,13 @@ public class PostService {
 		return detail.withViewCount(detail.viewCount() + 1);
 	}
 
-	@Transactional
+	/** 공지 권한은 토큰이 아니라 DB의 지금 권한으로 확인한다(토큰은 권한을 잃은 뒤에도 잠시 남는다). */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public PostDetail write(AuthUser authUser, PostRequest request) {
 		User author = userRepository.findById(authUser.id())
 				.filter(User::isActive)
 				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
-		if (request.type() == PostType.NOTICE && authUser.role() != Role.ADMIN) {
+		if (request.type() == PostType.NOTICE && author.getRole() != Role.ADMIN) {
 			throw new BusinessException(ErrorCode.FORBIDDEN);
 		}
 		checkPinnable(request.type(), request.pinned());
@@ -90,6 +91,9 @@ public class PostService {
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public PostDetail edit(Long userId, Long postId, PostRequest request) {
 		Post post = ownPost(userId, postId);
+		if (post.getType() == PostType.NOTICE && !isAdminNow(userId)) {
+			throw new BusinessException(ErrorCode.FORBIDDEN);
+		}
 		checkPinnable(post.getType(), request.pinned());
 		HtmlSanitizer.Result content = postImages.sanitize(request.contentHtml(), userId, postId);
 		post.edit(request.title(), content.html(), content.text(), request.pinned());
@@ -125,6 +129,10 @@ public class PostService {
 			throw new BusinessException(ErrorCode.FORBIDDEN);
 		}
 		return post;
+	}
+
+	private boolean isAdminNow(Long userId) {
+		return userRepository.findById(userId).map(User::getRole).filter(role -> role == Role.ADMIN).isPresent();
 	}
 
 	private static void checkPinnable(PostType type, boolean pinned) {

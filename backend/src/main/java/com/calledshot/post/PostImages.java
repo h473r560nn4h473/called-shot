@@ -1,5 +1,7 @@
 package com.calledshot.post;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,20 +25,30 @@ import com.calledshot.image.ImageService;
  * 게시글 본문 이미지. 에디터에서 올린 이미지는 처음엔 어느 글에도 붙지 않은 상태로 저장되고
  * 글을 저장할 때 본문에 실제로 들어간 것만 그 글에 붙는다.
  * 본문에 넣을 수 있는 이미지는 글쓴이가 올렸고 아직 다른 글에 붙지 않은 것뿐이다(남의 이미지 주소를 넣어도 빠진다).
+ * 이미지 행을 잠그므로 이 클래스를 부르는 트랜잭션은 READ COMMITTED 여야 잠근 뒤 최신 상태를 읽는다.
  */
 @Component
 @RequiredArgsConstructor
 class PostImages {
 
 	static final int MAX_IMAGES = 10;
+	/** 글에 붙지 않은 채 하루에 올릴 수 있는 이미지 수(디스크를 채우는 것을 막는다). */
+	static final int MAX_UNATTACHED_PER_DAY = 30;
 	/** 본문 사진도 일반 사진과 같은 크기(긴 변 1600px)로 저장한다. */
 	static final int IMAGE_MAX_EDGE = 1600;
 
 	private final HtmlSanitizer htmlSanitizer;
 	private final ImageService imageService;
 	private final ImageRepository imageRepository;
+	private final Clock clock;
 
+	/** 글에 붙지 않은 이미지를 하루에 너무 많이 올리면 거절한다(아무도 안 쓰는 파일로 디스크가 차는 것을 막는다). */
 	Image upload(Long userId, MultipartFile file) {
+		long recentUnattached = imageRepository.countByUploaderIdAndPurposeAndTargetIdIsNullAndCreatedAtAfter(userId,
+				ImagePurpose.POST, LocalDateTime.now(clock).minusDays(1));
+		if (recentUnattached >= MAX_UNATTACHED_PER_DAY) {
+			throw new BusinessException(ErrorCode.TOO_MANY_UPLOADS);
+		}
 		return imageService.store(file, ImagePurpose.POST, userId, IMAGE_MAX_EDGE);
 	}
 
@@ -46,8 +58,11 @@ class PostImages {
 	 */
 	HtmlSanitizer.Result sanitize(String html, Long authorId, Long postId) {
 		HtmlSanitizer.Result first = htmlSanitizer.sanitize(html);
-		Set<String> usable = imageRepository.findByPurposeAndStoredPathIn(ImagePurpose.POST, first.imagePaths())
-				.stream()
+		// 본문의 이미지 행을 잠그고 확인한다. 같은 이미지가 든 글이 동시에 저장되면 늦은 쪽은 먼저 붙은 글을 보고 그 이미지를 뺀다.
+		List<Image> candidates = first.imagePaths().isEmpty()
+				? List.of()
+				: imageRepository.findForUpdate(ImagePurpose.POST, first.imagePaths());
+		Set<String> usable = candidates.stream()
 				.filter(image -> image.getUploaderId().equals(authorId))
 				.filter(image -> image.getTargetId() == null || image.getTargetId().equals(postId))
 				.map(Image::getStoredPath)

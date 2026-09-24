@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -167,10 +169,35 @@ class PostImageTest extends IntegrationTest {
 		upload(meToken);
 		clearPersistenceContext();
 
-		assertThat(cleaner.deleteUnattached(LocalDateTime.now().plusHours(1))).isZero();
-		assertThat(cleaner.deleteUnattached(LocalDateTime.now().plusHours(25))).isEqualTo(1);
+		assertThat(cleaner.deleteUnattached(LocalDateTime.now(clock).plusHours(1))).isZero();
+		assertThat(cleaner.deleteUnattached(LocalDateTime.now(clock).plusHours(25))).isEqualTo(1);
 		assertThat(imageRows()).isEqualTo(1);
 		assertThat(targetOf(attached)).isNotNull();
+	}
+
+	@Test
+	void uploadTimeFollowsServiceClock() throws Exception {
+		// 올린 시각과 정리 기준 시각이 같은 시계(서비스 시계)를 따라야 서버 시간대가 달라도 쓰는 중인 이미지를 지우지 않는다.
+		clock.setInstant(Instant.now().minus(Duration.ofDays(10)));
+		upload(meToken);
+
+		assertThat(cleaner.deleteUnattached(LocalDateTime.now(clock).plusHours(23))).isZero();
+		assertThat(cleaner.deleteUnattached(LocalDateTime.now(clock).plusHours(25))).isEqualTo(1);
+	}
+
+	@Test
+	void unattachedUploadsAreLimitedPerDay() throws Exception {
+		long me = jdbc.queryForObject("SELECT id FROM users WHERE email = 'me@calledshot.test'", Long.class);
+		for (int i = 0; i < PostImages.MAX_UNATTACHED_PER_DAY; i++) {
+			jdbc.update("INSERT INTO image (uploader_id, purpose, stored_path, content_type, size_bytes, width, height,"
+					+ " created_at) VALUES (?, 'POST', CONCAT('post/limit-', UUID(), '.png'), 'image/png', 1, 1, 1, ?)",
+					me, LocalDateTime.now(clock));
+		}
+
+		mockMvc.perform(multipart("/api/posts/images").file(TestImages.png(10, 10))
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + meToken))
+				.andExpect(status().isTooManyRequests())
+				.andExpect(jsonPath("$.code").value("TOO_MANY_UPLOADS"));
 	}
 
 	@Test
