@@ -3,11 +3,15 @@ package com.calledshot.comment;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
+
+import jakarta.persistence.LockModeType;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
@@ -48,10 +52,34 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
 					+ " AND r.hidden = false))")
 	Page<Comment> findRoots(CommentTargetType targetType, Long targetId, Pageable pageable);
 
-	/** 아직 지워지지 않았을 때만 지운다. 같은 댓글을 두 번 지우는 요청이 겹쳐도 한 번만 1을 돌려준다. */
+	/**
+	 * 보이는 댓글(안 지웠고 안 숨김)일 때만 지운다. 같은 댓글을 두 번 지우는 요청이 겹치거나 지우는 사이 신고로 숨겨져도
+	 * 댓글 수를 한 번만 줄이도록 실제로 지웠을 때만 1을 돌려준다.
+	 */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
-	@Query("UPDATE Comment c SET c.deletedAt = :now WHERE c.id = :id AND c.deletedAt IS NULL")
+	@Query("UPDATE Comment c SET c.deletedAt = :now WHERE c.id = :id AND c.deletedAt IS NULL AND c.hidden = false")
 	int markDeleted(Long id, LocalDateTime now);
+
+	/** 댓글이 달린 곳. 엔티티를 읽어 두지 않으므로 글 행을 잠근 뒤 댓글을 잠그며 읽을 때 최신 값을 얻는다. */
+	@Query("SELECT c.targetType AS targetType, c.targetId AS targetId FROM Comment c WHERE c.id = :id")
+	Optional<CommentPlace> findPlace(Long id);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT c FROM Comment c WHERE c.id = :id")
+	Optional<Comment> findByIdForUpdate(Long id);
+
+	/** 숨김 표시만 바꾼다(수정 시각은 그대로). */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("UPDATE Comment c SET c.hidden = :hidden WHERE c.id = :id")
+	int setHidden(Long id, boolean hidden);
+
+	interface CommentPlace {
+
+		CommentTargetType getTargetType();
+
+		Long getTargetId();
+
+	}
 
 	/** 한 페이지 루트들의 답글을 한 번에 오래된 순으로. */
 	@EntityGraph(attributePaths = {"author", "author.profileImage", "mentionUser"})

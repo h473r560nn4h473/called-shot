@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 
 import com.calledshot.comment.CommentTarget;
 import com.calledshot.comment.CommentTargetType;
+import com.calledshot.comment.CommentedContent;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
 
@@ -29,9 +30,10 @@ public class PostCommentTarget implements CommentTarget {
 	}
 
 	@Override
-	public void lock(Long targetId, boolean openOnly) {
-		postRepository.findByIdForUpdate(targetId)
+	public CommentedContent lock(Long targetId, boolean openOnly) {
+		return postRepository.findByIdForUpdate(targetId)
 				.filter(post -> !openOnly || post.isPublic())
+				.map(post -> new CommentedContent(post.getAuthor().getId(), post.isPublic()))
 				.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
 	}
 

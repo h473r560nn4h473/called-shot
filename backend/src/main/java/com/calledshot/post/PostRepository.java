@@ -31,6 +31,10 @@ public interface PostRepository extends JpaRepository<Post, Long>, JpaSpecificat
 	@Query("SELECT p FROM Post p WHERE p.id = :id")
 	Optional<Post> findWithAuthor(Long id);
 
+	/** 내 글은 숨겨진 것을 포함해 지우지 않은 것 모두. */
+	@EntityGraph(attributePaths = {"author", "author.profileImage"})
+	Page<Post> findByAuthorIdAndDeletedAtIsNullOrderByIdDesc(Long authorId, Pageable pageable);
+
 	/** 조회수만 올린다(엔티티를 거치지 않아 글의 수정 시각은 그대로다). */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("UPDATE Post p SET p.viewCount = p.viewCount + 1 WHERE p.id = :id")
@@ -51,5 +55,10 @@ public interface PostRepository extends JpaRepository<Post, Long>, JpaSpecificat
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT p FROM Post p WHERE p.id = :id")
 	Optional<Post> findByIdForUpdate(Long id);
+
+	/** 숨김 표시만 바꾼다(수정 시각은 그대로). */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("UPDATE Post p SET p.hidden = :hidden WHERE p.id = :id")
+	int setHidden(Long id, boolean hidden);
 
 }

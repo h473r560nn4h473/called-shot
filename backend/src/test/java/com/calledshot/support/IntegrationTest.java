@@ -43,8 +43,10 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import com.calledshot.TestcontainersConfiguration;
 import com.calledshot.auth.social.SignedCookieAuthorizationRequestRepository;
+import com.calledshot.global.security.JwtProvider;
 import com.calledshot.image.TestImages;
 import com.calledshot.restaurant.FoodGroup;
+import com.calledshot.user.Role;
 import com.jayway.jsonpath.JsonPath;
 
 /**
@@ -87,6 +89,9 @@ public abstract class IntegrationTest {
 
 	@Autowired
 	protected RecordingMailService mails;
+
+	@Autowired
+	protected JwtProvider jwtProvider;
 
 	/**
 	 * 테스트 트랜잭션 안에서는 JPA가 한 번 읽은 엔티티를 기억해 둔다. JdbcTemplate으로 DB를 직접 바꾼 뒤에는
@@ -322,6 +327,24 @@ public abstract class IntegrationTest {
 			return ps;
 		}, keyHolder);
 		return keyHolder.getKey().longValue();
+	}
+
+	/** 가입 절차 없이 활동 중인 일반 회원을 넣는다(여러 명이 필요한 테스트용). */
+	protected long insertUser(String nickname) {
+		GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
+		jdbc.update(connection -> {
+			PreparedStatement ps = connection.prepareStatement("""
+					INSERT INTO users (nickname, role, status, created_at, updated_at)
+					VALUES (?, 'USER', 'ACTIVE', NOW(6), NOW(6))
+					""", Statement.RETURN_GENERATED_KEYS);
+			ps.setString(1, nickname);
+			return ps;
+		}, keyHolder);
+		return keyHolder.getKey().longValue();
+	}
+
+	protected String tokenOf(long userId) {
+		return jwtProvider.createAccessToken(userId, Role.USER);
 	}
 
 }

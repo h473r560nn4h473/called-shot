@@ -11,7 +11,10 @@ import com.calledshot.review.Review;
 import com.calledshot.user.dto.AuthorResponse;
 import com.calledshot.vote.VoteType;
 
-/** rejectReason 은 반려됐을 때만 있다(작성자 본인의 내 리뷰 화면용). 영수증은 응답에 싣지 않는다. */
+/**
+ * rejectReason 은 반려됐을 때만 있다(작성자 본인의 내 리뷰 화면용). 영수증은 응답에 싣지 않는다.
+ * hidden 은 신고로 숨겨진 리뷰(내 리뷰 목록에만 나온다).
+ */
 public record ReviewResponse(
 		Long id,
 		Long restaurantId,
@@ -21,6 +24,7 @@ public record ReviewResponse(
 		LocalDate visitDate,
 		ApprovalStatus status,
 		String rejectReason,
+		boolean hidden,
 		AuthorResponse author,
 		List<EatenMenu> menus,
 		List<Photo> photos,
@@ -59,6 +63,7 @@ public record ReviewResponse(
 				review.getVisitDate(),
 				review.getStatus(),
 				review.getRejectReason(),
+				review.isHidden(),
 				AuthorResponse.from(review.getAuthor()),
 				review.getMenus().stream().map(EatenMenu::from).toList(),
 				photos.stream().map(Photo::from).toList(),
