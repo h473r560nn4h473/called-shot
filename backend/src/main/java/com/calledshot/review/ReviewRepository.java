@@ -83,4 +83,9 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 	@EntityGraph(attributePaths = {"author", "author.profileImage", "restaurant"})
 	Page<Review> findByAuthorIdAndDeletedAtIsNullOrderByIdDesc(Long authorId, Pageable pageable);
 
+	/** 숨김 표시만 바꾼다(수정 시각은 그대로). */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("UPDATE Review r SET r.hidden = :hidden WHERE r.id = :id")
+	int setHidden(Long id, boolean hidden);
+
 }

@@ -12,7 +12,7 @@ public interface CommentTarget {
 	 * 댓글 수를 바꾸기 전에 글 행을 잠근다. openOnly 면 공개된 글만(새 댓글)
 	 * 아니면 상태와 상관없이(이미 숨겨진 글의 댓글을 지울 때도 수는 맞춘다).
 	 */
-	void lock(Long targetId, boolean openOnly);
+	CommentedContent lock(Long targetId, boolean openOnly);
 
 	/** 댓글 수만 바꾼다(글의 수정 시각은 그대로). lock 으로 잠근 뒤에 부른다. */
 	void addComments(Long targetId, int delta);

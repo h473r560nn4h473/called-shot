@@ -24,10 +24,8 @@ class MyCommentTest extends IntegrationTest {
 
 	@BeforeEach
 	void setUp() throws Exception {
-		signUp("me@calledshot.test", "댓글주인");
-		token = accessTokenFor("me@calledshot.test");
-		signUp("you@calledshot.test", "다른회원");
-		otherToken = accessTokenFor("you@calledshot.test");
+		token = tokenOf(insertUser("댓글주인"));
+		otherToken = tokenOf(insertUser("다른회원"));
 		String body = mockMvc.perform(post("/api/posts")
 				.header(HttpHeaders.AUTHORIZATION, "Bearer " + otherToken)
 				.contentType(MediaType.APPLICATION_JSON)

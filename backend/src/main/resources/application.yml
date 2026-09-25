@@ -54,11 +54,6 @@ spring:
       max-file-size: 10MB
       max-request-size: 60MB
 
-public-data:
-  base-url: https://apis.data.go.kr/B553077/api/open/sdsc2
-  # 공공데이터포털 소상공인 상가(상권)정보 인증키(디코딩 키). 가게 가져오기에만 쓴다.
-  service-key: ${PUBLIC_DATA_SERVICE_KEY:}
-
 app:
   # 사용자가 브라우저로 접속하는 서비스 주소. 소셜 로그인 콜백 주소를 만들 때 쓴다.
   # 요청 주소로 만들면 Nginx(https) 뒤에서는 http 주소가 나가 제공자 콘솔에 등록한 주소와 달라진다.
@@ -73,14 +68,22 @@ app:
   mail:
     # 보내는 사람 주소. Gmail SMTP는 로그인한 계정 주소로만 보낼 수 있다.
     from: ${MAIL_USERNAME:no-reply@localhost}
+  report:
+    # 서로 다른 회원의 처리 전 신고가 이만큼 모이면 대상을 자동으로 숨긴다.
+    auto-hide-threshold: 5
 
 jwt:
   access-token-ttl: 30m
   refresh-token-ttl: 14d
 
+public-data:
+  base-url: https://apis.data.go.kr/B553077/api/open/sdsc2
+  # 공공데이터포털 소상공인 상가(상권)정보 인증키(디코딩 키). 가게 가져오기에만 쓴다.
+  service-key: ${PUBLIC_DATA_SERVICE_KEY:}
+
 kakao:
   base-url: https://dapi.kakao.com
-  # 비어 있으면 카카오 연동을 끄고 DB 데이터만 쓴다.
+  # 비어 있으면 주소 찾기(주소·장소 이름 → 좌표)를 끈다.
   rest-api-key: ${KAKAO_REST_API_KEY:}
 
 server:
