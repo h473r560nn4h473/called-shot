@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.transaction.annotation.Transactional;
 
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
@@ -27,5 +28,11 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("UPDATE Notification n SET n.readAt = :now WHERE n.recipientId = :recipientId AND n.readAt IS NULL")
 	int markAllRead(Long recipientId, LocalDateTime now);
+
+	/** 기준보다 먼저 만든 알림을 한 번에 최대 1000개 지운다(지운 수를 돌려준다). */
+	@Transactional
+	@Modifying
+	@Query(value = "DELETE FROM notification WHERE created_at < :cutoff LIMIT 1000", nativeQuery = true)
+	int deleteCreatedBefore(LocalDateTime cutoff);
 
 }
