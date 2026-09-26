@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.transaction.annotation.Transactional;
 
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
 
@@ -27,5 +28,11 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
 	@Modifying(clearAutomatically = true, flushAutomatically = true)
 	@Query("DELETE FROM RefreshToken t WHERE t.userId = :userId")
 	void deleteByUserId(Long userId);
+
+	/** 만료된 토큰을 한 번에 최대 1000개 지운다(지운 수를 돌려준다). */
+	@Transactional
+	@Modifying
+	@Query(value = "DELETE FROM refresh_token WHERE expires_at < :now LIMIT 1000", nativeQuery = true)
+	int deleteExpired(LocalDateTime now);
 
 }

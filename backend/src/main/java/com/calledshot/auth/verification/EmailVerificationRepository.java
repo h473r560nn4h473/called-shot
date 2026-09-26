@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 상태를 바꾸는 쿼리는 모두 "아직 바뀌지 않았을 때만" 바꾸는 조건부 UPDATE다.
@@ -45,5 +46,11 @@ public interface EmailVerificationRepository extends JpaRepository<EmailVerifica
 	@Modifying(clearAutomatically = true, flushAutomatically = true)
 	@Query("DELETE FROM EmailVerification v WHERE v.email = :email")
 	void deleteByEmail(String email);
+
+	/** 기준보다 먼저 만든 인증 기록을 한 번에 최대 1000개 지운다(지운 수를 돌려준다). */
+	@Transactional
+	@Modifying
+	@Query(value = "DELETE FROM email_verification WHERE created_at < :cutoff LIMIT 1000", nativeQuery = true)
+	int deleteCreatedBefore(LocalDateTime cutoff);
 
 }
