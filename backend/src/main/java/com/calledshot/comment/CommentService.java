@@ -3,10 +3,13 @@ package com.calledshot.comment;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -18,6 +21,9 @@ import com.calledshot.comment.dto.MyCommentResponse;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
 import com.calledshot.global.web.PageResponse;
+import com.calledshot.notification.NotificationRequested;
+import com.calledshot.notification.NotificationTargetType;
+import com.calledshot.notification.NotificationType;
 import com.calledshot.user.User;
 import com.calledshot.user.UserRepository;
 
@@ -30,13 +36,15 @@ public class CommentService {
 
 	private final CommentRepository commentRepository;
 	private final UserRepository userRepository;
+	private final ApplicationEventPublisher events;
 	private final Clock clock;
 	private final Map<CommentTargetType, CommentTarget> targets = new EnumMap<>(CommentTargetType.class);
 
-	public CommentService(CommentRepository commentRepository, UserRepository userRepository, Clock clock,
-			List<CommentTarget> targets) {
+	public CommentService(CommentRepository commentRepository, UserRepository userRepository,
+			ApplicationEventPublisher events, Clock clock, List<CommentTarget> targets) {
 		this.commentRepository = commentRepository;
 		this.userRepository = userRepository;
+		this.events = events;
 		this.clock = clock;
 		targets.forEach(target -> this.targets.put(target.type(), target));
 	}
@@ -66,7 +74,7 @@ public class CommentService {
 	public CommentResponse write(CommentTargetType targetType, Long targetId, Long userId, String content,
 			Long parentId) {
 		CommentTarget target = targets.get(targetType);
-		target.lock(targetId, true);
+		CommentedContent commented = target.lock(targetId, true);
 		User author = userRepository.findById(userId)
 				.filter(User::isActive)
 				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
@@ -76,8 +84,34 @@ public class CommentService {
 		commentRepository.save(comment);
 		// 댓글 수를 바꾸는 쿼리가 영속성 컨텍스트를 비우므로 응답을 먼저 만든다.
 		CommentResponse response = CommentResponse.of(comment);
+		notifyAbout(comment, commented.ownerId(), userId);
 		target.addComments(targetId, 1);
 		return response;
+	}
+
+	/**
+	 * 답글이면 루트 댓글 작성자(REPLY)와 언급된 사람(MENTION)에게 알리고 리뷰·글 작성자(COMMENT)에게도 알린다.
+	 * 한 사람에게는 앞의 이유 하나로만 보내고 쓴 사람 본인에게는 보내지 않는다.
+	 */
+	private void notifyAbout(Comment comment, Long contentOwnerId, Long writerId) {
+		Set<Long> notified = new HashSet<>(Set.of(writerId));
+		if (!comment.isRoot()) {
+			Long rootAuthorId = commentRepository.findById(comment.getParentId())
+					.map(root -> root.getAuthor().getId())
+					.orElse(null);
+			notify(notified, rootAuthorId, NotificationType.REPLY, comment, writerId);
+			if (comment.getMentionUser() != null) {
+				notify(notified, comment.getMentionUser().getId(), NotificationType.MENTION, comment, writerId);
+			}
+		}
+		notify(notified, contentOwnerId, NotificationType.COMMENT, comment, writerId);
+	}
+
+	private void notify(Set<Long> notified, Long recipientId, NotificationType type, Comment comment, Long writerId) {
+		if (recipientId != null && notified.add(recipientId)) {
+			events.publishEvent(NotificationRequested.to(recipientId, type,
+					NotificationTargetType.valueOf(comment.getTargetType().name()), comment.getTargetId(), writerId));
+		}
 	}
 
 	@Transactional

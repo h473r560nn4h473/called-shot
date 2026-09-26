@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -16,6 +17,9 @@ import com.calledshot.global.error.ErrorCode;
 import com.calledshot.global.web.PageResponse;
 import com.calledshot.image.Image;
 import com.calledshot.image.ImageService;
+import com.calledshot.notification.NotificationRequested;
+import com.calledshot.notification.NotificationTargetType;
+import com.calledshot.notification.NotificationType;
 import com.calledshot.review.dto.AdminReviewResponse;
 import com.calledshot.review.dto.ReviewResponse;
 
@@ -31,6 +35,7 @@ public class ReviewApprovalService {
 	private final ReviewRepository reviewRepository;
 	private final ReviewResponses reviewResponses;
 	private final ImageService imageService;
+	private final ApplicationEventPublisher events;
 	private final Clock clock;
 
 	/** 영수증 사진(파일 내용과 형식). 처리 후 30일이 지나 지워졌으면 404. */
@@ -59,6 +64,7 @@ public class ReviewApprovalService {
 			throw new BusinessException(ErrorCode.CANNOT_APPROVE_WITHOUT_RECEIPT);
 		}
 		review.approve(adminId, LocalDateTime.now(clock));
+		notifyAuthor(review, NotificationType.REVIEW_APPROVED);
 		return reviewResponses.of(review);
 	}
 
@@ -66,7 +72,13 @@ public class ReviewApprovalService {
 	public ReviewResponse reject(Long adminId, Long reviewId, String reason, LocalDateTime seenUpdatedAt) {
 		Review review = pendingReview(reviewId, seenUpdatedAt);
 		review.reject(adminId, reason.strip(), LocalDateTime.now(clock));
+		notifyAuthor(review, NotificationType.REVIEW_REJECTED);
 		return reviewResponses.of(review);
+	}
+
+	private void notifyAuthor(Review review, NotificationType type) {
+		events.publishEvent(NotificationRequested.to(review.getAuthor().getId(), type, NotificationTargetType.REVIEW,
+				review.getId(), null));
 	}
 
 	/** 대기 중이고 관리자가 본 뒤로 작성자가 고치지 않은 리뷰(고쳤으면 다시 보고 처리해야 한다). */

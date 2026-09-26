@@ -7,12 +7,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.random.RandomGenerator;
 import java.util.regex.Matcher;
@@ -31,6 +33,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.test.context.ActiveProfiles;
@@ -345,6 +348,31 @@ public abstract class IntegrationTest {
 
 	protected String tokenOf(long userId) {
 		return jwtProvider.createAccessToken(userId, Role.USER);
+	}
+
+	/**
+	 * 실제로 커밋하는 테스트(@Transactional(propagation = NOT_SUPPORTED))가 끝난 뒤 모든 데이터를 지운다.
+	 * 외래키 검사를 끄는 설정은 연결마다 따로라서 한 연결 안에서 처리한다.
+	 */
+	protected void truncateAllTables() {
+		jdbc.execute((ConnectionCallback<Void>) connection -> {
+			List<String> tables = new ArrayList<>();
+			try (Statement statement = connection.createStatement()) {
+				try (ResultSet rows = statement.executeQuery("SELECT table_name FROM information_schema.tables"
+						+ " WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
+						+ " AND table_name <> 'flyway_schema_history'")) {
+					while (rows.next()) {
+						tables.add(rows.getString(1));
+					}
+				}
+				statement.execute("SET FOREIGN_KEY_CHECKS = 0");
+				for (String table : tables) {
+					statement.execute("TRUNCATE TABLE `" + table + "`");
+				}
+				statement.execute("SET FOREIGN_KEY_CHECKS = 1");
+			}
+			return null;
+		});
 	}
 
 }

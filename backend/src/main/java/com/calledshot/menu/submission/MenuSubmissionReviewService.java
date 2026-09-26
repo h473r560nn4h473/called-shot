@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -25,6 +26,9 @@ import com.calledshot.image.ImageService;
 import com.calledshot.menu.MenuService;
 import com.calledshot.menu.submission.dto.AdminMenuSubmissionResponse;
 import com.calledshot.menu.submission.dto.MenuSubmissionResponse;
+import com.calledshot.notification.NotificationRequested;
+import com.calledshot.notification.NotificationTargetType;
+import com.calledshot.notification.NotificationType;
 import com.calledshot.user.User;
 import com.calledshot.user.UserRepository;
 
@@ -39,6 +43,7 @@ public class MenuSubmissionReviewService {
 	private final MenuService menuService;
 	private final ImageService imageService;
 	private final UserRepository userRepository;
+	private final ApplicationEventPublisher events;
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
@@ -86,6 +91,9 @@ public class MenuSubmissionReviewService {
 			}
 		}
 		submission.complete(!approved.isEmpty(), anyRejected ? reason : null, adminId, LocalDateTime.now(clock));
+		events.publishEvent(NotificationRequested.to(submission.getUserId(),
+				approved.isEmpty() ? NotificationType.MENU_REJECTED : NotificationType.MENU_APPROVED,
+				NotificationTargetType.MENU_SUBMISSION, submission.getId(), null));
 		if (approved.isEmpty()) {
 			removePhoto(submission);
 		}
