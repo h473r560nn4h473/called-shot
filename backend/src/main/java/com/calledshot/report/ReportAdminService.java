@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -16,6 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
 import com.calledshot.global.web.PageResponse;
+import com.calledshot.notification.NotificationRequested;
+import com.calledshot.notification.NotificationTargetType;
+import com.calledshot.notification.NotificationType;
 import com.calledshot.report.ReportRepository.ReportGroup;
 import com.calledshot.report.dto.ReportGroupResponse;
 import com.calledshot.report.dto.ReportTargetDetail;
@@ -29,13 +33,15 @@ public class ReportAdminService {
 
 	private final ReportRepository reportRepository;
 	private final ReportProperties properties;
+	private final ApplicationEventPublisher events;
 	private final Clock clock;
 	private final Map<ReportTargetType, ReportTarget> targets = new EnumMap<>(ReportTargetType.class);
 
-	public ReportAdminService(ReportRepository reportRepository, ReportProperties properties, Clock clock,
-			List<ReportTarget> targets) {
+	public ReportAdminService(ReportRepository reportRepository, ReportProperties properties,
+			ApplicationEventPublisher events, Clock clock, List<ReportTarget> targets) {
 		this.reportRepository = reportRepository;
 		this.properties = properties;
+		this.events = events;
 		this.clock = clock;
 		targets.forEach(target -> this.targets.put(target.type(), target));
 	}
@@ -77,7 +83,7 @@ public class ReportAdminService {
 		if (!content.hidden() && !content.deleted()) {
 			target.hide(targetId);
 		}
-		reportRepository.closePending(targetType, targetId, ReportStatus.RESOLVED, adminId, LocalDateTime.now(clock));
+		close(targetType, targetId, ReportStatus.RESOLVED, adminId);
 	}
 
 	/**
@@ -91,7 +97,16 @@ public class ReportAdminService {
 		if (locked.content().hidden() && locked.pending() >= properties.autoHideThreshold()) {
 			target.unhide(targetId);
 		}
-		reportRepository.closePending(targetType, targetId, ReportStatus.REJECTED, adminId, LocalDateTime.now(clock));
+		close(targetType, targetId, ReportStatus.REJECTED, adminId);
+	}
+
+	/** 처리 전 신고를 모두 처리 완료로 바꾸고 신고한 회원들에게 결과를 알린다. */
+	private void close(ReportTargetType targetType, Long targetId, ReportStatus status, Long adminId) {
+		List<Long> reporterIds = reportRepository.findPendingReporterIds(targetType, targetId);
+		reportRepository.closePending(targetType, targetId, status, adminId, LocalDateTime.now(clock));
+		events.publishEvent(new NotificationRequested(
+				status == ReportStatus.RESOLVED ? NotificationType.REPORT_RESOLVED : NotificationType.REPORT_REJECTED,
+				reporterIds, NotificationTargetType.valueOf(targetType.name()), targetId, null));
 	}
 
 	private Locked lockWithPendingReports(ReportTarget target, Long targetId) {

@@ -43,6 +43,7 @@ public enum ErrorCode {
 	CANNOT_REPORT_OWN(HttpStatus.BAD_REQUEST, "자기 글은 신고할 수 없습니다."),
 	ALREADY_REPORTED(HttpStatus.CONFLICT, "이미 신고한 대상입니다."),
 	REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "처리할 신고가 없습니다."),
+	NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "알림을 찾을 수 없습니다."),
 
 	DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 가입된 이메일입니다."),
 	DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다."),
