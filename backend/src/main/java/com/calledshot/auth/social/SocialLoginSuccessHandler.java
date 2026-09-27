@@ -52,7 +52,11 @@ public class SocialLoginSuccessHandler implements AuthenticationSuccessHandler {
 			response.sendRedirect(CALLBACK_PATH);
 		}
 		catch (BusinessException e) {
-			String error = e.getErrorCode() == ErrorCode.ACCOUNT_SUSPENDED ? "suspended" : "social";
+			String error = switch (e.getErrorCode()) {
+				case ACCOUNT_SUSPENDED -> "suspended";
+				case ADMIN_SOCIAL_NOT_ALLOWED -> "admin";
+				default -> "social";
+			};
 			response.sendRedirect(SocialLoginFailureHandler.LOGIN_PATH + "?error=" + error);
 		}
 	}
@@ -67,6 +71,7 @@ public class SocialLoginSuccessHandler implements AuthenticationSuccessHandler {
 			String error = switch (e.getErrorCode()) {
 				case SOCIAL_ACCOUNT_IN_USE -> "in-use";
 				case SOCIAL_PROVIDER_ALREADY_LINKED -> "already-linked";
+				case ADMIN_SOCIAL_NOT_ALLOWED -> "admin";
 				default -> "unavailable";
 			};
 			response.sendRedirect(MY_PAGE_PATH + "?linkError=" + error);

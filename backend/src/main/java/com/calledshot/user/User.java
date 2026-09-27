@@ -101,6 +101,10 @@ public class User extends BaseTimeEntity {
 		this.profileImage = profileImage;
 	}
 
+	public void changeRole(Role role) {
+		this.role = role;
+	}
+
 	public void changePassword(String passwordHash) {
 		this.passwordHash = passwordHash;
 	}

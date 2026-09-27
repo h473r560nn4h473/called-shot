@@ -16,6 +16,7 @@ import com.calledshot.auth.social.SocialProfile;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
 import com.calledshot.global.security.JwtProvider;
+import com.calledshot.user.Role;
 import com.calledshot.user.User;
 import com.calledshot.user.UserRepository;
 import com.calledshot.user.UserService;
@@ -80,6 +81,9 @@ public class AuthService {
 	@Transactional
 	public String socialLogin(SocialProfile profile, String userAgent) {
 		User user = socialAccountService.findOrRegister(profile);
+		if (user.getRole() == Role.ADMIN) {
+			throw new BusinessException(ErrorCode.ADMIN_SOCIAL_NOT_ALLOWED);
+		}
 		LocalDateTime now = LocalDateTime.now(clock);
 		if (user.isSuspendedAt(now)) {
 			throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);

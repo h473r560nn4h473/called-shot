@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
+import com.calledshot.user.Role;
 import com.calledshot.user.User;
 import com.calledshot.user.UserRepository;
 import com.calledshot.user.UserStatus;
@@ -50,9 +51,12 @@ public class SocialAccountService {
 		return register(profile);
 	}
 
-	/** 연동을 시작하기 전에 확인한다. 같은 제공자는 하나만 연동할 수 있다. */
+	/** 연동을 시작하기 전에 확인한다. 관리자는 연동할 수 없고 같은 제공자는 하나만 연동할 수 있다. */
 	@Transactional(readOnly = true)
 	public void checkLinkable(Long userId, SocialProvider provider) {
+		if (userRepository.findById(userId).map(User::getRole).filter(role -> role == Role.ADMIN).isPresent()) {
+			throw new BusinessException(ErrorCode.ADMIN_SOCIAL_NOT_ALLOWED);
+		}
 		if (providersOf(userId).contains(provider)) {
 			throw new BusinessException(ErrorCode.SOCIAL_PROVIDER_ALREADY_LINKED);
 		}
@@ -64,9 +68,12 @@ public class SocialAccountService {
 	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void link(Long userId, SocialProfile profile) {
-		userRepository.findByIdForUpdate(userId)
+		User user = userRepository.findByIdForUpdate(userId)
 				.filter(User::isActive)
 				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+		if (user.getRole() == Role.ADMIN) {
+			throw new BusinessException(ErrorCode.ADMIN_SOCIAL_NOT_ALLOWED);
+		}
 		var existing = socialAccountRepository.findByProviderAndProviderUserId(profile.provider(),
 				profile.providerUserId());
 		if (existing.isPresent()) {
