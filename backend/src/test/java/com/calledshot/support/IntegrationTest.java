@@ -64,7 +64,7 @@ import com.jayway.jsonpath.JsonPath;
 @TestPropertySource(properties = {
 		"kakao.rest-api-key=",
 		"public-data.service-key=",
-		"app.admin-email=admin@calledshot.test",
+		"app.admin-emails=admin@calledshot.test,boss@calledshot.test",
 		"jwt.secret=Y2FsbGVkLXNob3QtdGVzdC1zZWNyZXQta2V5LTMyLWJ5dGVzISE=",
 		"app.upload.dir=build/test-uploads",
 		"app.upload.private-dir=build/test-uploads-private",

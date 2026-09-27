@@ -58,8 +58,8 @@ app:
   # 사용자가 브라우저로 접속하는 서비스 주소. 소셜 로그인 콜백 주소를 만들 때 쓴다.
   # 요청 주소로 만들면 Nginx(https) 뒤에서는 http 주소가 나가 제공자 콘솔에 등록한 주소와 달라진다.
   base-url: ${APP_BASE_URL:http://localhost:5173}
-  # 이 이메일로 가입한 계정은 관리자(ADMIN)가 된다.
-  admin-email: ${ADMIN_EMAIL:}
+  # 관리자 명단(쉼표로 구분). 이 이메일로 인증하고 가입한 계정만 관리자(ADMIN)가 되며 서버를 시작할 때 명단에 맞춘다.
+  admin-emails: ${ADMIN_EMAILS:}
   upload:
     # 업로드한 이미지를 저장하는 폴더(공개 폴더이며 /uploads 로 서빙)
     dir: ${UPLOAD_DIR:./uploads}

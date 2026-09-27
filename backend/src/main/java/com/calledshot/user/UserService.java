@@ -17,7 +17,6 @@ import com.calledshot.auth.RefreshTokenService;
 import com.calledshot.auth.social.SocialAccountService;
 import com.calledshot.auth.verification.EmailVerificationService;
 import com.calledshot.auth.verification.VerificationPurpose;
-import com.calledshot.global.config.AppProperties;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
 import com.calledshot.image.Image;
@@ -40,7 +39,7 @@ public class UserService {
 
 	private final UserRepository userRepository;
 	private final PasswordEncoder passwordEncoder;
-	private final AppProperties appProperties;
+	private final AdminEmails adminEmails;
 	private final RefreshTokenService refreshTokenService;
 	private final EmailVerificationService emailVerificationService;
 	private final ImageService imageService;
@@ -200,11 +199,9 @@ public class UserService {
 		return userRepository.existsByNickname(nickname);
 	}
 
-	/** 관리자 이메일은 인증을 마쳐야 가입할 수 있으므로 주소의 실제 주인만 관리자 권한을 받는다. */
+	/** 관리자 명단의 이메일은 인증을 마쳐야 가입할 수 있으므로 주소의 실제 주인만 관리자 권한을 받는다. */
 	private Role roleFor(String email) {
-		String adminEmail = appProperties.adminEmail();
-		boolean isAdmin = adminEmail != null && !adminEmail.isBlank() && normalizeEmail(adminEmail).equals(email);
-		return isAdmin ? Role.ADMIN : Role.USER;
+		return adminEmails.contains(email) ? Role.ADMIN : Role.USER;
 	}
 
 }
