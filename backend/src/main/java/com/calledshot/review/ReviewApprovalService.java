@@ -11,6 +11,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.calledshot.admin.AdminAction;
+import com.calledshot.admin.AdminActionLogger;
+import com.calledshot.admin.AdminTargetType;
 import com.calledshot.global.entity.ApprovalStatus;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
@@ -36,6 +39,7 @@ public class ReviewApprovalService {
 	private final ReviewResponses reviewResponses;
 	private final ImageService imageService;
 	private final ApplicationEventPublisher events;
+	private final AdminActionLogger actionLogger;
 	private final Clock clock;
 
 	/** 영수증 사진(파일 내용과 형식). 처리 후 30일이 지나 지워졌으면 404. */
@@ -64,6 +68,7 @@ public class ReviewApprovalService {
 			throw new BusinessException(ErrorCode.CANNOT_APPROVE_WITHOUT_RECEIPT);
 		}
 		review.approve(adminId, LocalDateTime.now(clock));
+		actionLogger.log(adminId, AdminAction.APPROVE_REVIEW, AdminTargetType.REVIEW, reviewId, null);
 		notifyAuthor(review, NotificationType.REVIEW_APPROVED);
 		return reviewResponses.of(review);
 	}
@@ -72,6 +77,7 @@ public class ReviewApprovalService {
 	public ReviewResponse reject(Long adminId, Long reviewId, String reason, LocalDateTime seenUpdatedAt) {
 		Review review = pendingReview(reviewId, seenUpdatedAt);
 		review.reject(adminId, reason.strip(), LocalDateTime.now(clock));
+		actionLogger.log(adminId, AdminAction.REJECT_REVIEW, AdminTargetType.REVIEW, reviewId, reason.strip());
 		notifyAuthor(review, NotificationType.REVIEW_REJECTED);
 		return reviewResponses.of(review);
 	}

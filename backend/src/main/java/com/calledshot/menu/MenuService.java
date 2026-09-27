@@ -10,6 +10,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.calledshot.admin.AdminAction;
+import com.calledshot.admin.AdminActionLogger;
+import com.calledshot.admin.AdminTargetType;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
 import com.calledshot.restaurant.Restaurant;
@@ -20,6 +23,7 @@ import com.calledshot.restaurant.Restaurant;
 public class MenuService {
 
 	private final MenuRepository menuRepository;
+	private final AdminActionLogger actionLogger;
 	private final Clock clock;
 
 	/**
@@ -51,7 +55,7 @@ public class MenuService {
 
 	/** 관리자의 메뉴 수정. 다른 메뉴와 이름이 겹치면 409. */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
-	public Menu update(Long menuId, String name, Integer price) {
+	public Menu update(Long adminId, Long menuId, String name, Integer price) {
 		Menu menu = activeMenu(menuId);
 		String normalized = MenuNames.normalize(name);
 		menuRepository.findActiveByNameKey(menu.getRestaurant().getId(), nameKey(normalized))
@@ -60,13 +64,15 @@ public class MenuService {
 					throw new BusinessException(ErrorCode.DUPLICATE_MENU);
 				});
 		menu.update(normalized, price);
+		actionLogger.log(adminId, AdminAction.UPDATE_MENU, AdminTargetType.MENU, menuId, null);
 		return saveUnique(menu);
 	}
 
 	/** 관리자의 메뉴 삭제. 리뷰에 남은 메뉴 이름을 보여 줄 수 있게 행은 남기고 삭제 표시만 한다. */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
-	public void delete(Long menuId) {
+	public void delete(Long adminId, Long menuId) {
 		activeMenu(menuId).delete(LocalDateTime.now(clock));
+		actionLogger.log(adminId, AdminAction.DELETE, AdminTargetType.MENU, menuId, null);
 	}
 
 	/** 신고 숨김과 겹쳐도 숨김 표시를 덮어쓰지 않도록 행을 잠그고 최신 값을 읽는다. */

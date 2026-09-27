@@ -44,8 +44,8 @@ public class AdminMenuSubmissionController {
 
 	@DeleteMapping("/{id}/photo")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	public void removePhoto(@PathVariable Long id) {
-		reviewService.removePhoto(id);
+	public void removePhoto(@AuthenticationPrincipal AuthUser authUser, @PathVariable Long id) {
+		reviewService.removePhoto(authUser.id(), id);
 	}
 
 	@PostMapping("/{id}/review")

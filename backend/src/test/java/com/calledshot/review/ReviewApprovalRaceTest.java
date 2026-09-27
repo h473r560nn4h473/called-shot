@@ -70,6 +70,7 @@ class ReviewApprovalRaceTest extends IntegrationTest {
 		jdbc.update("DELETE FROM image WHERE uploader_id = ?", authorId);
 		jdbc.update("DELETE FROM review WHERE restaurant_id = ?", restaurantId);
 		jdbc.update("DELETE FROM restaurant WHERE id = ?", restaurantId);
+		jdbc.update("DELETE FROM admin_action_log WHERE admin_id = ?", adminId);
 		jdbc.update("DELETE FROM notification WHERE recipient_id = ?", authorId);
 		jdbc.update("DELETE FROM users WHERE id IN (?, ?)", authorId, adminId);
 	}

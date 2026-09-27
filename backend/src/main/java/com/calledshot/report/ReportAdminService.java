@@ -14,6 +14,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.calledshot.admin.AdminAction;
+import com.calledshot.admin.AdminActionLogger;
+import com.calledshot.admin.AdminTargetType;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
 import com.calledshot.global.web.PageResponse;
@@ -34,14 +37,16 @@ public class ReportAdminService {
 	private final ReportRepository reportRepository;
 	private final ReportProperties properties;
 	private final ApplicationEventPublisher events;
+	private final AdminActionLogger actionLogger;
 	private final Clock clock;
 	private final Map<ReportTargetType, ReportTarget> targets = new EnumMap<>(ReportTargetType.class);
 
 	public ReportAdminService(ReportRepository reportRepository, ReportProperties properties,
-			ApplicationEventPublisher events, Clock clock, List<ReportTarget> targets) {
+			ApplicationEventPublisher events, AdminActionLogger actionLogger, Clock clock, List<ReportTarget> targets) {
 		this.reportRepository = reportRepository;
 		this.properties = properties;
 		this.events = events;
+		this.actionLogger = actionLogger;
 		this.clock = clock;
 		targets.forEach(target -> this.targets.put(target.type(), target));
 	}
@@ -104,6 +109,9 @@ public class ReportAdminService {
 	private void close(ReportTargetType targetType, Long targetId, ReportStatus status, Long adminId) {
 		List<Long> reporterIds = reportRepository.findPendingReporterIds(targetType, targetId);
 		reportRepository.closePending(targetType, targetId, status, adminId, LocalDateTime.now(clock));
+		actionLogger.log(adminId,
+				status == ReportStatus.RESOLVED ? AdminAction.RESOLVE_REPORT : AdminAction.REJECT_REPORT,
+				AdminTargetType.valueOf(targetType.name()), targetId, null);
 		events.publishEvent(new NotificationRequested(
 				status == ReportStatus.RESOLVED ? NotificationType.REPORT_RESOLVED : NotificationType.REPORT_REJECTED,
 				reporterIds, NotificationTargetType.valueOf(targetType.name()), targetId, null));
