@@ -49,6 +49,7 @@ class MenuApprovalConcurrencyTest extends IntegrationTest {
 		jdbc.update("DELETE FROM menu_submission WHERE restaurant_id = ?", restaurantId);
 		jdbc.update("DELETE FROM menu WHERE restaurant_id = ?", restaurantId);
 		jdbc.update("DELETE FROM restaurant WHERE id = ?", restaurantId);
+		jdbc.update("DELETE FROM admin_action_log WHERE admin_id = ?", userId);
 		jdbc.update("DELETE FROM notification WHERE recipient_id = ?", userId);
 		jdbc.update("DELETE FROM users WHERE id = ?", userId);
 	}

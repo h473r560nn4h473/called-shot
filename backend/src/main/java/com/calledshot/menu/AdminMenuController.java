@@ -5,6 +5,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.calledshot.global.security.AuthUser;
 import com.calledshot.menu.dto.MenuResponse;
 import com.calledshot.menu.submission.dto.MenuItemRequest;
 
@@ -25,14 +27,15 @@ public class AdminMenuController {
 	private final MenuService menuService;
 
 	@PutMapping("/{id}")
-	public MenuResponse update(@PathVariable Long id, @Valid @RequestBody MenuItemRequest request) {
-		return MenuResponse.from(menuService.update(id, request.name(), request.price()));
+	public MenuResponse update(@AuthenticationPrincipal AuthUser authUser, @PathVariable Long id,
+			@Valid @RequestBody MenuItemRequest request) {
+		return MenuResponse.from(menuService.update(authUser.id(), id, request.name(), request.price()));
 	}
 
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	public void delete(@PathVariable Long id) {
-		menuService.delete(id);
+	public void delete(@AuthenticationPrincipal AuthUser authUser, @PathVariable Long id) {
+		menuService.delete(authUser.id(), id);
 	}
 
 }

@@ -1,0 +1,18 @@
+package com.calledshot.admin;
+
+/** 이력에 남기는 관리자 조치. */
+public enum AdminAction {
+	HIDE,
+	UNHIDE,
+	DELETE,
+	SUSPEND,
+	UNSUSPEND,
+	APPROVE_REVIEW,
+	REJECT_REVIEW,
+	RESOLVE_REPORT,
+	REJECT_REPORT,
+	APPROVE_MENU_SUBMISSION,
+	REJECT_MENU_SUBMISSION,
+	REMOVE_MENU_PHOTO,
+	UPDATE_MENU
+}

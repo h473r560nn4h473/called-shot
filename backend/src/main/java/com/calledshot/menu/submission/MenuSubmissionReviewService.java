@@ -17,6 +17,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.calledshot.admin.AdminAction;
+import com.calledshot.admin.AdminActionLogger;
+import com.calledshot.admin.AdminTargetType;
 import com.calledshot.global.entity.ApprovalStatus;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
@@ -44,6 +47,7 @@ public class MenuSubmissionReviewService {
 	private final ImageService imageService;
 	private final UserRepository userRepository;
 	private final ApplicationEventPublisher events;
+	private final AdminActionLogger actionLogger;
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
@@ -91,6 +95,9 @@ public class MenuSubmissionReviewService {
 			}
 		}
 		submission.complete(!approved.isEmpty(), anyRejected ? reason : null, adminId, LocalDateTime.now(clock));
+		actionLogger.log(adminId,
+				approved.isEmpty() ? AdminAction.REJECT_MENU_SUBMISSION : AdminAction.APPROVE_MENU_SUBMISSION,
+				AdminTargetType.MENU_SUBMISSION, submissionId, anyRejected ? reason : null);
 		events.publishEvent(NotificationRequested.to(submission.getUserId(),
 				approved.isEmpty() ? NotificationType.MENU_REJECTED : NotificationType.MENU_APPROVED,
 				NotificationTargetType.MENU_SUBMISSION, submission.getId(), null));
@@ -105,9 +112,10 @@ public class MenuSubmissionReviewService {
 
 	/** 최신 메뉴판 사진에 문제가 있을 때 관리자가 내린다. 직전 사진이 다시 보이고 메뉴는 그대로 둔다. */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
-	public void removePhoto(Long submissionId) {
+	public void removePhoto(Long adminId, Long submissionId) {
 		removePhoto(submissionRepository.findByIdForUpdate(submissionId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.MENU_SUBMISSION_NOT_FOUND)));
+		actionLogger.log(adminId, AdminAction.REMOVE_MENU_PHOTO, AdminTargetType.MENU_SUBMISSION, submissionId, null);
 	}
 
 	/**
