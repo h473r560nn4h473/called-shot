@@ -51,6 +51,36 @@ class MyHiddenContentTest extends IntegrationTest {
 	}
 
 	@Test
+	void hiddenReviewCannotBeEditedOrDeleted() throws Exception {
+		long restaurantId = insertRestaurant("1001", "별식당", "음식 › 한식 › 백반/한정식", 37.5665, 126.9780);
+		long reviewId = writtenReview(ownerToken, restaurantId, reviewJson(5, "맛있어요", today(), "[]"));
+		approveReview(reviewId);
+		jdbc.update("UPDATE review SET hidden = TRUE WHERE id = ?", reviewId);
+		clearPersistenceContext();
+
+		editReview(ownerToken, reviewId, reviewJson(5, "고친 내용", today(), "[]"))
+				.andExpect(status().isNotFound());
+		mockMvc.perform(delete("/api/reviews/{id}", reviewId).header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerToken))
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void hiddenMenuLeavesReviewMenus() throws Exception {
+		long restaurantId = insertRestaurant("1001", "별식당", "음식 › 한식 › 백반/한정식", 37.5665, 126.9780);
+		long shown = insertMenu(restaurantId, "김치찌개", 9000);
+		long hidden = insertMenu(restaurantId, "이상한메뉴", 1000);
+		long reviewId = writtenReview(ownerToken, restaurantId,
+				reviewJson(5, "맛있어요", today(), "[%d, %d]".formatted(shown, hidden)));
+		approveReview(reviewId);
+		jdbc.update("UPDATE menu SET hidden = TRUE WHERE id = ?", hidden);
+		clearPersistenceContext();
+
+		mockMvc.perform(get("/api/restaurants/{id}/reviews", restaurantId))
+				.andExpect(jsonPath("$.content[0].menus.length()").value(1))
+				.andExpect(jsonPath("$.content[0].menus[0].name").value("김치찌개"));
+	}
+
+	@Test
 	void myPostsListsOwnPostsWithHiddenFlag() throws Exception {
 		long shown = writePost("보이는 글");
 		long hidden = writePost("숨겨진 글");

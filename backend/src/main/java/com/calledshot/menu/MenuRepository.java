@@ -21,6 +21,11 @@ public interface MenuRepository extends JpaRepository<Menu, Long> {
 	@Query("SELECT m FROM Menu m WHERE m.restaurant.id = :restaurantId AND m.nameKey = :nameKey")
 	Optional<Menu> findActiveByNameKey(Long restaurantId, String nameKey);
 
+	/** findActiveByNameKey 와 같지만 행을 잠그고 최신 값을 읽는다(신고 숨김과 겹쳐도 덮어쓰지 않도록). */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT m FROM Menu m WHERE m.restaurant.id = :restaurantId AND m.nameKey = :nameKey")
+	Optional<Menu> findActiveByNameKeyForUpdate(Long restaurantId, String nameKey);
+
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT m FROM Menu m WHERE m.id = :id")
 	Optional<Menu> findByIdForUpdate(Long id);

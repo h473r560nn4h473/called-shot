@@ -202,10 +202,11 @@ public class ReviewService {
 	/**
 	 * 관리자 처리와 겹치지 않도록 리뷰 행을 잠그고 읽는다(관리자 처리도 같은 행을 잠근다).
 	 * 먼저 잠근 쪽이 끝난 뒤 최신 상태를 읽어야 하므로 부르는 쪽 트랜잭션은 READ COMMITTED 다.
+	 * 신고로 숨겨진 리뷰는 관리자가 처리할 때까지 고치거나 지울 수 없다(게시글·댓글과 같다).
 	 */
 	private Review ownReview(Long userId, Long reviewId) {
 		Review review = reviewRepository.findByIdForUpdate(reviewId)
-				.filter(found -> !found.isDeleted())
+				.filter(found -> !found.isDeleted() && !found.isHidden())
 				.orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
 		if (!review.isWrittenBy(userId)) {
 			throw new BusinessException(ErrorCode.FORBIDDEN);

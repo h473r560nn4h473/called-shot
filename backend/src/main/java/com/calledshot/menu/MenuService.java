@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.calledshot.global.error.BusinessException;
@@ -23,15 +24,17 @@ public class MenuService {
 
 	/**
 	 * 승인된 메뉴를 가게 메뉴에 반영한다. 같은 이름이 이미 있으면 새로 만들지 않고 가격만 바꾼다(가격을 안 적었으면 그대로).
+	 * 그 메뉴가 숨겨져 있었으면 관리자가 다시 확인해 승인한 것이므로 다시 보이게 한다.
 	 * 같은 새 메뉴가 동시에 승인되면 DB의 UNIQUE(가게·이름 키)가 하나만 받아 주고 늦은 쪽은 409가 된다.
 	 */
 	@Transactional
 	public Menu applyApproved(Restaurant restaurant, String name, Integer price, Long submittedBy) {
-		return menuRepository.findActiveByNameKey(restaurant.getId(), nameKey(name))
+		return menuRepository.findActiveByNameKeyForUpdate(restaurant.getId(), nameKey(name))
 				.map(existing -> {
 					if (price != null) {
 						existing.changePrice(price);
 					}
+					existing.show();
 					return existing;
 				})
 				.orElseGet(() -> saveUnique(Menu.register(restaurant, name, price, submittedBy)));
@@ -47,7 +50,7 @@ public class MenuService {
 	}
 
 	/** 관리자의 메뉴 수정. 다른 메뉴와 이름이 겹치면 409. */
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public Menu update(Long menuId, String name, Integer price) {
 		Menu menu = activeMenu(menuId);
 		String normalized = MenuNames.normalize(name);
@@ -61,13 +64,14 @@ public class MenuService {
 	}
 
 	/** 관리자의 메뉴 삭제. 리뷰에 남은 메뉴 이름을 보여 줄 수 있게 행은 남기고 삭제 표시만 한다. */
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void delete(Long menuId) {
 		activeMenu(menuId).delete(LocalDateTime.now(clock));
 	}
 
+	/** 신고 숨김과 겹쳐도 숨김 표시를 덮어쓰지 않도록 행을 잠그고 최신 값을 읽는다. */
 	private Menu activeMenu(Long menuId) {
-		return menuRepository.findById(menuId)
+		return menuRepository.findByIdForUpdate(menuId)
 				.filter(menu -> !menu.isDeleted())
 				.orElseThrow(() -> new BusinessException(ErrorCode.MENU_NOT_FOUND));
 	}

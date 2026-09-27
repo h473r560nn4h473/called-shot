@@ -35,7 +35,7 @@ public record ReviewResponse(
 		LocalDateTime createdAt,
 		LocalDateTime updatedAt) {
 
-	/** 먹은 메뉴. 메뉴가 나중에 삭제돼도 이름은 그대로 보여 준다. */
+	/** 먹은 메뉴. 메뉴가 나중에 삭제돼도 이름은 그대로 보여 주고 숨겨진 메뉴는 빼고 보여 준다. */
 	public record EatenMenu(Long id, String name) {
 
 		static EatenMenu from(Menu menu) {
@@ -65,7 +65,7 @@ public record ReviewResponse(
 				review.getRejectReason(),
 				review.isHidden(),
 				AuthorResponse.from(review.getAuthor()),
-				review.getMenus().stream().map(EatenMenu::from).toList(),
+				review.getMenus().stream().filter(menu -> !menu.isHidden()).map(EatenMenu::from).toList(),
 				photos.stream().map(Photo::from).toList(),
 				review.getUpCount(),
 				review.getDownCount(),
