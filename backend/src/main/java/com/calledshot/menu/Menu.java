@@ -70,6 +70,11 @@ public class Menu extends BaseTimeEntity {
 		this.price = price;
 	}
 
+	/** 숨긴 메뉴를 다시 보이게 한다(관리자가 같은 메뉴를 다시 승인했을 때). */
+	public void show() {
+		this.hidden = false;
+	}
+
 	public boolean isDeleted() {
 		return deletedAt != null;
 	}

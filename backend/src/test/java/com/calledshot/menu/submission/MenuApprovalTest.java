@@ -89,6 +89,18 @@ class MenuApprovalTest extends IntegrationTest {
 	}
 
 	@Test
+	void approvingHiddenMenuAgainShowsIt() throws Exception {
+		long hidden = insertMenu(restaurantId, "김치찌개", 8000, true, false);
+		long id = submittedMenus(memberToken, restaurantId, "[{\"name\": \"김치찌개\", \"price\": 9000}]");
+
+		review(adminToken, id, itemIds(id), null).andExpect(status().isOk());
+
+		clearPersistenceContext();
+		assertThat(publicMenuNames()).containsExactly("김치찌개");
+		assertThat(jdbc.queryForObject("SELECT price FROM menu WHERE id = ?", Integer.class, hidden)).isEqualTo(9000);
+	}
+
+	@Test
 	void sameNameOnlyUpdatesPrice() throws Exception {
 		long existing = insertMenu(restaurantId, "김치찌개", 8000);
 		long id = submittedMenus(memberToken, restaurantId, "[{\"name\": \"김치 찌개\", \"price\": 9000}]");
