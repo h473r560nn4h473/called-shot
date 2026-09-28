@@ -212,6 +212,20 @@ class NotificationTest extends IntegrationTest {
 	}
 
 	@Test
+	void suspensionNotifiesMember() throws Exception {
+		long aliceId = jdbc.queryForObject("SELECT id FROM users WHERE nickname = '앨리스'", Long.class);
+
+		mockMvc.perform(post("/api/admin/users/{id}/suspend", aliceId)
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"days\": 3, \"reason\": \"도배\"}"))
+				.andExpect(status().isNoContent());
+
+		assertThat(jdbc.queryForList("SELECT type FROM notification WHERE recipient_id = ?", String.class, aliceId))
+				.containsExactly("ACCOUNT_SUSPENDED");
+	}
+
+	@Test
 	void readOneAndReadAll() throws Exception {
 		comment(aliceToken, "하나", null);
 		comment(bobToken, "둘", null);

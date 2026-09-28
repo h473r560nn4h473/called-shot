@@ -123,6 +123,17 @@ public class User extends BaseTimeEntity {
 		this.deletedAt = now;
 	}
 
+	/** until 이 null 이면 무기한 정지. */
+	public void suspend(LocalDateTime until) {
+		this.status = UserStatus.SUSPENDED;
+		this.suspendedUntil = until;
+	}
+
+	public void unsuspend() {
+		this.status = UserStatus.ACTIVE;
+		this.suspendedUntil = null;
+	}
+
 	/** 정지 기한이 지났으면 다시 활동 상태로 돌린다. */
 	public void liftExpiredSuspension(LocalDateTime now) {
 		if (status == UserStatus.SUSPENDED && !isSuspendedAt(now)) {

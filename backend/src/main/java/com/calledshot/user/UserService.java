@@ -40,6 +40,7 @@ public class UserService {
 	private final UserRepository userRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final AdminEmails adminEmails;
+	private final UserAccessCache userAccessCache;
 	private final RefreshTokenService refreshTokenService;
 	private final EmailVerificationService emailVerificationService;
 	private final ImageService imageService;
@@ -163,6 +164,7 @@ public class UserService {
 		removeProfileImage(user);
 		user.withdraw(LocalDateTime.now(clock));
 		refreshTokenService.revokeAll(userId);
+		userAccessCache.evict(userId);
 		// 아래 일괄 삭제 쿼리들은 영속성 컨텍스트를 비우므로 회원 변경이 먼저 반영(flush)되도록 마지막에 둔다.
 		socialAccountService.unlinkAll(userId);
 		if (email != null) {

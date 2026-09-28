@@ -23,6 +23,7 @@ public class AdminAccountSync {
 	private final UserRepository userRepository;
 	private final AdminEmails adminEmails;
 	private final SocialAccountService socialAccountService;
+	private final UserAccessCache userAccessCache;
 
 	@EventListener(ApplicationReadyEvent.class)
 	@Transactional
@@ -43,6 +44,7 @@ public class AdminAccountSync {
 			}
 			socialAccountService.unlinkAll(user.getId());
 		}
+		userAccessCache.clear();
 	}
 
 	private boolean isEntitled(User user) {

@@ -60,6 +60,9 @@ public enum ErrorCode {
 	SOCIAL_ACCOUNT_IN_USE(HttpStatus.CONFLICT, "이미 다른 회원에 연결된 소셜 계정입니다."),
 	SOCIAL_PROVIDER_ALREADY_LINKED(HttpStatus.CONFLICT, "이미 연동된 서비스입니다. 해제한 뒤 다시 연동해 주세요."),
 	LAST_LOGIN_METHOD(HttpStatus.CONFLICT, "마지막 남은 로그인 수단은 해제할 수 없습니다."),
+	USER_NOT_FOUND(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다."),
+	CANNOT_SUSPEND_ADMIN(HttpStatus.BAD_REQUEST, "관리자는 정지할 수 없습니다."),
+	USER_NOT_SUSPENDED(HttpStatus.CONFLICT, "정지된 회원이 아닙니다."),
 	ADMIN_SOCIAL_NOT_ALLOWED(HttpStatus.FORBIDDEN, "관리자 계정은 이메일로만 로그인하며 소셜 계정을 쓸 수 없습니다."),
 
 	UNSUPPORTED_IMAGE(HttpStatus.BAD_REQUEST, "jpg, png, webp 이미지만 올릴 수 있습니다."),
