@@ -50,6 +50,7 @@ import com.calledshot.global.security.JwtProvider;
 import com.calledshot.image.TestImages;
 import com.calledshot.restaurant.FoodGroup;
 import com.calledshot.user.Role;
+import com.calledshot.user.UserAccessCache;
 import com.jayway.jsonpath.JsonPath;
 
 /**
@@ -96,6 +97,9 @@ public abstract class IntegrationTest {
 	@Autowired
 	protected JwtProvider jwtProvider;
 
+	@Autowired
+	protected UserAccessCache userAccessCache;
+
 	/**
 	 * 테스트 트랜잭션 안에서는 JPA가 한 번 읽은 엔티티를 기억해 둔다. JdbcTemplate으로 DB를 직접 바꾼 뒤에는
 	 * 이 기억을 비워야 다음 조회가 바뀐 값을 읽는다.
@@ -103,6 +107,12 @@ public abstract class IntegrationTest {
 	protected void clearPersistenceContext() {
 		entityManager.flush();
 		entityManager.clear();
+	}
+
+	// 회원 상태 캐시도 테스트끼리 공유된다(데이터를 비우면 같은 회원 id 가 다시 쓰일 수 있다).
+	@BeforeEach
+	void clearUserAccessCache() {
+		userAccessCache.clear();
 	}
 
 	// 시계는 테스트끼리 공유되므로 앞 테스트에서 흘려보낸 시간이 남지 않게 매번 되돌린다.

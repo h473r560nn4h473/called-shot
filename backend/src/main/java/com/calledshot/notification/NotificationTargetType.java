@@ -6,7 +6,8 @@ public enum NotificationTargetType {
 	POST("글"),
 	COMMENT("댓글"),
 	MENU("메뉴"),
-	MENU_SUBMISSION("메뉴 등록 신청");
+	MENU_SUBMISSION("메뉴 등록 신청"),
+	ACCOUNT("계정");
 
 	private final String label;
 

@@ -15,6 +15,7 @@ import com.calledshot.auth.social.DiscardingAuthorizedClientRepository;
 import com.calledshot.auth.social.SignedCookieAuthorizationRequestRepository;
 import com.calledshot.auth.social.SocialLoginFailureHandler;
 import com.calledshot.auth.social.SocialLoginSuccessHandler;
+import com.calledshot.user.UserAccessCache;
 
 /**
  * 토큰(JWT) 방식이라 서버 세션·폼 로그인을 쓰지 않는다.
@@ -30,6 +31,7 @@ public class SecurityConfig {
 	private final JsonAuthenticationEntryPoint authenticationEntryPoint;
 	private final JsonAccessDeniedHandler accessDeniedHandler;
 	private final JwtProvider jwtProvider;
+	private final UserAccessCache userAccessCache;
 	private final SignedCookieAuthorizationRequestRepository authorizationRequestRepository;
 	private final SocialLoginSuccessHandler socialLoginSuccessHandler;
 	private final SocialLoginFailureHandler socialLoginFailureHandler;
@@ -46,7 +48,7 @@ public class SecurityConfig {
 						.authenticationEntryPoint(authenticationEntryPoint)
 						.accessDeniedHandler(accessDeniedHandler))
 				// 필터를 빈(@Component)으로 만들면 서블릿 필터로도 한 번 더 등록되므로 여기서 직접 만들어 넣는다.
-				.addFilterBefore(new JwtAuthenticationFilter(jwtProvider), UsernamePasswordAuthenticationFilter.class)
+				.addFilterBefore(new JwtAuthenticationFilter(jwtProvider, userAccessCache), UsernamePasswordAuthenticationFilter.class)
 				// 소셜 로그인: /api/oauth2/authorization/{제공자} 로 시작해 /api/login/oauth2/code/{제공자} 로 돌아온다.
 				// loginPage 를 지정해야 스프링 시큐리티의 기본 로그인 화면(/login)이 만들어지지 않는다(로그인 화면은 프론트 담당).
 				.oauth2Login(oauth2 -> oauth2
