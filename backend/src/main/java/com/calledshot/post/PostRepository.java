@@ -61,4 +61,10 @@ public interface PostRepository extends JpaRepository<Post, Long>, JpaSpecificat
 	@Query("UPDATE Post p SET p.hidden = :hidden WHERE p.id = :id")
 	int setHidden(Long id, boolean hidden);
 
+	/** 관리자 목록: 숨긴 것(지우지 않은 것만). */
+	Page<Post> findByHiddenTrueAndDeletedAtIsNull(Pageable pageable);
+
+	/** 관리자 목록: 지운 것. */
+	Page<Post> findByDeletedAtIsNotNull(Pageable pageable);
+
 }

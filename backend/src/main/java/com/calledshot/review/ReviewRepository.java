@@ -88,4 +88,10 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 	@Query("UPDATE Review r SET r.hidden = :hidden WHERE r.id = :id")
 	int setHidden(Long id, boolean hidden);
 
+	/** 관리자 목록: 숨긴 것(지우지 않은 것만). */
+	Page<Review> findByHiddenTrueAndDeletedAtIsNull(Pageable pageable);
+
+	/** 관리자 목록: 지운 것. */
+	Page<Review> findByDeletedAtIsNotNull(Pageable pageable);
+
 }

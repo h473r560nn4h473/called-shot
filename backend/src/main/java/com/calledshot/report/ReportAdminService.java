@@ -20,6 +20,9 @@ import com.calledshot.admin.AdminTargetType;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
 import com.calledshot.global.web.PageResponse;
+import com.calledshot.moderation.ModeratedContent;
+import com.calledshot.moderation.ModerationTarget;
+import com.calledshot.moderation.ModerationTargetType;
 import com.calledshot.notification.NotificationRequested;
 import com.calledshot.notification.NotificationTargetType;
 import com.calledshot.notification.NotificationType;
@@ -39,10 +42,10 @@ public class ReportAdminService {
 	private final ApplicationEventPublisher events;
 	private final AdminActionLogger actionLogger;
 	private final Clock clock;
-	private final Map<ReportTargetType, ReportTarget> targets = new EnumMap<>(ReportTargetType.class);
+	private final Map<ModerationTargetType, ModerationTarget> targets = new EnumMap<>(ModerationTargetType.class);
 
 	public ReportAdminService(ReportRepository reportRepository, ReportProperties properties,
-			ApplicationEventPublisher events, AdminActionLogger actionLogger, Clock clock, List<ReportTarget> targets) {
+			ApplicationEventPublisher events, AdminActionLogger actionLogger, Clock clock, List<ModerationTarget> targets) {
 		this.reportRepository = reportRepository;
 		this.properties = properties;
 		this.events = events;
@@ -54,7 +57,7 @@ public class ReportAdminService {
 	@Transactional(readOnly = true)
 	public PageResponse<ReportGroupResponse> pending(Pageable pageable) {
 		Page<ReportGroup> groups = reportRepository.findGroups(ReportStatus.PENDING, pageable);
-		Map<ReportTargetType, Map<Long, ReportedContent>> contents = groups.getContent().stream()
+		Map<ModerationTargetType, Map<Long, ModeratedContent>> contents = groups.getContent().stream()
 				.collect(Collectors.groupingBy(ReportGroup::getTargetType,
 						Collectors.mapping(ReportGroup::getTargetId, Collectors.toList())))
 				.entrySet().stream()
@@ -66,14 +69,14 @@ public class ReportAdminService {
 	}
 
 	@Transactional(readOnly = true)
-	public ReportTargetDetail detail(ReportTargetType targetType, Long targetId) {
+	public ReportTargetDetail detail(ModerationTargetType targetType, Long targetId) {
 		List<Report> reports = reportRepository.findByTargetTypeAndTargetIdAndStatusOrderByIdAsc(targetType, targetId,
 				ReportStatus.PENDING);
 		if (reports.isEmpty()) {
 			throw new BusinessException(ErrorCode.REPORT_NOT_FOUND);
 		}
-		ReportTarget target = targets.get(targetType);
-		ReportedContent content = target.findAll(List.of(targetId)).get(targetId);
+		ModerationTarget target = targets.get(targetType);
+		ModeratedContent content = target.findAll(List.of(targetId)).get(targetId);
 		if (content == null) {
 			throw new BusinessException(target.notFound());
 		}
@@ -82,9 +85,9 @@ public class ReportAdminService {
 
 	/** 위반으로 보고 숨긴다(이미 숨겼거나 작성자가 지웠으면 그대로 둔다). */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
-	public void resolve(Long adminId, ReportTargetType targetType, Long targetId) {
-		ReportTarget target = targets.get(targetType);
-		ReportedContent content = lockWithPendingReports(target, targetId).content();
+	public void resolve(Long adminId, ModerationTargetType targetType, Long targetId) {
+		ModerationTarget target = targets.get(targetType);
+		ModeratedContent content = lockWithPendingReports(target, targetId).content();
 		if (!content.hidden() && !content.deleted()) {
 			target.hide(targetId);
 		}
@@ -96,8 +99,8 @@ public class ReportAdminService {
 	 * 신고가 임계값에 못 미쳤는데 숨겨져 있으면 다른 이유(관리자가 직접 숨김 등)이므로 그대로 둔다.
 	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
-	public void reject(Long adminId, ReportTargetType targetType, Long targetId) {
-		ReportTarget target = targets.get(targetType);
+	public void reject(Long adminId, ModerationTargetType targetType, Long targetId) {
+		ModerationTarget target = targets.get(targetType);
 		Locked locked = lockWithPendingReports(target, targetId);
 		if (locked.content().hidden() && locked.pending() >= properties.autoHideThreshold()) {
 			target.unhide(targetId);
@@ -106,7 +109,7 @@ public class ReportAdminService {
 	}
 
 	/** 처리 전 신고를 모두 처리 완료로 바꾸고 신고한 회원들에게 결과를 알린다. */
-	private void close(ReportTargetType targetType, Long targetId, ReportStatus status, Long adminId) {
+	private void close(ModerationTargetType targetType, Long targetId, ReportStatus status, Long adminId) {
 		List<Long> reporterIds = reportRepository.findPendingReporterIds(targetType, targetId);
 		reportRepository.closePending(targetType, targetId, status, adminId, LocalDateTime.now(clock));
 		actionLogger.log(adminId,
@@ -117,8 +120,8 @@ public class ReportAdminService {
 				reporterIds, NotificationTargetType.valueOf(targetType.name()), targetId, null));
 	}
 
-	private Locked lockWithPendingReports(ReportTarget target, Long targetId) {
-		ReportedContent content = target.lock(targetId)
+	private Locked lockWithPendingReports(ModerationTarget target, Long targetId) {
+		ModeratedContent content = target.lock(targetId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.REPORT_NOT_FOUND));
 		long pending = reportRepository.countByTargetTypeAndTargetIdAndStatus(target.type(), targetId,
 				ReportStatus.PENDING);
@@ -128,7 +131,7 @@ public class ReportAdminService {
 		return new Locked(content, pending);
 	}
 
-	private record Locked(ReportedContent content, long pending) {
+	private record Locked(ModeratedContent content, long pending) {
 	}
 
 }

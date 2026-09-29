@@ -34,4 +34,12 @@ public interface RestaurantRepository extends JpaRepository<Restaurant, Long>, J
 	List<RestaurantPoint> findPoints(Collection<FoodGroup> groups, BigDecimal minLat, BigDecimal maxLat,
 			BigDecimal minLng, BigDecimal maxLng);
 
+	/**
+	 * 숨김 표시와 사유만 바꾼다. 엔티티 전체를 다시 쓰지 않으므로 그사이 다른 곳에서 바꾼 칸을 읽어 둔 옛 값으로
+	 * 되돌리지 않는다.
+	 */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("UPDATE Restaurant r SET r.hidden = :hidden, r.hiddenReason = :reason WHERE r.id = :id")
+	int setHidden(Long id, boolean hidden, String reason);
+
 }

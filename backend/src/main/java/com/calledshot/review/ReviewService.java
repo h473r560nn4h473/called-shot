@@ -189,6 +189,12 @@ public class ReviewService {
 		}
 	}
 
+	/** 관리자 삭제. 부르는 쪽이 리뷰 행을 잠근 뒤 부른다. 작성자가 지울 때처럼 영수증·사진도 지운다. */
+	@Transactional
+	public void discardByAdmin(Long reviewId) {
+		discard(reviewRepository.findById(reviewId).orElseThrow());
+	}
+
 	private void discard(Review review) {
 		review.delete(LocalDateTime.now(clock));
 		Image receipt = review.getReceipt();

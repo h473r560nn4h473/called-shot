@@ -10,11 +10,13 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
+import com.calledshot.moderation.ModerationTargetType;
+
 public interface ReportRepository extends JpaRepository<Report, Long> {
 
-	boolean existsByTargetTypeAndTargetIdAndReporterId(ReportTargetType targetType, Long targetId, Long reporterId);
+	boolean existsByTargetTypeAndTargetIdAndReporterId(ModerationTargetType targetType, Long targetId, Long reporterId);
 
-	long countByTargetTypeAndTargetIdAndStatus(ReportTargetType targetType, Long targetId, ReportStatus status);
+	long countByTargetTypeAndTargetIdAndStatus(ModerationTargetType targetType, Long targetId, ReportStatus status);
 
 	/** 처리 전 신고를 대상별로 묶어 신고가 많은 대상부터(같으면 최근에 신고된 대상부터). */
 	@Query(value = "SELECT r.targetType AS targetType, r.targetId AS targetId, COUNT(r) AS reportCount,"
@@ -25,23 +27,23 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
 	Page<ReportGroup> findGroups(ReportStatus status, Pageable pageable);
 
 	@EntityGraph(attributePaths = {"reporter", "reporter.profileImage"})
-	List<Report> findByTargetTypeAndTargetIdAndStatusOrderByIdAsc(ReportTargetType targetType, Long targetId,
+	List<Report> findByTargetTypeAndTargetIdAndStatusOrderByIdAsc(ModerationTargetType targetType, Long targetId,
 			ReportStatus status);
 
 	@Query("SELECT r.reporter.id FROM Report r WHERE r.targetType = :targetType AND r.targetId = :targetId"
 			+ " AND r.status = com.calledshot.report.ReportStatus.PENDING")
-	List<Long> findPendingReporterIds(ReportTargetType targetType, Long targetId);
+	List<Long> findPendingReporterIds(ModerationTargetType targetType, Long targetId);
 
 	/** 대상의 처리 전 신고를 한꺼번에 처리 완료로 바꾼다. */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("UPDATE Report r SET r.status = :status, r.handledBy = :adminId, r.handledAt = :now, r.updatedAt = :now"
 			+ " WHERE r.targetType = :targetType AND r.targetId = :targetId"
 			+ " AND r.status = com.calledshot.report.ReportStatus.PENDING")
-	int closePending(ReportTargetType targetType, Long targetId, ReportStatus status, Long adminId, LocalDateTime now);
+	int closePending(ModerationTargetType targetType, Long targetId, ReportStatus status, Long adminId, LocalDateTime now);
 
 	interface ReportGroup {
 
-		ReportTargetType getTargetType();
+		ModerationTargetType getTargetType();
 
 		Long getTargetId();
 

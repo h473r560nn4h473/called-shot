@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.calledshot.global.security.AuthUser;
 import com.calledshot.global.web.PageResponse;
+import com.calledshot.moderation.ModerationTargetType;
 import com.calledshot.report.dto.ReportGroupResponse;
 import com.calledshot.report.dto.ReportTargetDetail;
 
@@ -36,20 +37,20 @@ public class AdminReportController {
 	}
 
 	@GetMapping("/{targetType}/{targetId}")
-	public ReportTargetDetail detail(@PathVariable ReportTargetType targetType, @PathVariable Long targetId) {
+	public ReportTargetDetail detail(@PathVariable ModerationTargetType targetType, @PathVariable Long targetId) {
 		return reportAdminService.detail(targetType, targetId);
 	}
 
 	@PostMapping("/{targetType}/{targetId}/resolve")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	public void resolve(@AuthenticationPrincipal AuthUser authUser, @PathVariable ReportTargetType targetType,
+	public void resolve(@AuthenticationPrincipal AuthUser authUser, @PathVariable ModerationTargetType targetType,
 			@PathVariable Long targetId) {
 		reportAdminService.resolve(authUser.id(), targetType, targetId);
 	}
 
 	@PostMapping("/{targetType}/{targetId}/reject")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	public void reject(@AuthenticationPrincipal AuthUser authUser, @PathVariable ReportTargetType targetType,
+	public void reject(@AuthenticationPrincipal AuthUser authUser, @PathVariable ModerationTargetType targetType,
 			@PathVariable Long targetId) {
 		reportAdminService.reject(authUser.id(), targetType, targetId);
 	}
