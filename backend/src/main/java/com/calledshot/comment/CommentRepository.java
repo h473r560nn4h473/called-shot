@@ -85,4 +85,15 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
 	@EntityGraph(attributePaths = {"author", "author.profileImage", "mentionUser"})
 	List<Comment> findByParentIdInAndDeletedAtIsNullAndHiddenFalseOrderByIdAsc(Collection<Long> parentIds);
 
+	/** 관리자 목록: 숨긴 것(지우지 않은 것만). */
+	Page<Comment> findByHiddenTrueAndDeletedAtIsNull(Pageable pageable);
+
+	/** 관리자 목록: 지운 것. */
+	Page<Comment> findByDeletedAtIsNotNull(Pageable pageable);
+
+	/** 관리자 삭제. 숨긴 댓글도 지운다. 이미 지웠으면 0을 돌려준다. */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("UPDATE Comment c SET c.deletedAt = :now WHERE c.id = :id AND c.deletedAt IS NULL")
+	int markDeletedByAdmin(Long id, LocalDateTime now);
+
 }

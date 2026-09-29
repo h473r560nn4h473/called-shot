@@ -19,6 +19,7 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.calledshot.moderation.ModerationTargetType;
 import com.calledshot.report.dto.ReportRequest;
 import com.calledshot.support.IntegrationTest;
 
@@ -73,7 +74,7 @@ class ReportRaceTest extends IntegrationTest {
 
 	@RepeatedTest(3)
 	void simultaneousReportsHideOnce() throws Exception {
-		ReportRequest request = new ReportRequest(ReportTargetType.COMMENT, commentId, ReportReason.SPAM, null);
+		ReportRequest request = new ReportRequest(ModerationTargetType.COMMENT, commentId, ReportReason.SPAM, null);
 		CountDownLatch start = new CountDownLatch(1);
 		ExecutorService executor = Executors.newFixedThreadPool(5);
 		List<Future<Object>> results = new ArrayList<>();

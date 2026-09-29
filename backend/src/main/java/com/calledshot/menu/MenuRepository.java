@@ -5,6 +5,8 @@ import java.util.Optional;
 
 import jakarta.persistence.LockModeType;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -34,5 +36,11 @@ public interface MenuRepository extends JpaRepository<Menu, Long> {
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("UPDATE Menu m SET m.hidden = :hidden WHERE m.id = :id")
 	int setHidden(Long id, boolean hidden);
+
+	/** 관리자 목록: 숨긴 것(지우지 않은 것만). */
+	Page<Menu> findByHiddenTrueAndDeletedAtIsNull(Pageable pageable);
+
+	/** 관리자 목록: 지운 것. */
+	Page<Menu> findByDeletedAtIsNotNull(Pageable pageable);
 
 }

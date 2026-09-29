@@ -10,6 +10,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
+import com.calledshot.moderation.ModeratedContent;
+import com.calledshot.moderation.ModerationTarget;
+import com.calledshot.moderation.ModerationTargetType;
 import com.calledshot.report.dto.ReportRequest;
 import com.calledshot.report.dto.ReportResponse;
 import com.calledshot.user.User;
@@ -25,10 +28,10 @@ public class ReportService {
 	private final ReportRepository reportRepository;
 	private final UserRepository userRepository;
 	private final ReportProperties properties;
-	private final Map<ReportTargetType, ReportTarget> targets = new EnumMap<>(ReportTargetType.class);
+	private final Map<ModerationTargetType, ModerationTarget> targets = new EnumMap<>(ModerationTargetType.class);
 
 	public ReportService(ReportRepository reportRepository, UserRepository userRepository,
-			ReportProperties properties, List<ReportTarget> targets) {
+			ReportProperties properties, List<ModerationTarget> targets) {
 		this.reportRepository = reportRepository;
 		this.userRepository = userRepository;
 		this.properties = properties;
@@ -44,12 +47,15 @@ public class ReportService {
 		if (request.reason() == ReportReason.OTHER && detail == null) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT, "기타 사유는 상세 내용을 적어 주세요.");
 		}
-		ReportTargetType type = request.targetType();
+		ModerationTargetType type = request.targetType();
 		Long targetId = request.targetId();
-		ReportTarget target = targets.get(type);
-		ReportedContent content = target.lock(targetId)
-				.filter(ReportedContent::open)
+		ModerationTarget target = targets.get(type);
+		ModeratedContent content = target.lock(targetId)
+				.filter(ModeratedContent::open)
 				.orElseThrow(() -> new BusinessException(target.notFound()));
+		if (!content.reportable()) {
+			throw new BusinessException(ErrorCode.NOT_REPORTABLE);
+		}
 		if (content.isOwnedBy(userId)) {
 			throw new BusinessException(ErrorCode.CANNOT_REPORT_OWN);
 		}

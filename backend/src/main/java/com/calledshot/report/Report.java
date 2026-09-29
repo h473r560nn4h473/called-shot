@@ -19,6 +19,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import com.calledshot.global.entity.BaseTimeEntity;
+import com.calledshot.moderation.ModerationTargetType;
 import com.calledshot.user.User;
 
 /** 신고 한 건. 대상은 종류+id 로 가리킨다(종류마다 테이블이 달라 외래키는 없다). */
@@ -34,7 +35,7 @@ public class Report extends BaseTimeEntity {
 
 	@Enumerated(EnumType.STRING)
 	@Column(name = "target_type", nullable = false, length = 10)
-	private ReportTargetType targetType;
+	private ModerationTargetType targetType;
 
 	@Column(name = "target_id", nullable = false)
 	private Long targetId;
@@ -60,7 +61,7 @@ public class Report extends BaseTimeEntity {
 	@Column(name = "handled_at")
 	private LocalDateTime handledAt;
 
-	public static Report file(ReportTargetType targetType, Long targetId, User reporter, ReportReason reason,
+	public static Report file(ModerationTargetType targetType, Long targetId, User reporter, ReportReason reason,
 			String detail) {
 		Report report = new Report();
 		report.targetType = targetType;

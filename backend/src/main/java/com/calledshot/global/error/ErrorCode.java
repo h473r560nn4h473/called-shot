@@ -42,6 +42,7 @@ public enum ErrorCode {
 	TOO_MANY_UPLOADS(HttpStatus.TOO_MANY_REQUESTS, "올린 이미지가 너무 많습니다. 글을 저장하거나 내일 다시 시도해 주세요."),
 	CANNOT_REPORT_OWN(HttpStatus.BAD_REQUEST, "자기 글은 신고할 수 없습니다."),
 	ALREADY_REPORTED(HttpStatus.CONFLICT, "이미 신고한 대상입니다."),
+	NOT_REPORTABLE(HttpStatus.BAD_REQUEST, "신고할 수 없는 글입니다."),
 	REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "처리할 신고가 없습니다."),
 	NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "알림을 찾을 수 없습니다."),
 
