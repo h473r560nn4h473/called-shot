@@ -110,11 +110,18 @@ public class MenuSubmissionReviewService {
 		return MenuSubmissionResponse.from(submission);
 	}
 
-	/** 최신 메뉴판 사진에 문제가 있을 때 관리자가 내린다. 직전 사진이 다시 보이고 메뉴는 그대로 둔다. */
+	/**
+	 * 최신 메뉴판 사진에 문제가 있을 때 관리자가 내린다. 직전 사진이 다시 보이고 메뉴는 그대로 둔다.
+	 * 공개된 적 있는(승인된) 신청의 사진만 내린다. 처리 전 신청은 반려하면 된다.
+	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void removePhoto(Long adminId, Long submissionId) {
-		removePhoto(submissionRepository.findByIdForUpdate(submissionId)
-				.orElseThrow(() -> new BusinessException(ErrorCode.MENU_SUBMISSION_NOT_FOUND)));
+		MenuSubmission submission = submissionRepository.findByIdForUpdate(submissionId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.MENU_SUBMISSION_NOT_FOUND));
+		if (submission.getStatus() != ApprovalStatus.APPROVED) {
+			throw new BusinessException(ErrorCode.MENU_SUBMISSION_NOT_APPROVED);
+		}
+		removePhoto(submission);
 		actionLogger.log(adminId, AdminAction.REMOVE_MENU_PHOTO, AdminTargetType.MENU_SUBMISSION, submissionId, null);
 	}
 

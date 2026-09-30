@@ -27,6 +27,9 @@ public enum ErrorCode {
 
 	MENU_SUBMISSION_NOT_FOUND(HttpStatus.NOT_FOUND, "메뉴 신청을 찾을 수 없습니다."),
 	MENU_SUBMISSION_NOT_PENDING(HttpStatus.CONFLICT, "이미 처리된 신청은 바꿀 수 없습니다."),
+	MENU_SUBMISSION_NOT_APPROVED(HttpStatus.CONFLICT, "승인된 신청의 메뉴판 사진만 내릴 수 있습니다."),
+	TOO_MANY_PENDING_SUBMISSIONS(HttpStatus.TOO_MANY_REQUESTS,
+			"처리를 기다리는 메뉴 신청이 너무 많습니다. 처리된 뒤 다시 신청해 주세요."),
 	MENU_NOT_FOUND(HttpStatus.NOT_FOUND, "메뉴를 찾을 수 없습니다."),
 	DUPLICATE_MENU(HttpStatus.CONFLICT, "같은 이름의 메뉴가 이미 있습니다."),
 	REJECT_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "반려 사유를 입력해 주세요."),

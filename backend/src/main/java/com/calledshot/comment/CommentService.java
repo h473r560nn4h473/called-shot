@@ -114,9 +114,19 @@ public class CommentService {
 		}
 	}
 
-	@Transactional
+	/**
+	 * 공개된 글의 보이는 내 댓글만 고칠 수 있다. 신고·관리자 숨김과 겹쳐도 숨김을 덮어쓰지 않도록
+	 * 댓글 행을 잠그고 최신 상태(READ COMMITTED)로 다시 확인한다.
+	 */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public CommentResponse edit(Long userId, Long commentId, String content) {
-		Comment comment = ownComment(userId, commentId);
+		Comment comment = commentRepository.findByIdForUpdate(commentId)
+				.filter(Comment::isVisible)
+				.orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
+		if (!comment.isWrittenBy(userId)) {
+			throw new BusinessException(ErrorCode.FORBIDDEN);
+		}
+		targets.get(comment.getTargetType()).checkOpen(comment.getTargetId());
 		comment.edit(content);
 		return CommentResponse.of(comment);
 	}
@@ -145,7 +155,9 @@ public class CommentService {
 		if (parent.isRoot()) {
 			return Comment.reply(parent, null, author, content);
 		}
+		// 루트가 지워지거나 숨겨졌으면 그 아래에는 더 답할 수 없다(루트에 바로 답할 때와 같은 규칙).
 		Comment root = commentRepository.findById(parent.getParentId())
+				.filter(Comment::isVisible)
 				.orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
 		return Comment.reply(root, parent.getAuthor(), author, content);
 	}
