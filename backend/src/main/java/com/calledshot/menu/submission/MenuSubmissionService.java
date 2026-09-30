@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.calledshot.global.entity.ApprovalStatus;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
 import com.calledshot.global.web.PageResponse;
@@ -24,6 +25,7 @@ import com.calledshot.menu.submission.dto.MenuItemRequest;
 import com.calledshot.menu.submission.dto.MenuSubmissionResponse;
 import com.calledshot.restaurant.Restaurant;
 import com.calledshot.restaurant.RestaurantRepository;
+import com.calledshot.user.UserRepository;
 
 /** 회원의 메뉴 신청. 신청자는 관리자가 처리하기 전(PENDING)에만 메뉴를 고치거나 신청을 취소할 수 있다. */
 @Service
@@ -32,17 +34,27 @@ public class MenuSubmissionService {
 
 	/** 메뉴판 글씨가 읽히도록 일반 사진과 같은 크기(긴 변 1600px)로 저장한다. */
 	static final int MENU_BOARD_MAX_EDGE = 1600;
+	static final int MAX_PENDING = 5;
 
 	private final MenuSubmissionRepository submissionRepository;
 	private final RestaurantRepository restaurantRepository;
+	private final UserRepository userRepository;
 	private final ImageService imageService;
 
-	@Transactional
+	/**
+	 * 회원당 처리 전 신청은 MAX_PENDING 개까지(관리자가 처리할 수 있는 만큼만 두고 사진이 쌓여 디스크를 채우지 않게).
+	 * 같은 회원의 신청이 동시에 들어와도 한도를 넘지 않도록 회원 행을 잠그고 센다.
+	 */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public MenuSubmissionResponse submit(Long userId, Long restaurantId, MultipartFile photo,
 			List<MenuItemRequest> items) {
 		Restaurant restaurant = restaurantRepository.findById(restaurantId)
 				.filter(found -> !found.isHidden())
 				.orElseThrow(() -> new BusinessException(ErrorCode.RESTAURANT_NOT_FOUND));
+		userRepository.findByIdForUpdate(userId).orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+		if (submissionRepository.countByUserIdAndStatus(userId, ApprovalStatus.PENDING) >= MAX_PENDING) {
+			throw new BusinessException(ErrorCode.TOO_MANY_PENDING_SUBMISSIONS);
+		}
 		List<MenuDraft> drafts = toDrafts(items);
 		Image image = imageService.store(photo, ImagePurpose.MENU_BOARD, userId, MENU_BOARD_MAX_EDGE);
 		MenuSubmission submission = submissionRepository.save(MenuSubmission.submit(restaurant, userId, image, drafts));
