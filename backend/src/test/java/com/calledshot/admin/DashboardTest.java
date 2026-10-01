@@ -110,13 +110,16 @@ class DashboardTest extends IntegrationTest {
 						.content("{\"title\": \"글\", \"contentHtml\": \"<p>본문</p>\"}"))
 				.andReturn().getResponse().getContentAsString();
 		long postId = ((Number) JsonPath.read(body, "$.id")).longValue();
-		mockMvc.perform(post("/api/reports")
-				.header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenOf(insertUser("신고자")))
-				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"targetType\": \"POST\", \"targetId\": %d, \"reason\": \"SPAM\"}".formatted(postId)));
+		for (String reporter : new String[] {"신고자1", "신고자2"}) {
+			mockMvc.perform(post("/api/reports")
+					.header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenOf(insertUser(reporter)))
+					.contentType(MediaType.APPLICATION_JSON)
+					.content("{\"targetType\": \"POST\", \"targetId\": %d, \"reason\": \"SPAM\"}".formatted(postId)));
+		}
 
 		dashboard("")
 				.andExpect(jsonPath("$.pendingReviews").value(1))
+				// 같은 글에 신고 두 건이어도 대상은 하나
 				.andExpect(jsonPath("$.pendingReports").value(1))
 				.andExpect(jsonPath("$.publicReviews").value(1))
 				.andExpect(jsonPath("$.posts").value(1));

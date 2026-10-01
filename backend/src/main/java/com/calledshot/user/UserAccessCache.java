@@ -58,8 +58,17 @@ public class UserAccessCache {
 		}
 	}
 
+	/** 모두 비운다. 트랜잭션 안이면 evict 처럼 커밋된 뒤에 한 번 더 비운다. */
 	public void clear() {
 		cache.invalidateAll();
+		if (TransactionSynchronizationManager.isSynchronizationActive()) {
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void afterCommit() {
+					cache.invalidateAll();
+				}
+			});
+		}
 	}
 
 }

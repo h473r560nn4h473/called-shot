@@ -149,6 +149,49 @@ class ContentManagementTest extends IntegrationTest {
 				.andExpect(jsonPath("$.code").value("POST_NOT_FOUND"));
 	}
 
+	private int reporterSeq;
+
+	private void reportComment(int reporters) throws Exception {
+		for (int i = 0; i < reporters; i++) {
+			mockMvc.perform(post("/api/reports")
+							.header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenOf(insertUser("신고자" + reporterSeq++)))
+							.contentType(MediaType.APPLICATION_JSON)
+							.content("{\"targetType\": \"COMMENT\", \"targetId\": %d, \"reason\": \"ABUSE\"}"
+									.formatted(commentId)))
+					.andExpect(status().isCreated());
+		}
+		clearPersistenceContext();
+	}
+
+	private java.util.List<String> commentReportStatuses() {
+		return jdbc.queryForList("SELECT status FROM report WHERE target_type = 'COMMENT' AND target_id = ?",
+				String.class, commentId);
+	}
+
+	@Test
+	void unhidingAutoHiddenContentClosesItsReports() throws Exception {
+		reportComment(5);
+		assertThat(commentCount()).isZero();
+
+		asAdmin(post("/api/admin/contents/COMMENT/{id}/unhide", commentId)).andExpect(status().isNoContent());
+
+		assertThat(commentReportStatuses()).containsOnly("REJECTED");
+		// 다음 신고 하나로 다시 숨겨지지 않는다
+		reportComment(1);
+		assertThat(jdbc.queryForObject("SELECT hidden FROM comment WHERE id = ?", Boolean.class, commentId)).isFalse();
+		assertThat(commentCount()).isEqualTo(1);
+	}
+
+	@Test
+	void hidingOrDeletingContentResolvesItsReports() throws Exception {
+		reportComment(2);
+
+		asAdmin(post("/api/admin/contents/COMMENT/{id}/hide", commentId)).andExpect(status().isNoContent());
+
+		assertThat(commentReportStatuses()).containsOnly("RESOLVED");
+		asAdmin(get("/api/admin/reports")).andExpect(jsonPath("$.totalElements").value(0));
+	}
+
 	@Test
 	void noticesCannotBeReported() throws Exception {
 		long noticeId = idOf(mockMvc.perform(post("/api/posts")

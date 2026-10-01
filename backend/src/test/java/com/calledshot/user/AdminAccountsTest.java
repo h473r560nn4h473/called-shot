@@ -1,6 +1,7 @@
 package com.calledshot.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -63,6 +64,34 @@ class AdminAccountsTest extends IntegrationTest {
 		assertThat(roleOf(boss)).isEqualTo("ADMIN");
 		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM social_account WHERE user_id = ?", Integer.class, boss))
 				.isZero();
+	}
+
+	@Test
+	void syncPromotesEveryListedMemberEvenAfterAnotherAdmin() {
+		long existingAdmin = insertAccount("admin@calledshot.test", "ADMIN", true);
+		long boss = insertAccount("boss@calledshot.test", "USER", true);
+
+		adminAccountSync.sync();
+		clearPersistenceContext();
+
+		assertThat(roleOf(existingAdmin)).isEqualTo("ADMIN");
+		assertThat(roleOf(boss)).isEqualTo("ADMIN");
+	}
+
+	@Test
+	void demotedAdminTokenLosesAdminAccess() throws Exception {
+		signUp("admin@calledshot.test", "관리자");
+		String token = accessTokenFor("admin@calledshot.test");
+		mockMvc.perform(get("/api/admin/users").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isOk());
+
+		// 명단에서 빠진 뒤 다시 시작한 상황: DB 권한이 바뀌고 상태 캐시는 비어 있다
+		jdbc.update("UPDATE users SET role = 'USER' WHERE email = 'admin@calledshot.test'");
+		clearPersistenceContext();
+		userAccessCache.clear();
+
+		mockMvc.perform(get("/api/admin/users").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isForbidden());
 	}
 
 	@Test
