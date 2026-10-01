@@ -1,31 +1,22 @@
 package com.calledshot.report;
 
-import java.time.Clock;
-import java.time.LocalDateTime;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.calledshot.admin.AdminAction;
-import com.calledshot.admin.AdminActionLogger;
-import com.calledshot.admin.AdminTargetType;
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
 import com.calledshot.global.web.PageResponse;
 import com.calledshot.moderation.ModeratedContent;
 import com.calledshot.moderation.ModerationTarget;
 import com.calledshot.moderation.ModerationTargetType;
-import com.calledshot.notification.NotificationRequested;
-import com.calledshot.notification.NotificationTargetType;
-import com.calledshot.notification.NotificationType;
 import com.calledshot.report.ReportRepository.ReportGroup;
 import com.calledshot.report.dto.ReportGroupResponse;
 import com.calledshot.report.dto.ReportTargetDetail;
@@ -39,18 +30,14 @@ public class ReportAdminService {
 
 	private final ReportRepository reportRepository;
 	private final ReportProperties properties;
-	private final ApplicationEventPublisher events;
-	private final AdminActionLogger actionLogger;
-	private final Clock clock;
+	private final PendingReports pendingReports;
 	private final Map<ModerationTargetType, ModerationTarget> targets = new EnumMap<>(ModerationTargetType.class);
 
 	public ReportAdminService(ReportRepository reportRepository, ReportProperties properties,
-			ApplicationEventPublisher events, AdminActionLogger actionLogger, Clock clock, List<ModerationTarget> targets) {
+			PendingReports pendingReports, List<ModerationTarget> targets) {
 		this.reportRepository = reportRepository;
 		this.properties = properties;
-		this.events = events;
-		this.actionLogger = actionLogger;
-		this.clock = clock;
+		this.pendingReports = pendingReports;
 		targets.forEach(target -> this.targets.put(target.type(), target));
 	}
 
@@ -91,7 +78,7 @@ public class ReportAdminService {
 		if (!content.hidden() && !content.deleted()) {
 			target.hide(targetId);
 		}
-		close(targetType, targetId, ReportStatus.RESOLVED, adminId);
+		pendingReports.close(adminId, targetType, targetId, ReportStatus.RESOLVED);
 	}
 
 	/**
@@ -105,19 +92,7 @@ public class ReportAdminService {
 		if (locked.content().hidden() && locked.pending() >= properties.autoHideThreshold()) {
 			target.unhide(targetId);
 		}
-		close(targetType, targetId, ReportStatus.REJECTED, adminId);
-	}
-
-	/** 처리 전 신고를 모두 처리 완료로 바꾸고 신고한 회원들에게 결과를 알린다. */
-	private void close(ModerationTargetType targetType, Long targetId, ReportStatus status, Long adminId) {
-		List<Long> reporterIds = reportRepository.findPendingReporterIds(targetType, targetId);
-		reportRepository.closePending(targetType, targetId, status, adminId, LocalDateTime.now(clock));
-		actionLogger.log(adminId,
-				status == ReportStatus.RESOLVED ? AdminAction.RESOLVE_REPORT : AdminAction.REJECT_REPORT,
-				AdminTargetType.valueOf(targetType.name()), targetId, null);
-		events.publishEvent(new NotificationRequested(
-				status == ReportStatus.RESOLVED ? NotificationType.REPORT_RESOLVED : NotificationType.REPORT_REJECTED,
-				reporterIds, NotificationTargetType.valueOf(targetType.name()), targetId, null));
+		pendingReports.close(adminId, targetType, targetId, ReportStatus.REJECTED);
 	}
 
 	private Locked lockWithPendingReports(ModerationTarget target, Long targetId) {
