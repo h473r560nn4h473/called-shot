@@ -139,7 +139,11 @@ public class StoreReport extends BaseTimeEntity {
 		return status == ApprovalStatus.PENDING;
 	}
 
-	public void approve(Long adminId, LocalDateTime now) {
+	/** 새 가게 제보는 승인할 때 만든 가게를 함께 기록한다(알림에서 그 가게로 보내기 위해). */
+	public void approve(Restaurant created, Long adminId, LocalDateTime now) {
+		if (type == StoreReportType.NEW) {
+			this.restaurant = created;
+		}
 		complete(ApprovalStatus.APPROVED, null, adminId, now);
 	}
 

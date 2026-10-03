@@ -1,5 +1,7 @@
 package com.calledshot.storereport;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import jakarta.persistence.LockModeType;
@@ -26,5 +28,22 @@ public interface StoreReportRepository extends JpaRepository<StoreReport, Long> 
 
 	@EntityGraph(attributePaths = "restaurant")
 	Page<StoreReport> findByUserIdOrderByIdDesc(Long userId, Pageable pageable);
+
+	@EntityGraph(attributePaths = "restaurant")
+	Page<StoreReport> findByStatusOrderByIdAsc(ApprovalStatus status, Pageable pageable);
+
+	@EntityGraph(attributePaths = "restaurant")
+	Page<StoreReport> findByStatusAndTypeOrderByIdAsc(ApprovalStatus status, StoreReportType type, Pageable pageable);
+
+	/**
+	 * 제보 id 와 가게 id. 승인된 새 가게·정보 수정 제보처럼 알림에서 가게로 보낼 수 있는 것만(숨긴 가게는 뺀다).
+	 */
+	@Query("""
+			SELECT r.id, r.restaurant.id FROM StoreReport r
+			WHERE r.id IN :ids AND r.type IN (com.calledshot.storereport.StoreReportType.NEW,
+			                                  com.calledshot.storereport.StoreReportType.UPDATE)
+			  AND r.restaurant.hidden = false
+			""")
+	List<Object[]> findShownRestaurantIdsByIdIn(Collection<Long> ids);
 
 }

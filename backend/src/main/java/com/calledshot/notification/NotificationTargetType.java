@@ -1,12 +1,13 @@
 package com.calledshot.notification;
 
-/** 알림을 눌렀을 때 갈 곳. 댓글 알림은 댓글이 달린 리뷰·글을 가리키고 메뉴 신청 결과는 신청을 가리킨다. */
+/** 알림을 눌렀을 때 갈 곳. 댓글 알림은 댓글이 달린 리뷰·글을 가리키고 메뉴 신청·가게 제보 결과는 신청·제보를 가리킨다. */
 public enum NotificationTargetType {
 	REVIEW("리뷰"),
 	POST("글"),
 	COMMENT("댓글"),
 	MENU("메뉴"),
 	MENU_SUBMISSION("메뉴 등록 신청"),
+	STORE_REPORT("가게 제보"),
 	ACCOUNT("계정");
 
 	private final String label;
