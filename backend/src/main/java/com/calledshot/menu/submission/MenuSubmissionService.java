@@ -23,6 +23,7 @@ import com.calledshot.menu.MenuDraft;
 import com.calledshot.menu.MenuNames;
 import com.calledshot.menu.submission.dto.MenuItemRequest;
 import com.calledshot.menu.submission.dto.MenuSubmissionResponse;
+import com.calledshot.restaurant.FoodGroup;
 import com.calledshot.restaurant.Restaurant;
 import com.calledshot.restaurant.RestaurantRepository;
 import com.calledshot.user.UserRepository;
@@ -51,6 +52,10 @@ public class MenuSubmissionService {
 		Restaurant restaurant = restaurantRepository.findById(restaurantId)
 				.filter(found -> !found.isHidden())
 				.orElseThrow(() -> new BusinessException(ErrorCode.RESTAURANT_NOT_FOUND));
+		// 편의점은 상품이 너무 많아 메뉴를 받지 않고 뽑기에서 흔한 상품 종류를 대신 보여 준다.
+		if (restaurant.getFoodGroup() == FoodGroup.CONVENIENCE) {
+			throw new BusinessException(ErrorCode.NO_MENUS_FOR_CONVENIENCE);
+		}
 		userRepository.findByIdForUpdate(userId).orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
 		if (submissionRepository.countByUserIdAndStatus(userId, ApprovalStatus.PENDING) >= MAX_PENDING) {
 			throw new BusinessException(ErrorCode.TOO_MANY_PENDING_SUBMISSIONS);
