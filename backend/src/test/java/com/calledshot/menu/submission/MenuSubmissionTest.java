@@ -18,6 +18,7 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.calledshot.restaurant.FoodGroup;
 import com.calledshot.support.IntegrationTest;
 
 class MenuSubmissionTest extends IntegrationTest {
@@ -116,6 +117,15 @@ class MenuSubmissionTest extends IntegrationTest {
 		submitMenus(token, hidden, TWO_ITEMS)
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.code").value("RESTAURANT_NOT_FOUND"));
+	}
+
+	@Test
+	void convenienceStoreTakesNoMenus() throws Exception {
+		long store = insertRestaurant("place-3", "편의점", FoodGroup.CONVENIENCE, 37.5, 127.0);
+
+		submitMenus(token, store, TWO_ITEMS)
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("NO_MENUS_FOR_CONVENIENCE"));
 	}
 
 	@Test

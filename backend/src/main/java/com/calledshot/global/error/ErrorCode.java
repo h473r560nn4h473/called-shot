@@ -31,6 +31,7 @@ public enum ErrorCode {
 	TOO_MANY_PENDING_SUBMISSIONS(HttpStatus.TOO_MANY_REQUESTS,
 			"처리를 기다리는 메뉴 신청이 너무 많습니다. 처리된 뒤 다시 신청해 주세요."),
 	MENU_NOT_FOUND(HttpStatus.NOT_FOUND, "메뉴를 찾을 수 없습니다."),
+	NO_MENUS_FOR_CONVENIENCE(HttpStatus.BAD_REQUEST, "편의점은 메뉴를 신청할 수 없습니다."),
 	DUPLICATE_MENU(HttpStatus.CONFLICT, "같은 이름의 메뉴가 이미 있습니다."),
 	REJECT_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "반려 사유를 입력해 주세요."),
 	REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "리뷰를 찾을 수 없습니다."),
