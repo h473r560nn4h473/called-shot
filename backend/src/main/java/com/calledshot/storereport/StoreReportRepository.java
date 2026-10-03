@@ -1,5 +1,6 @@
 package com.calledshot.storereport;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -14,6 +15,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 import com.calledshot.global.entity.ApprovalStatus;
+import com.calledshot.image.Image;
 
 public interface StoreReportRepository extends JpaRepository<StoreReport, Long> {
 
@@ -45,5 +47,15 @@ public interface StoreReportRepository extends JpaRepository<StoreReport, Long> 
 			  AND r.restaurant.hidden = false
 			""")
 	List<Object[]> findShownRestaurantIdsByIdIn(Collection<Long> ids);
+
+	/** 처리(승인·반려) 시각이 before 보다 이른 제보의 증거 사진. */
+	@Query("""
+			SELECT i FROM Image i
+			WHERE i.purpose = com.calledshot.image.ImagePurpose.STORE_EVIDENCE
+			  AND i.targetId IN (SELECT r.id FROM StoreReport r WHERE r.status IN :statuses AND r.reviewedAt < :before)
+			ORDER BY i.id
+			""")
+	List<Image> findEvidenceReviewedBefore(Collection<ApprovalStatus> statuses, LocalDateTime before,
+			Pageable pageable);
 
 }
