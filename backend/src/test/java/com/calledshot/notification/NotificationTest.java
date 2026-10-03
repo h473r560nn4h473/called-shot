@@ -2,6 +2,7 @@ package com.calledshot.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -21,6 +22,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.calledshot.comment.CommentService;
 import com.calledshot.comment.CommentTargetType;
+import com.calledshot.image.TestImages;
 import com.calledshot.support.IntegrationTest;
 import com.jayway.jsonpath.JsonPath;
 
@@ -178,6 +180,44 @@ class NotificationTest extends IntegrationTest {
 				.andExpect(jsonPath("$.content[0].type").value("MENU_APPROVED"))
 				.andExpect(jsonPath("$.content[0].targetType").value("MENU_SUBMISSION"))
 				.andExpect(jsonPath("$.content[0].targetId").value(submissionId));
+	}
+
+	private long storeReport(String json) throws Exception {
+		var request = multipart("/api/store-reports").file(jsonPart(json));
+		if (json.contains("CLOSURE")) {
+			request.file(TestImages.png("evidence", 10, 10));
+		}
+		return idOf(mockMvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerToken)));
+	}
+
+	@Test
+	void storeReportResultNotifiesReporter() throws Exception {
+		long restaurantId = insertRestaurant("1002", "별분식", "음식 › 기타 간이 › 김밥/만두/분식", 37.5665, 126.9780);
+		long other = insertRestaurant("1003", "고둥분식", "음식 › 기타 간이 › 김밥/만두/분식", 37.5665, 126.9780);
+		long updated = storeReport("{\"type\": \"UPDATE\", \"restaurantId\": %d, \"name\": \"별김밥\"}"
+				.formatted(restaurantId));
+		long closed = storeReport("{\"type\": \"CLOSURE\", \"restaurantId\": %d}".formatted(other));
+		long third = insertRestaurant("1004", "바다분식", "음식 › 기타 간이 › 김밥/만두/분식", 37.5665, 126.9780);
+		long rejected = storeReport("{\"type\": \"UPDATE\", \"restaurantId\": %d, \"name\": \"바다김밥\"}"
+				.formatted(third));
+
+		mockMvc.perform(post("/api/admin/store-reports/{id}/approve", updated)
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)).andExpect(status().isOk());
+		mockMvc.perform(post("/api/admin/store-reports/{id}/approve", closed)
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)).andExpect(status().isOk());
+		mockMvc.perform(post("/api/admin/store-reports/{id}/reject", rejected)
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"reason\": \"이름이 그대로예요\"}"))
+				.andExpect(status().isOk());
+
+		notificationsOf(ownerToken)
+				.andExpect(jsonPath("$.content[0].type").value("STORE_REPORT_REJECTED"))
+				.andExpect(jsonPath("$.content[0].message").value("가게 제보가 반려됐어요. 사유를 확인해 주세요."))
+				.andExpect(jsonPath("$.content[1].type").value("STORE_REPORT_APPROVED"))
+				.andExpect(jsonPath("$.content[1].targetId").value(closed))
+				.andExpect(jsonPath("$.content[2].type").value("STORE_REPORT_APPROVED"))
+				.andExpect(jsonPath("$.content[2].message").value("가게 제보가 반영됐어요."));
 	}
 
 	@Test

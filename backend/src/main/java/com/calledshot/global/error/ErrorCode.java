@@ -55,8 +55,9 @@ public enum ErrorCode {
 	DUPLICATE_PENDING_REPORT(HttpStatus.CONFLICT, "이 가게에 처리를 기다리는 제보가 이미 있습니다."),
 	EVIDENCE_REQUIRED(HttpStatus.BAD_REQUEST, "폐업 제보에는 증거 사진을 한 장 이상 첨부해 주세요."),
 	TOO_MANY_EVIDENCE(HttpStatus.BAD_REQUEST, "증거 사진은 3장까지 첨부할 수 있습니다."),
-
 	EVIDENCE_ONLY_FOR_CLOSURE(HttpStatus.BAD_REQUEST, "증거 사진은 폐업 제보에만 붙일 수 있습니다."),
+	EVIDENCE_NOT_FOUND(HttpStatus.NOT_FOUND, "증거 사진이 없습니다(처리 후 30일이 지나 삭제됐을 수 있습니다)."),
+
 	DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 가입된 이메일입니다."),
 	DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다."),
 	INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다."),

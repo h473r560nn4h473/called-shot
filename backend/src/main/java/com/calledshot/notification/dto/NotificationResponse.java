@@ -38,6 +38,8 @@ public record NotificationResponse(
 			case MENU_REJECTED -> "메뉴 등록 신청이 반려됐어요. 사유를 확인해 주세요.";
 			case REPORT_RESOLVED -> "신고하신 " + target + " 검토 결과: 숨김 처리했어요.";
 			case REPORT_REJECTED -> "신고하신 " + target + " 검토 결과: 규정 위반이 아니었어요.";
+			case STORE_REPORT_APPROVED -> "가게 제보가 반영됐어요.";
+			case STORE_REPORT_REJECTED -> "가게 제보가 반려됐어요. 사유를 확인해 주세요.";
 			case ACCOUNT_SUSPENDED -> "운영 정책에 따라 계정 이용이 정지됐어요.";
 		};
 	}

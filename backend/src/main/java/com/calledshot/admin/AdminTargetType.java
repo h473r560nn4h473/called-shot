@@ -8,5 +8,6 @@ public enum AdminTargetType {
 	COMMENT,
 	MENU,
 	MENU_SUBMISSION,
-	RESTAURANT
+	RESTAURANT,
+	STORE_REPORT
 }
