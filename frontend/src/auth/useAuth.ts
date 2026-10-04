@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
-import { authClient, broadcastLogout, client, reissue } from '@/api/client'
+import { authClient, broadcastLogout, reissue } from '@/api/client'
+import { fetchMe } from '@/api/me'
 import { tokenStore } from '@/auth/token'
-import type { Me } from '@/types/auth'
 
 export function useAccessToken(): string | null {
   return useSyncExternalStore(tokenStore.subscribe, tokenStore.get)
@@ -14,7 +14,7 @@ export function useAuth() {
   const queryClient = useQueryClient()
   const me = useQuery({
     queryKey: ['me'],
-    queryFn: async () => (await client.get<Me>('/users/me')).data,
+    queryFn: fetchMe,
     enabled: token !== null,
     staleTime: 60_000,
   })

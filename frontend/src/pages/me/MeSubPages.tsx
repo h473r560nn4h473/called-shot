@@ -1,0 +1,252 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router'
+import { nicknameExists } from '@/api/auth'
+import { getErrorMessage } from '@/api/client'
+import {
+  changeNickname, changePassword, changeProfileImage, myMenuSubmissions, removeProfileImage, startSocialLink,
+  unlinkSocial, withdraw,
+} from '@/api/me'
+import { tokenStore } from '@/auth/token'
+import { useAuth } from '@/auth/useAuth'
+import MiniBall from '@/components/MiniBall'
+import PageHeader from '@/components/PageHeader'
+import { Alert, Button, Card, Field, Spinner, StatusPill } from '@/components/ui'
+import { nicknameError, PASSWORD_RULE, passwordError, SOCIAL_PROVIDERS } from '@/lib/validation'
+import { LoginPrompt } from '@/pages/me/MePage'
+
+function useMeOrPrompt(path: string, title: string) {
+  const auth = useAuth()
+  const prompt = !auth.isLoggedIn ? <LoginPrompt next={path} title={title} />
+    : !auth.me ? <><PageHeader title={title} back /><Spinner /></> : null
+  return { ...auth, prompt }
+}
+
+export function ProfileEditPage() {
+  const { me, prompt } = useMeOrPrompt('/me/profile', '프로필')
+  const queryClient = useQueryClient()
+  const [nickname, setNickname] = useState<string>()
+  const [error, setError] = useState<string>()
+  const [done, setDone] = useState<string>()
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['me'] })
+  const photo = useMutation({
+    mutationFn: async (file: File | null) => {
+      if (file) await changeProfileImage(file)
+      else await removeProfileImage()
+    },
+    onSuccess: () => { setDone('프로필 사진을 바꿨어요.'); setError(undefined); return refresh() },
+    onError: (e) => setError(getErrorMessage(e, '사진을 바꾸지 못했어요.')),
+  })
+  if (prompt || !me) return prompt
+  const value = nickname ?? me.nickname
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault()
+    setDone(undefined)
+    const name = value.trim()
+    const invalid = nicknameError(name)
+    if (invalid) return setError(invalid)
+    if (name === me.nickname) return
+    try {
+      if (await nicknameExists(name)) return setError('이미 쓰고 있는 닉네임이에요.')
+      await changeNickname(name)
+      setError(undefined)
+      setDone('닉네임을 바꿨어요.')
+      await refresh()
+    }
+    catch (e) {
+      setError(getErrorMessage(e, '닉네임을 바꾸지 못했어요.'))
+    }
+  }
+
+  return (
+    <>
+      <PageHeader title="프로필" back />
+      <div className="space-y-3.5 px-3.5">
+        <Card className="flex items-center gap-4 p-4">
+          {me.profileImageUrl
+            ? <img src={me.profileImageUrl} alt="프로필 사진" className="h-18 w-18 rounded-full object-cover" />
+            : <MiniBall size={72} />}
+          <div className="flex gap-2">
+            <label className="cursor-pointer rounded-md bg-[linear-gradient(180deg,var(--color-violet),var(--color-violet-dark))] px-3 py-2 text-sm font-bold text-white shadow-[0_0_14px_rgba(130,100,255,.35)]">
+              사진 바꾸기
+              <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
+                     onChange={(e) => { const f = e.target.files?.[0]; if (f) photo.mutate(f); e.target.value = '' }} />
+            </label>
+            {me.profileImageUrl && <Button variant="sub" className="!py-2 !text-sm" onClick={() => photo.mutate(null)}>지우기</Button>}
+          </div>
+        </Card>
+        <Card className="p-4">
+          <form onSubmit={save} className="space-y-3" noValidate>
+            <Field label="닉네임" value={value} onChange={(e) => setNickname(e.target.value)} hint="2~12자의 한글, 영문, 숫자" />
+            <Button type="submit" className="w-full">저장</Button>
+          </form>
+        </Card>
+        {error && <Alert>{error}</Alert>}
+        {done && <Alert tone="info">{done}</Alert>}
+      </div>
+    </>
+  )
+}
+
+export function PasswordChangePage() {
+  const { prompt } = useMeOrPrompt('/me/password', '비밀번호 바꾸기')
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [error, setError] = useState<string>()
+  if (prompt) return prompt
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    const invalid = passwordError(next)
+    if (invalid) return setError(invalid)
+    try {
+      await changePassword(current, next)
+      tokenStore.set(null)
+      queryClient.clear()
+      navigate('/login?changed=1', { replace: true })
+    }
+    catch (e) {
+      setError(getErrorMessage(e, '비밀번호를 바꾸지 못했어요.'))
+    }
+  }
+
+  return (
+    <>
+      <PageHeader title="비밀번호 바꾸기" back />
+      <div className="px-3.5">
+        <Card className="p-4">
+          <form onSubmit={submit} className="space-y-4" noValidate>
+            <Field label="현재 비밀번호" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+            <Field label="새 비밀번호" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} hint={PASSWORD_RULE} />
+            {error && <Alert>{error}</Alert>}
+            <p className="text-xs text-muted">바꾸면 모든 기기에서 로그아웃돼요.</p>
+            <Button type="submit" className="w-full">바꾸기</Button>
+          </form>
+        </Card>
+      </div>
+    </>
+  )
+}
+
+export function SocialAccountsPage() {
+  const { me, isAdmin, prompt } = useMeOrPrompt('/me/social', '소셜 계정 연동')
+  const queryClient = useQueryClient()
+  const [error, setError] = useState<string>()
+  if (prompt || !me) return prompt
+
+  const link = async (provider: string) => {
+    try {
+      window.location.assign(await startSocialLink(provider))
+    }
+    catch (e) {
+      setError(getErrorMessage(e, '연동을 시작하지 못했어요.'))
+    }
+  }
+  const unlink = async (provider: string) => {
+    if (!window.confirm('연동을 해제할까요?')) return
+    try {
+      await unlinkSocial(provider)
+      await queryClient.invalidateQueries({ queryKey: ['me'] })
+    }
+    catch (e) {
+      setError(getErrorMessage(e, '해제하지 못했어요.'))
+    }
+  }
+
+  return (
+    <>
+      <PageHeader title="소셜 계정 연동" back />
+      <div className="space-y-3.5 px-3.5">
+        {isAdmin && <Alert tone="info">관리자 계정은 이메일로만 로그인해서 소셜 계정을 연동할 수 없어요.</Alert>}
+        <Card>
+          {SOCIAL_PROVIDERS.map((p) => {
+            const isLinked = me.socialProviders.includes(p.id)
+            return (
+              <div key={p.id} className="flex items-center justify-between border-t border-line px-4 py-3.5 first:border-t-0">
+                <span className="text-sm">{p.label} {isLinked && <span className="ml-1 text-xs text-ok">연동됨</span>}</span>
+                {isLinked
+                  ? <Button variant="sub" className="!px-3 !py-1.5 !text-xs" onClick={() => unlink(p.id)}>해제</Button>
+                  : <Button className="!px-3 !py-1.5 !text-xs" disabled={isAdmin} onClick={() => link(p.id)}>연동</Button>}
+              </div>
+            )
+          })}
+        </Card>
+        {error && <Alert>{error}</Alert>}
+      </div>
+    </>
+  )
+}
+
+export function MenuSubmissionsPage() {
+  const { isLoggedIn, prompt } = useMeOrPrompt('/me/menu-submissions', '메뉴 등록 신청')
+  const list = useQuery({ queryKey: ['me', 'menu-submissions'], queryFn: () => myMenuSubmissions(), enabled: isLoggedIn })
+  if (prompt) return prompt
+  return (
+    <>
+      <PageHeader title="메뉴 등록 신청" back />
+      <div className="space-y-3 px-3.5 pb-6">
+        {list.isPending && <Spinner />}
+        {list.data?.content.length === 0 && <p className="py-10 text-center text-sm text-muted">신청한 메뉴가 없어요.</p>}
+        {list.data?.content.map((s) => (
+          <Card key={s.id} className="p-4">
+            <div className="flex items-center justify-between text-sm font-bold">{s.restaurantName}<StatusPill status={s.status} /></div>
+            <ul className="mt-2 space-y-1 text-sm">
+              {s.items.map((item) => (
+                <li key={item.id} className="flex justify-between">
+                  <span>{item.name}{item.price !== null && <span className="ml-1 text-muted">{item.price.toLocaleString('ko-KR')}원</span>}</span>
+                  <StatusPill status={item.status} />
+                </li>
+              ))}
+            </ul>
+            {s.rejectReason && <p className="mt-2 rounded-[4px] border border-[rgba(255,110,90,.4)] bg-[rgba(255,110,90,.12)] px-2 py-1.5 text-xs text-bad">반려 사유: {s.rejectReason}</p>}
+          </Card>
+        ))}
+      </div>
+    </>
+  )
+}
+
+const CONFIRM_TEXT = '탈퇴합니다'
+
+export function WithdrawPage() {
+  const { me, prompt } = useMeOrPrompt('/me/withdraw', '회원 탈퇴')
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [input, setInput] = useState('')
+  const [error, setError] = useState<string>()
+  if (prompt || !me) return prompt
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    try {
+      await withdraw(me.hasPassword ? { password: input } : { confirmation: input })
+      tokenStore.set(null)
+      queryClient.clear()
+      navigate('/', { replace: true })
+    }
+    catch (e) {
+      setError(getErrorMessage(e, '탈퇴하지 못했어요.'))
+    }
+  }
+
+  return (
+    <>
+      <PageHeader title="회원 탈퇴" back />
+      <div className="space-y-3.5 px-3.5">
+        <Alert>탈퇴하면 되돌릴 수 없어요. 공개된 리뷰와 글은 "탈퇴한 회원"의 글로 남고, 승인 전 리뷰는 지워져요.</Alert>
+        <Card className="p-4">
+          <form onSubmit={submit} className="space-y-4">
+            {me.hasPassword
+              ? <Field label="비밀번호" type="password" autoComplete="current-password" value={input} onChange={(e) => setInput(e.target.value)} />
+              : <Field label={`확인을 위해 "${CONFIRM_TEXT}"라고 써 주세요`} value={input} onChange={(e) => setInput(e.target.value)} />}
+            {error && <Alert>{error}</Alert>}
+            <Button type="submit" variant="main" className="w-full" disabled={!input}>탈퇴하기</Button>
+          </form>
+        </Card>
+      </div>
+    </>
+  )
+}

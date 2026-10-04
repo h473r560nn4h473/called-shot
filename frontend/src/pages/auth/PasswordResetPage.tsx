@@ -1,0 +1,56 @@
+import { useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router'
+import { resetPassword } from '@/api/auth'
+import { getErrorMessage } from '@/api/client'
+import PageHeader from '@/components/PageHeader'
+import { Alert, Button, Card, Field } from '@/components/ui'
+import { PASSWORD_RULE, passwordError } from '@/lib/validation'
+import EmailVerifyStep from '@/pages/auth/EmailVerifyStep'
+
+export default function PasswordResetPage() {
+  const navigate = useNavigate()
+  const [token, setToken] = useState<string>()
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState<string>()
+  const [formError, setFormError] = useState<string>()
+  const [busy, setBusy] = useState(false)
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!token) return
+    const invalid = passwordError(password)
+    setError(invalid)
+    if (invalid) return
+    setBusy(true)
+    try {
+      await resetPassword({ verificationToken: token, newPassword: password })
+      navigate('/login?reset=1', { replace: true })
+    }
+    catch (e) {
+      setFormError(getErrorMessage(e, '비밀번호를 바꾸지 못했어요.'))
+    }
+    finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <PageHeader title="비밀번호 재설정" back />
+      <div className="px-4 pt-2">
+        <Card className="p-4">
+          {!token ? (
+            <EmailVerifyStep purpose="PASSWORD_RESET" onVerified={(_, t) => setToken(t)} />
+          ) : (
+            <form onSubmit={submit} className="space-y-4" noValidate>
+              <Field label="새 비밀번호" type="password" autoComplete="new-password" value={password}
+                     onChange={(e) => setPassword(e.target.value)} error={error} hint={PASSWORD_RULE} />
+              {formError && <Alert>{formError}</Alert>}
+              <Button type="submit" className="w-full" disabled={busy}>비밀번호 바꾸기</Button>
+            </form>
+          )}
+        </Card>
+      </div>
+    </>
+  )
+}

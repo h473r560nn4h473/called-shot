@@ -39,7 +39,7 @@ public class EmailVerificationService {
 	/** 한 시간에 발급하는 코드 수 상한. 요청할 때마다 틀린 횟수가 새로 시작되므로 이것으로 맞혀 볼 수 있는 총 횟수를 묶는다. */
 	static final int MAX_CODES_PER_HOUR = 5;
 
-	static final String SUBJECT_PREFIX = "[called-shot] ";
+	static final String SUBJECT_PREFIX = "[Called Shot] ";
 
 	private final EmailVerificationRepository verificationRepository;
 	private final UserRepository userRepository;

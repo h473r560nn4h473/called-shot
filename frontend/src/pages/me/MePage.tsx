@@ -1,0 +1,121 @@
+import { useQuery } from '@tanstack/react-query'
+import { Link, useSearchParams } from 'react-router'
+import { myMenuSubmissions, myPosts, myReviews } from '@/api/me'
+import { useAuth } from '@/auth/useAuth'
+import MiniBall from '@/components/MiniBall'
+import PageHeader from '@/components/PageHeader'
+import { Alert, Badge, Card, Spinner, StatusPill } from '@/components/ui'
+import { providerLabel } from '@/lib/validation'
+
+const LINK_ERRORS: Record<string, string> = {
+  'in-use': '이미 다른 회원에게 연결된 소셜 계정이에요.',
+  'already-linked': '이미 연동된 서비스예요. 해제한 뒤 다시 연동해 주세요.',
+  admin: '관리자 계정은 소셜 계정을 연동할 수 없어요.',
+  unavailable: '연동을 마치지 못했어요. 다시 시도해 주세요.',
+}
+
+/** 로그인이 필요한 화면에서 쓴다. */
+export function LoginPrompt({ next, title }: { next: string; title: string }) {
+  return (
+    <>
+      <PageHeader title={title} />
+      <div className="px-6 py-14 text-center">
+        <p className="font-sans text-xl text-text">로그인이 필요해요</p>
+        <Link to={`/login?next=${encodeURIComponent(next)}`} className="mt-5 inline-block rounded-md bg-[linear-gradient(180deg,var(--color-violet),var(--color-violet-dark))] px-6 py-2.5 text-sm font-bold text-white shadow-[0_0_14px_rgba(130,100,255,.35)]">
+          로그인
+        </Link>
+      </div>
+    </>
+  )
+}
+
+export default function MePage() {
+  const { me, isLoggedIn, isAdmin, loading, logout } = useAuth()
+  const [params] = useSearchParams()
+  const reviews = useQuery({ queryKey: ['me', 'reviews'], queryFn: () => myReviews(), enabled: isLoggedIn })
+  const posts = useQuery({ queryKey: ['me', 'posts'], queryFn: () => myPosts(), enabled: isLoggedIn })
+  // 활동 수는 첫 쪽에 딸려 오는 전체 개수만 쓴다
+  const menuSubmissions = useQuery({ queryKey: ['me', 'menu-submissions', 'count'], queryFn: () => myMenuSubmissions(0, 1), enabled: isLoggedIn })
+
+  if (!isLoggedIn) return <LoginPrompt next="/me" title="성좌" />
+  if (loading || !me) return <><PageHeader title="성좌" /><Spinner /></>
+
+  const linked = params.get('linked')
+  const linkError = LINK_ERRORS[params.get('linkError') ?? '']
+  return (
+    <>
+      <PageHeader title="성좌">
+        <div className="mt-3 flex items-center gap-3.5">
+          {me.profileImageUrl
+            ? <img src={me.profileImageUrl} alt="" className="h-15 w-15 rounded-full border-2 border-line object-cover" />
+            : <MiniBall size={60} />}
+          <div>
+            <p className="text-lg font-bold">{me.nickname}</p>
+            {me.email && <p className="text-xs text-muted">{me.email}</p>}
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {me.hasPassword && <span className="rounded-[4px] border border-line bg-glass-strong px-2 py-0.5 text-[11px] text-muted">이메일</span>}
+              {me.socialProviders.map((p) => <span key={p} className="rounded-[4px] border border-line bg-glass-strong px-2 py-0.5 text-[11px] text-muted">{providerLabel(p)} 연동</span>)}
+              {isAdmin && <Badge tone="notice">관리자</Badge>}
+            </div>
+          </div>
+        </div>
+      </PageHeader>
+
+      <div className="space-y-3.5 px-3.5 pb-6">
+        {linked && <Alert tone="info">{providerLabel(linked)} 연동을 마쳤어요.</Alert>}
+        {linkError && <Alert>{linkError}</Alert>}
+
+        <Card className="py-3">
+          <ul aria-label="활동" className="grid grid-cols-2 text-center">
+            <li><b className="block text-base text-text">{reviews.data?.totalElements ?? '-'}</b><span className="text-[11.5px] text-muted">리뷰</span></li>
+            <li><b className="block text-base text-text">{menuSubmissions.data?.totalElements ?? '-'}</b><span className="text-[11.5px] text-muted">메뉴 제보</span></li>
+          </ul>
+        </Card>
+
+        <Card>
+          <h2 className="px-4 pt-3.5 pb-1.5 text-sm font-bold">내 리뷰</h2>
+          {reviews.data?.content.length === 0 && <p className="px-4 pb-4 text-sm text-muted">아직 쓴 리뷰가 없어요.</p>}
+          {reviews.data?.content.map((r) => (
+            <Link key={r.id} to={`/restaurants/${r.restaurantId}`} className="block border-t border-line px-4 py-3 first-of-type:border-t-0">
+              <div className="flex items-center justify-between text-sm">{r.restaurantName}<StatusPill status={r.status} hidden={r.hidden} /></div>
+              {r.status === 'REJECTED' && r.rejectReason
+                ? <p className="mt-1.5 rounded-[4px] border border-[rgba(255,110,90,.4)] bg-[rgba(255,110,90,.12)] px-2 py-1.5 text-xs text-bad">반려 사유: {r.rejectReason}</p>
+                : <p className="mt-0.5 text-xs text-muted">{'★'.repeat(r.rating)} · {r.visitDate}</p>}
+            </Link>
+          ))}
+        </Card>
+
+        <Card>
+          <h2 className="px-4 pt-3.5 pb-1.5 text-sm font-bold">내 글</h2>
+          {posts.data?.content.length === 0 && <p className="px-4 pb-4 text-sm text-muted">아직 쓴 글이 없어요.</p>}
+          {posts.data?.content.map((p) => (
+            <Link key={p.id} to={`/board/${p.id}`} className="flex items-center justify-between border-t border-line px-4 py-3 text-sm first-of-type:border-t-0">
+              <span className="truncate">{p.title}</span>
+              {p.hidden && <StatusPill status="APPROVED" hidden />}
+            </Link>
+          ))}
+        </Card>
+
+        <Card>
+          {[
+            ['/me/profile', '닉네임·프로필 사진 바꾸기'],
+            ...(me.hasPassword ? [['/me/password', '비밀번호 바꾸기']] : []),
+            ['/me/social', '소셜 계정 연동'],
+            ['/me/menu-submissions', '메뉴 등록 신청 내역'],
+            ...(isAdmin ? [['/admin', '관리자 화면']] : []),
+          ].map(([to, label]) => (
+            <Link key={to} to={to} className="flex justify-between border-t border-line px-4 py-3.5 text-sm first:border-t-0">
+              {label}<span className="text-muted">›</span>
+            </Link>
+          ))}
+          <button type="button" onClick={logout} className="flex w-full justify-between border-t border-line px-4 py-3.5 text-sm">
+            로그아웃<span className="text-muted">›</span>
+          </button>
+          <Link to="/me/withdraw" className="flex justify-between border-t border-line px-4 py-3.5 text-sm text-bad">
+            회원 탈퇴<span className="text-muted">›</span>
+          </Link>
+        </Card>
+      </div>
+    </>
+  )
+}
