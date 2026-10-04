@@ -1,4 +1,5 @@
 import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
+import { chipClass } from '@/lib/chip'
 import type { ApprovalStatus } from '@/types/content'
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string; hint?: string }
@@ -42,6 +43,11 @@ export function Button({ variant = 'main', className = '', ...rest }: ButtonHTML
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <section className={`rounded-md border border-line bg-glass backdrop-blur-[2px] ${className}`}>{children}</section>
+}
+
+/** 선택할 수 있는 작은 칸(거리·분류 고르기). 선택되면 보라. */
+export function Chip({ selected = false, className = '', ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { selected?: boolean }) {
+  return <button type="button" aria-pressed={selected} className={chipClass(selected, className)} {...rest} />
 }
 
 type BadgeTone = 'ok' | 'wait' | 'bad' | 'hidden' | 'notice'
