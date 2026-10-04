@@ -29,22 +29,11 @@ import com.calledshot.global.geo.GeoPoint;
 /** 실제 카카오 서버 대신 MockRestServiceServer가 요청을 검사하고 정해둔 응답을 돌려준다. */
 class KakaoLocalClientTest {
 
-	private static final String KEYWORD_URL = "https://dapi.kakao.com/v2/local/search/keyword.json";
 	private static final String ADDRESS_URL = "https://dapi.kakao.com/v2/local/search/address.json";
 
 	private static final String ONE_ADDRESS = """
 			{"meta": {"is_end": true},
 			 "documents": [{"address_name": "서울 영등포구 문래동6가 57", "x": "126.8863", "y": "37.5178"}]}
-			""";
-
-	private static final String TWO_PLACES = """
-			{
-			  "meta": {"total_count": 2, "pageable_count": 2, "is_end": true},
-			  "documents": [
-			    {"id": "26338954", "place_name": "문래역 2호선", "x": "126.8947", "y": "37.5180"},
-			    {"id": "11223344", "place_name": "문래동 주민센터", "x": "126.8850", "y": "37.5170"}
-			  ]
-			}
 			""";
 
 	private static final String EMPTY = "{\"meta\": {\"is_end\": true}, \"documents\": []}";
@@ -77,27 +66,6 @@ class KakaoLocalClientTest {
 		server.expect(requestTo(startsWith(ADDRESS_URL))).andRespond(withSuccess(EMPTY, MediaType.APPLICATION_JSON));
 
 		assertThat(client.findAddress("없는 주소")).isEmpty();
-	}
-
-	@Test
-	void findPlaceReturnsFirstKeywordResult() {
-		server.expect(requestTo(startsWith(KEYWORD_URL)))
-				.andExpect(queryParam("query", UriUtils.encode("문래", StandardCharsets.UTF_8)))
-				.andExpect(queryParam("size", "1"))
-				.andRespond(withSuccess(TWO_PLACES, MediaType.APPLICATION_JSON));
-
-		assertThat(client.findPlace("문래")).contains(new KakaoPlace("문래역 2호선", 37.5180, 126.8947));
-	}
-
-	@Test
-	void specialCharactersInKeywordAreEncodedStrictly() {
-		server.expect(requestTo(startsWith(KEYWORD_URL)))
-				.andExpect(queryParam("query", "a%2Bb%20%7Bx%7D"))
-				.andRespond(withSuccess(TWO_PLACES, MediaType.APPLICATION_JSON));
-
-		client.findPlace("a+b {x}");
-
-		server.verify();
 	}
 
 	@Test
@@ -150,10 +118,10 @@ class KakaoLocalClientTest {
 
 	@Test
 	void missingDocumentsBecomesKakaoApiException() {
-		server.expect(requestTo(startsWith(KEYWORD_URL)))
+		server.expect(requestTo(startsWith(ADDRESS_URL)))
 				.andRespond(withSuccess("{\"meta\": {\"is_end\": true}}", MediaType.APPLICATION_JSON));
 
-		assertThatThrownBy(() -> client.findPlace("문래")).isInstanceOf(KakaoApiException.class);
+		assertThatThrownBy(() -> client.findAddress("문래")).isInstanceOf(KakaoApiException.class);
 	}
 
 	@Test

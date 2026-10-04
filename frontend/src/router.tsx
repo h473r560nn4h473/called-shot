@@ -10,7 +10,7 @@ import {
   MenuSubmissionsPage, PasswordChangePage, ProfileEditPage, SocialAccountsPage, WithdrawPage,
 } from '@/pages/me/MeSubPages'
 import NotFoundPage from '@/pages/NotFoundPage'
-import PickPage from '@/pages/PickPage'
+import PickPage from '@/pages/pick/PickPage'
 import RouteErrorPage from '@/pages/RouteErrorPage'
 
 export const routes: RouteObject[] = [

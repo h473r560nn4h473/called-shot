@@ -4,3 +4,34 @@ import { afterEach } from 'vitest'
 
 afterEach(() => cleanup())
 
+/**
+ * jsdom 에는 캔버스 그리기가 없다. 2D 컨텍스트를 달라고 하면 아무것도 그리지 않는 가짜를 준다.
+ * 픽셀을 읽으면 빈(투명) 픽셀을 돌려주고 그라데이션을 만들면 색을 받아만 두는 물건을 돌려주며 나머지 함수는 아무 일도 하지 않는다.
+ */
+function fakeContext2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  const noop = () => {}
+  const pixels = (w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(Math.max(0, w * h * 4)) })
+  const known: Record<PropertyKey, unknown> = {
+    canvas,
+    getImageData: (_x: number, _y: number, w: number, h: number) => pixels(w, h),
+    createImageData: (w: number, h: number) => pixels(w, h),
+    createLinearGradient: () => ({ addColorStop: noop }),
+    createRadialGradient: () => ({ addColorStop: noop }),
+    measureText: () => ({ width: 0 }),
+  }
+  return new Proxy(known, {
+    get: (target, key) => (key in target ? target[key] : noop),
+    set: (target, key, value) => {
+      target[key] = value
+      return true
+    },
+  }) as unknown as CanvasRenderingContext2D
+}
+
+Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+  configurable: true,
+  writable: true,
+  value: function getContext(this: HTMLCanvasElement, kind: string) {
+    return kind === '2d' ? fakeContext2d(this) : null
+  },
+})

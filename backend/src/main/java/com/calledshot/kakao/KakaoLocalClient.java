@@ -17,7 +17,7 @@ import org.springframework.web.util.UriBuilder;
 import com.calledshot.global.geo.GeoPoint;
 
 /**
- * 카카오 로컬 API 로 주소·장소 이름을 좌표로 바꾼다. 결과는 저장하지 않는다. HTTP 호출 실패(오류 응답·연결 실패·타임아웃)와 예상과 다른 응답 형식은
+ * 카카오 로컬 API 로 주소를 좌표로 바꾼다. 결과는 저장하지 않는다. HTTP 호출 실패(오류 응답·연결 실패·타임아웃)와 예상과 다른 응답 형식은
  * KakaoApiException 하나로 알리고 원인은 서버 로그에 남긴다(잘못된 키나 권한 문제를 장애와 구분하기 위해).
  */
 @Slf4j
@@ -38,20 +38,6 @@ public class KakaoLocalClient {
 				.stream()
 				.findFirst()
 				.map(document -> new GeoPoint(Double.parseDouble(document.y()), Double.parseDouble(document.x()))));
-	}
-
-	/**
-	 * 장소 이름(역·건물 등)으로 검색한 첫 결과.
-	 * 사용자 입력은 URI 변수({query})로 넘겨야 + { } 같은 문자까지 빠짐없이 인코딩된다.
-	 */
-	public Optional<KakaoPlace> findPlace(String query) {
-		return call(() -> documents(get(uri -> uri.path("/v2/local/search/keyword.json")
-				.queryParam("query", "{query}")
-				.queryParam("size", 1)
-				.build(query)))
-				.stream()
-				.findFirst()
-				.map(KakaoPlace::from));
 	}
 
 	private KakaoSearchResponse get(Function<UriBuilder, URI> uri) {

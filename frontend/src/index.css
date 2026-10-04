@@ -28,6 +28,62 @@
   ::placeholder { color: #7d77ad; }
 }
 
+@layer components {
+  /* 굴리는 공: 그냥 누르면 꿈틀하고 끌 때 그림이 따라 끌려 나오지 않게 */
+  .oracle-ball, .oracle-ball * { -webkit-user-drag: none; }
+  .oracle-ball.nudge { animation: ball-nudge .45s ease-in-out; }
+  /* 굴리기 안내 궤도의 점선이 흐른다 */
+  .orbit-flow { animation: orbit-flow 1.6s linear infinite; }
+}
+
+@keyframes ball-nudge { 0%, 100% { rotate: 0deg } 30% { rotate: -6deg } 70% { rotate: 5deg } }
+@keyframes orbit-flow { to { stroke-dashoffset: -26; } }
+
+/* 구멍 속 글자가 번지듯 떠오른다 */
+@keyframes hole-bloom { from { opacity: 0; filter: blur(4px) } to { opacity: 1; filter: none } }
+.hole-answer { animation: hole-bloom .6s .1s both; }
+/* 해독 실패: 몇 초마다 짧게 좌우로 떨리며 붉은색·푸른색이 어긋난다 */
+@keyframes scramble-jitter {
+  0%, 86%, 100% { transform: none; text-shadow: none }
+  88% { transform: translateX(-1.5px); text-shadow: 1px 0 rgba(255,60,90,.8), -1px 0 rgba(60,200,255,.8) }
+  91% { transform: translateX(1px); text-shadow: -1px 0 rgba(255,60,90,.8), 1px 0 rgba(60,200,255,.8) }
+  94% { transform: none }
+}
+.scramble-jitter { animation: scramble-jitter 2.6s steps(1) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hole-answer, .scramble-jitter { animation: none; }
+}
+
+/* 해독 실패 화면: 공 밖이 신호 끊기듯 두어 번 깜빡이다 꺼지고(0.4초) 닫히면 천천히(0.8초) 돌아온다 */
+@keyframes signal-out { 0% { opacity: 0 } 22.5% { opacity: 1 } 50% { opacity: 0 } 82.5% { opacity: .7 } 100% { opacity: 0 } }
+@keyframes signal-back { from { opacity: 0 } }
+.signal-fade[data-signal='out'] { animation: signal-out .4s steps(1, end) var(--signal-delay, 0s) both; }
+.signal-fade[data-signal='back'] { animation: signal-back .8s ease; }
+/* 화면 위 덮개: 잔 노이즈와 주사선은 서서히 깔린다 */
+@keyframes signal-fx-in { from { opacity: 0 } }
+.signal-noise { opacity: .13; image-rendering: pixelated; animation: signal-fx-in .6s both; }
+.signal-scan { opacity: .75; background: repeating-linear-gradient(0deg, rgba(0,0,0,.32) 0 1px, transparent 1px 3px); animation: signal-fx-in .6s both; }
+/* 찢어진 가로 띠: 뒤 화면의 색을 틀어 보인다 */
+.signal-tear {
+  position: absolute; left: -12px; right: -12px; display: block;
+  backdrop-filter: hue-rotate(150deg) saturate(3) brightness(1.25);
+  -webkit-backdrop-filter: hue-rotate(150deg) saturate(3) brightness(1.25);
+  background: rgba(110,255,230,.05); border-top: 1px solid rgba(255,255,255,.12);
+}
+.signal-block { position: absolute; display: block; opacity: .75; }
+/* 위치 없이 굴렸을 때 빈 구멍 속 오류 효과: 서서히 깔리고 노이즈는 흐리게 밝히기만 한다 */
+.hole-glitch { animation: signal-fx-in .5s both; }
+.hole-noise { opacity: .22; image-rendering: pixelated; mix-blend-mode: screen; }
+.hole-scan { opacity: .8; background: repeating-linear-gradient(0deg, rgba(0,0,0,.35) 0 1px, transparent 1px 3px); }
+.hole-tear { border-top: 1px solid rgba(255,255,255,.12); }
+@media (prefers-reduced-motion: reduce) {
+  /* 깜빡임 없이 어둡게 꺼지기만 한다 */
+  .signal-fade { transition: opacity .8s ease; }
+  .signal-fade[data-signal='out'] { animation: none; opacity: 0; transition-duration: .4s; }
+  .signal-fade[data-signal='back'] { animation: none; }
+}
+
 /* 모든 화면 바탕: 밤색 위에 보라·청록 빛 번짐 두 개 */
 @utility scene {
   background:
@@ -35,3 +91,13 @@
     radial-gradient(ellipse at 90% 85%, rgba(20, 120, 170, .28), transparent 50%),
     var(--color-night);
 }
+
+/* 배경 별 밝기: 값으로 등록해 두면 계시가 나올 때 반짝임을 끊지 않고 서서히 밝아진다 */
+@property --o { syntax: '<number>'; inherits: false; initial-value: .3; }
+/* 별마다 다른 반짝임 모양 세 가지(크기와 밝기만 살짝) */
+@keyframes twA { 0%, 78%, 94%, 100% { opacity: var(--o); transform: scale(1); } 86% { opacity: calc(var(--o) * var(--amp)); transform: scale(1.3); } }
+@keyframes twB { 0%, 30%, 50%, 100% { opacity: var(--o); transform: scale(1); } 38% { opacity: calc(var(--o) * var(--amp)); transform: scale(1.25); } }
+@keyframes twC { 0%, 55%, 74%, 100% { opacity: var(--o); transform: scale(1); } 60% { opacity: calc(var(--o) * var(--amp)); transform: scale(1.2); } 64% { opacity: var(--o); } 68% { opacity: calc(var(--o) * (var(--amp) - .3)); transform: scale(1.15); } }
+/* 작은곰자리 선이 그어지고 별이 떠오르는 움직임 */
+@keyframes constDraw { to { stroke-dashoffset: 0; } }
+@keyframes constPop { to { opacity: 1; transform: none; } }
