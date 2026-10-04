@@ -50,6 +50,13 @@ class EmailVerificationTest extends IntegrationTest {
 	}
 
 	@Test
+	void subjectStartsWithServiceName() throws Exception {
+		request(NEW_EMAIL, "SIGNUP").andExpect(status().isAccepted());
+
+		assertThat(mails.sentTo(NEW_EMAIL).getFirst().subject()).isEqualTo("[Called Shot] 회원가입 인증코드");
+	}
+
+	@Test
 	void registeredEmailGetsNoticeInsteadOfCode() throws Exception {
 		signUp("me@calledshot.test", "별지기");
 		mails.clear();
