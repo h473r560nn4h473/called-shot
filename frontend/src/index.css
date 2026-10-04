@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+/* 디자인 규칙(깊은 밤하늘 바탕 + 어두운 유리 카드)의 색·글꼴 */
+@theme {
+  --color-night: #06050e;
+  --color-glass: rgba(26, 21, 58, .72);
+  --color-glass-strong: rgba(40, 32, 86, .6);
+  --color-line: rgba(170, 150, 255, .22);
+  --color-text: #ecebff;
+  --color-muted: #a9a3d6;
+  --color-violet: #7a62e6;
+  --color-violet-dark: #5b47b8;
+  --color-gold: #ffd77a;
+  --color-sky: #8fd8ff;
+  --color-pink: #ff8fc8;
+  --color-ok: #7fe0b8;
+  --color-bad: #ff9d8a;
+
+  --font-sans: 'Noto Sans KR', system-ui, sans-serif;
+  --font-logo: 'Orbitron', 'Noto Sans KR', sans-serif;
+}
+
+@layer base {
+  /* 날짜 고르기·고르기 칸이 펼치는 브라우저 기본 창도 어두운 색으로 */
+  html { background: var(--color-night); color-scheme: dark; }
+  body { @apply bg-night font-sans text-text antialiased; }
+  button { cursor: pointer; }
+  ::placeholder { color: #7d77ad; }
+}
+
+/* 모든 화면 바탕: 밤색 위에 보라·청록 빛 번짐 두 개 */
+@utility scene {
+  background:
+    radial-gradient(ellipse at 15% 0%, rgba(110, 60, 220, .38), transparent 55%),
+    radial-gradient(ellipse at 90% 85%, rgba(20, 120, 170, .28), transparent 50%),
+    var(--color-night);
+}
