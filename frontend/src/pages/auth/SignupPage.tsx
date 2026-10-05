@@ -47,7 +47,7 @@ export default function SignupPage() {
   return (
     <>
       <PageHeader title="회원가입" back />
-      <div className="space-y-4 px-4 pt-2">
+      <div className="narrow space-y-4 px-4 pt-2">
         {/* 끝낸 단계는 초록 체크이고 지금 단계는 보라 */}
         <ol className="flex gap-1.5 text-[11.5px] font-bold">
           <li className={`flex-1 rounded-md border py-1.5 text-center ${verified ? 'border-[rgba(60,190,140,.4)] text-ok' : 'border-[#8f7cf0] bg-violet/30 text-white'}`}>

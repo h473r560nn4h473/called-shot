@@ -61,7 +61,8 @@ export default function MePage() {
         </div>
       </PageHeader>
 
-      <div className="space-y-3.5 px-3.5 pb-6">
+      {/* 넓은 화면에서는 메뉴를 왼쪽 칸에 두고 나머지를 오른쪽 칸에 둔다 */}
+      <div className="space-y-3.5 px-3.5 pb-6 wide lg:grid lg:grid-cols-[260px_1fr] lg:items-start lg:gap-5 lg:space-y-0 lg:px-6 lg:*:col-start-2">
         {linked && <Alert tone="info">{providerLabel(linked)} 연동을 마쳤어요.</Alert>}
         {linkError && <Alert>{linkError}</Alert>}
 
@@ -96,7 +97,7 @@ export default function MePage() {
           ))}
         </Card>
 
-        <Card>
+        <Card className="lg:col-start-1! lg:row-span-6 lg:row-start-1">
           {[
             ['/me/profile', '닉네임·프로필 사진 바꾸기'],
             ...(me.hasPassword ? [['/me/password', '비밀번호 바꾸기']] : []),
