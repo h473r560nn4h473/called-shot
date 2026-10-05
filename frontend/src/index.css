@@ -92,6 +92,22 @@
     var(--color-night);
 }
 
+/* ---- 넓은 화면(lg: 1024px 이상) ---- */
+/* 입력 화면 본문: 넓은 화면에서도 휴대폰 폭으로 가운데에 둔다 */
+@utility narrow {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 480px;
+}
+
+/* 목록·상세 화면 본문: 넓은 화면에서 이 폭까지 넓힌다 */
+@utility wide {
+  @media (width >= 64rem) {
+    margin-inline: auto;
+    max-width: 1120px;
+  }
+}
+
 /* 배경 별 밝기: 값으로 등록해 두면 계시가 나올 때 반짝임을 끊지 않고 서서히 밝아진다 */
 @property --o { syntax: '<number>'; inherits: false; initial-value: .3; }
 /* 별마다 다른 반짝임 모양 세 가지(크기와 밝기만 살짝) */

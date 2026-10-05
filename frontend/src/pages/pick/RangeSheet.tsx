@@ -57,7 +57,7 @@ export default function RangeSheet({ placeLabel, picking, onPicking, picker, onH
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-[rgba(4,3,12,.6)]"
+      className="fixed inset-0 z-40 flex items-end justify-center bg-[rgba(4,3,12,.6)] lg:items-start lg:pt-[10dvh]"
       onPointerDown={(e) => {
         pressedOutside.current = e.target === e.currentTarget
       }}
@@ -72,7 +72,7 @@ export default function RangeSheet({ placeLabel, picking, onPicking, picker, onH
         aria-modal="true"
         aria-label="거리·분류"
         tabIndex={-1}
-        className="max-h-[90dvh] w-full max-w-[480px] overflow-y-auto overscroll-contain rounded-t-md border border-line bg-[rgba(16,12,38,.97)] p-5 text-text outline-none"
+        className="max-h-[90dvh] w-full max-w-[480px] lg:max-h-[84dvh] overflow-y-auto overscroll-contain rounded-t-md border border-line bg-[rgba(16,12,38,.97)] p-5 text-text outline-none lg:rounded-md"
       >
         {/* 기준 위치: 제목 옆에 지금 위치 이름이 있고 그 아래 거리·분류 칩과 같은 모양의 단추 둘 */}
         <div className="mb-2 flex min-w-0 items-baseline gap-2">

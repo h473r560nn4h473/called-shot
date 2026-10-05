@@ -62,7 +62,7 @@ export function ProfileEditPage() {
   return (
     <>
       <PageHeader title="프로필" back />
-      <div className="space-y-3.5 px-3.5">
+      <div className="narrow space-y-3.5 px-3.5">
         <Card className="flex items-center gap-4 p-4">
           {me.profileImageUrl
             ? <img src={me.profileImageUrl} alt="프로필 사진" className="h-18 w-18 rounded-full object-cover" />
@@ -116,7 +116,7 @@ export function PasswordChangePage() {
   return (
     <>
       <PageHeader title="비밀번호 바꾸기" back />
-      <div className="px-3.5">
+      <div className="narrow px-3.5">
         <Card className="p-4">
           <form onSubmit={submit} className="space-y-4" noValidate>
             <Field label="현재 비밀번호" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
@@ -159,7 +159,7 @@ export function SocialAccountsPage() {
   return (
     <>
       <PageHeader title="소셜 계정 연동" back />
-      <div className="space-y-3.5 px-3.5">
+      <div className="narrow space-y-3.5 px-3.5">
         {isAdmin && <Alert tone="info">관리자 계정은 이메일로만 로그인해서 소셜 계정을 연동할 수 없어요.</Alert>}
         <Card>
           {SOCIAL_PROVIDERS.map((p) => {
@@ -187,7 +187,7 @@ export function MenuSubmissionsPage() {
   return (
     <>
       <PageHeader title="메뉴 등록 신청" back />
-      <div className="space-y-3 px-3.5 pb-6">
+      <div className="narrow space-y-3 px-3.5 pb-6">
         {list.isPending && <Spinner />}
         {list.data?.content.length === 0 && <p className="py-10 text-center text-sm text-muted">신청한 메뉴가 없어요.</p>}
         {list.data?.content.map((s) => (
@@ -235,7 +235,7 @@ export function WithdrawPage() {
   return (
     <>
       <PageHeader title="회원 탈퇴" back />
-      <div className="space-y-3.5 px-3.5">
+      <div className="narrow space-y-3.5 px-3.5">
         <Alert>탈퇴하면 되돌릴 수 없어요. 공개된 리뷰와 글은 "탈퇴한 회원"의 글로 남고, 승인 전 리뷰는 지워져요.</Alert>
         <Card className="p-4">
           <form onSubmit={submit} className="space-y-4">

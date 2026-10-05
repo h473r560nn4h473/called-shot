@@ -15,17 +15,20 @@ type Props = {
 export default function PageHeader({ title, back, right, children }: Props) {
   const navigate = useNavigate()
   return (
-    <header className="relative bg-[linear-gradient(rgba(6,5,14,.92),rgba(6,5,14,.75))] px-4 pt-4 pb-3 text-text">
-      <div className="flex h-9 items-center justify-between">
-        {back ? (
-          <button type="button" aria-label="뒤로" onClick={() => navigate(-1)} className="grid h-9 w-9 place-items-center text-xl text-muted">
-            <span aria-hidden="true">‹</span>
-          </button>
-        ) : <span className="w-9" />}
-        {title !== undefined && <h1 className="text-lg font-bold">{title}</h1>}
-        {right ?? <span className="w-9" />}
+    <header className="relative bg-[linear-gradient(rgba(6,5,14,.92),rgba(6,5,14,.75))] px-4 pt-4 pb-3 text-text lg:pt-6 lg:pb-5">
+      <div className="wide">
+        {/* 넓은 화면에서는 제목을 왼쪽에 크게 두고 빈 자리 맞춤용 칸은 숨긴다 */}
+        <div className="flex h-9 items-center justify-between lg:justify-start lg:gap-3">
+          {back ? (
+            <button type="button" aria-label="뒤로" onClick={() => navigate(-1)} className="grid h-9 w-9 place-items-center text-xl text-muted">
+              <span aria-hidden="true">‹</span>
+            </button>
+          ) : <span className="w-9 lg:hidden" />}
+          {title !== undefined && <h1 className="text-lg font-bold lg:text-3xl">{title}</h1>}
+          {right ? <div className="lg:ml-auto">{right}</div> : <span className="w-9 lg:hidden" />}
+        </div>
+        {children}
       </div>
-      {children}
       <span aria-hidden="true" className="absolute inset-x-4 bottom-0 h-px bg-[linear-gradient(90deg,transparent,rgba(190,170,255,.55),transparent)]" />
     </header>
   )

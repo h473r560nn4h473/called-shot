@@ -601,6 +601,30 @@ test('rareWithReducedMotionOnlyDims', async () => {
   }
 })
 
+test('wideRareDarkensTopBarAndMenuPressCloses', async () => {
+  const original = window.matchMedia
+  window.matchMedia = vi.fn((query: string) => ({
+    matches: query.includes('min-width'), addEventListener() {}, removeEventListener() {},
+  })) as unknown as typeof window.matchMedia
+  try {
+    rareDeps.chance = 1
+    fakeClock()
+    renderRoute('/')
+    await roll()
+    const nav = screen.getByRole('navigation', { name: '주요 메뉴', hidden: true })
+    expect(nav).toHaveAttribute('data-signal', 'out')
+    expect(nav).toHaveAttribute('inert')
+    // 꺼진 메뉴 자리는 계시를 붙잡지 않는다
+    fireEvent.pointerDown(within(nav).getByRole('link', { name: /교신/, hidden: true }))
+    await wait(CLOSE_MS)
+    expect(screen.queryByTestId('signal-loss')).not.toBeInTheDocument()
+    expect(nav).not.toHaveAttribute('inert')
+  }
+  finally {
+    window.matchMedia = original
+  }
+})
+
 test('leavingPageWhileRareBringsMenuBack', async () => {
   rareDeps.chance = 1
   fakeClock()
@@ -614,6 +638,26 @@ test('leavingPageWhileRareBringsMenuBack', async () => {
   const nav = screen.getByRole('navigation', { name: '주요 메뉴' })
   expect(nav).toHaveAttribute('data-signal', 'off')
   expect(nav).not.toHaveAttribute('inert')
+})
+
+test('wideBallIs340', () => {
+  const original = window.matchMedia
+  window.matchMedia = vi.fn((query: string) => ({
+    matches: query.includes('min-width'), addEventListener() {}, removeEventListener() {},
+  })) as unknown as typeof window.matchMedia
+  try {
+    renderRoute('/')
+    const box = screen.getByRole('button', { name: '공 굴리기' }).parentElement as HTMLElement
+    expect(box.style.width).toBe('340px')
+    expect(box.style.height).toBe('340px')
+    // 배경 별도 커진 공 둘레로 옮겨 간다(첫 별의 별 좌표는 x 14·y 94). 공 중심은 위쪽 메뉴 줄 60 + 머리글 위 여백 16 + 공 자리 490 의 절반.
+    const star = screen.getByTestId('star-field').querySelector<HTMLElement>('[data-star]')!
+    expect(parseFloat(star.style.left)).toBeLessThan(14)
+    expect(parseFloat(star.style.top)).toBeCloseTo(321 + (94 - BACKGROUND_BALL_Y) * (340 / 238), 3)
+  }
+  finally {
+    window.matchMedia = original
+  }
 })
 
 test('phoneBallIs238', () => {
@@ -661,7 +705,21 @@ test('revelationTextIsPoliteLiveRegion', async () => {
   expect(live).toHaveTextContent('알 수 없는 계시')
 })
 
-const SCREENS = [['phone', (fn: () => Promise<void>) => fn()]] as const
+/** 넓은 화면(min-width 질의가 맞는 화면)에서 fn 을 돌린다. */
+async function asWide(fn: () => Promise<void>) {
+  const original = window.matchMedia
+  window.matchMedia = vi.fn((query: string) => ({
+    matches: query.includes('min-width'), addEventListener() {}, removeEventListener() {},
+  })) as unknown as typeof window.matchMedia
+  try {
+    await fn()
+  }
+  finally {
+    window.matchMedia = original
+  }
+}
+
+const SCREENS = [['phone', (fn: () => Promise<void>) => fn()], ['wide', asWide]] as const
 
 function savePlace(label = '세종시청') {
   localStorage.setItem('called-shot:place', JSON.stringify({ lat: 36.48, lng: 127.29, label }))

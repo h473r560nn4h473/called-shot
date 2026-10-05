@@ -13,17 +13,23 @@ import type { StarFrame } from '@/lib/constellations'
 import { FOOD_GROUPS } from '@/lib/foodGroups'
 import { formatPrice, kakaoMapLink } from '@/lib/format'
 import { setSignal, useSignal } from '@/lib/signalLoss'
-import { useReducedMotion } from '@/lib/useMediaQuery'
+import { useMediaQuery, useReducedMotion, WIDE_SCREEN } from '@/lib/useMediaQuery'
 import { usePlace } from '@/pages/pick/usePlace'
 import { loadOptions, saveOptions, summaryText, type PickOptions } from '@/pages/pick/pickOptions'
 import RangeSheet from '@/pages/pick/RangeSheet'
 import { useRevelation } from '@/pages/pick/useRevelation'
 import type { FoodGroup, PickResult } from '@/types/pick'
 
-/** 공 지름 */
+/** 공 지름. 넓은 화면에서는 더 크게 둔다. */
 const BALL_SIZE = 238
+const WIDE_BALL_SIZE = 340
 /** 휴대폰의 배경 별 자리: 공 중심(머리글 위 여백 16 + 제목 줄 33 + 공 자리 340 의 절반)을 축으로 놓는다. */
 const PHONE_STARS: StarFrame = { ballY: 219, scale: 1 }
+/**
+ * 넓은 화면의 배경 별 자리: 공 중심(위쪽 메뉴 줄 60 + 머리글 위 여백 16 + 공 자리 490 의 절반)을 축으로
+ * 공이 커진 만큼 넓혀 별이 공·열린 문에 가리지 않게 한다.
+ */
+const WIDE_STARS: StarFrame = { ballY: 321, scale: WIDE_BALL_SIZE / BALL_SIZE }
 /** 밤하늘 바탕: 왼쪽 위 보라·오른쪽 아래 청록·아래쪽 분홍 빛 번짐 */
 const NIGHT_SKY = [
   'radial-gradient(ellipse at 20% 15%, rgba(110,60,220,.55), transparent 55%)',
@@ -42,8 +48,9 @@ function priceText({ restaurant, menu }: PickResult) {
 /** 계시 화면: 공을 두 바퀴 굴리면 문이 열리고 구멍 속에 메뉴·가격·가게가 떠오른다. */
 export default function PickPage() {
   const { state: place, choose, locateHere } = usePlace()
+  const wide = useMediaQuery(WIDE_SCREEN)
   const reducedMotion = useReducedMotion()
-  const ballSize = BALL_SIZE
+  const ballSize = wide ? WIDE_BALL_SIZE : BALL_SIZE
   const [options, setOptions] = useState<PickOptions>(loadOptions)
   const [needOneGroup, setNeedOneGroup] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -131,22 +138,23 @@ export default function PickPage() {
   const srText = result ? `${result.restaurant.name}, ${result.menu.name}${price === '-' ? '' : ` ${price}`}` : ''
 
   return (
+    // 넓은 화면에서는 투명한 위쪽 메뉴 줄 아래까지 밤하늘을 끌어올린다.
     // 밤하늘(성운·별)은 따로 한 겹으로 두어서 드문 계시에서 그 겹이 꺼지면 공 밖이 검게 된다.
-    <div className="relative -mb-20 min-h-dvh overflow-hidden bg-black pb-24 text-text">
+    <div className="relative -mb-20 min-h-dvh overflow-hidden bg-black pb-24 text-text lg:-mt-[60px] lg:-mb-10 lg:pt-[60px] lg:pb-16">
       <div data-testid="night-sky" data-signal={signal} className="signal-fade pointer-events-none absolute inset-0" style={{ background: NIGHT_SKY }}>
-        <StarField bright={result !== undefined} random={Math.random} reducedMotion={reducedMotion} around={PHONE_STARS} />
+        <StarField bright={result !== undefined} random={Math.random} reducedMotion={reducedMotion} around={wide ? WIDE_STARS : PHONE_STARS} />
       </div>
 
       <header ref={headerRef} data-signal={signal} inert={dark} className="signal-fade relative z-10 px-[18px] pt-4">
         <div className="flex items-center justify-between gap-3">
-          <h1 className="flex items-center gap-2 font-logo text-[22px] font-bold">
+          <h1 className="flex items-center gap-2 font-logo text-[22px] font-bold lg:sr-only">
             <MiniBall size={26} />Called Shot
           </h1>
         </div>
       </header>
 
       {/* 공 자리: 진행 고리·안내 궤도·열린 문이 공 밖으로 넘치므로 높이를 넉넉히 둔다 */}
-      <div ref={zoneRef} className="relative flex h-[340px] items-center justify-center">
+      <div ref={zoneRef} className="relative flex h-[340px] items-center justify-center lg:h-[490px]">
         <OracleBall
           ref={ballRef}
           size={ballSize}
