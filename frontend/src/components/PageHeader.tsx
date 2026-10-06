@@ -15,7 +15,7 @@ type Props = {
 export default function PageHeader({ title, back, right, children }: Props) {
   const navigate = useNavigate()
   return (
-    <header className="relative bg-[linear-gradient(rgba(6,5,14,.92),rgba(6,5,14,.75))] px-4 pt-4 pb-3 text-text lg:pt-6 lg:pb-5">
+    <header className="relative mb-3 bg-[linear-gradient(rgba(6,5,14,.92),rgba(6,5,14,.75))] px-4 pt-4 pb-3 text-text lg:mb-4 lg:pt-6 lg:pb-5">
       <div className="wide">
         {/* 넓은 화면에서는 제목을 왼쪽에 크게 두고 빈 자리 맞춤용 칸은 숨긴다 */}
         <div className="flex h-9 items-center justify-between lg:justify-start lg:gap-3">
