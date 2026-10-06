@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
 import { myMenuSubmissions, myPosts, myReviews } from '@/api/me'
+import { myStoreReports } from '@/api/storeReport'
 import { useAuth } from '@/auth/useAuth'
 import MiniBall from '@/components/MiniBall'
 import PageHeader from '@/components/PageHeader'
@@ -36,6 +37,7 @@ export default function MePage() {
   const posts = useQuery({ queryKey: ['me', 'posts'], queryFn: () => myPosts(), enabled: isLoggedIn })
   // 활동 수는 첫 쪽에 딸려 오는 전체 개수만 쓴다
   const menuSubmissions = useQuery({ queryKey: ['me', 'menu-submissions', 'count'], queryFn: () => myMenuSubmissions(0, 1), enabled: isLoggedIn })
+  const storeReports = useQuery({ queryKey: ['me', 'store-reports', 'count'], queryFn: () => myStoreReports(0), enabled: isLoggedIn })
 
   if (!isLoggedIn) return <LoginPrompt next="/me" title="성좌" />
   if (loading || !me) return <><PageHeader title="성좌" /><Spinner /></>
@@ -67,9 +69,10 @@ export default function MePage() {
         {linkError && <Alert>{linkError}</Alert>}
 
         <Card className="py-3">
-          <ul aria-label="활동" className="grid grid-cols-2 text-center">
+          <ul aria-label="활동" className="grid grid-cols-3 text-center">
             <li><b className="block text-base text-text">{reviews.data?.totalElements ?? '-'}</b><span className="text-[11.5px] text-muted">리뷰</span></li>
             <li><b className="block text-base text-text">{menuSubmissions.data?.totalElements ?? '-'}</b><span className="text-[11.5px] text-muted">메뉴 제보</span></li>
+            <li><b className="block text-base text-text">{storeReports.data?.totalElements ?? '-'}</b><span className="text-[11.5px] text-muted">가게 제보</span></li>
           </ul>
         </Card>
 
@@ -77,12 +80,21 @@ export default function MePage() {
           <h2 className="px-4 pt-3.5 pb-1.5 text-sm font-bold">내 리뷰</h2>
           {reviews.data?.content.length === 0 && <p className="px-4 pb-4 text-sm text-muted">아직 쓴 리뷰가 없어요.</p>}
           {reviews.data?.content.map((r) => (
-            <Link key={r.id} to={`/restaurants/${r.restaurantId}`} className="block border-t border-line px-4 py-3 first-of-type:border-t-0">
-              <div className="flex items-center justify-between text-sm">{r.restaurantName}<StatusPill status={r.status} hidden={r.hidden} /></div>
+            <div key={r.id} className="border-t border-line px-4 py-3 first-of-type:border-t-0">
+              <div className="flex items-center justify-between gap-2 text-sm">
+                <Link to={`/restaurants/${r.restaurantId}`} className="truncate">{r.restaurantName}</Link>
+                <span className="flex shrink-0 items-center gap-2">
+                  {/* 대기·반려된 리뷰는 가게 화면에 보이지 않으므로 여기서 고치러 간다 */}
+                  {r.status !== 'APPROVED' && !r.hidden && (
+                    <Link to={`/reviews/${r.id}/edit`} state={{ review: r }} className="text-xs text-sky">고치기</Link>
+                  )}
+                  <StatusPill status={r.status} hidden={r.hidden} />
+                </span>
+              </div>
               {r.status === 'REJECTED' && r.rejectReason
                 ? <p className="mt-1.5 rounded-[4px] border border-[rgba(255,110,90,.4)] bg-[rgba(255,110,90,.12)] px-2 py-1.5 text-xs text-bad">반려 사유: {r.rejectReason}</p>
                 : <p className="mt-0.5 text-xs text-muted">{'★'.repeat(r.rating)} · {r.visitDate}</p>}
-            </Link>
+            </div>
           ))}
         </Card>
 
@@ -102,7 +114,9 @@ export default function MePage() {
             ['/me/profile', '닉네임·프로필 사진 바꾸기'],
             ...(me.hasPassword ? [['/me/password', '비밀번호 바꾸기']] : []),
             ['/me/social', '소셜 계정 연동'],
+            ['/me/stores', '가게 검색'],
             ['/me/menu-submissions', '메뉴 등록 신청 내역'],
+            ['/me/store-reports', '내 가게 제보'],
             ...(isAdmin ? [['/admin', '관리자 화면']] : []),
           ].map(([to, label]) => (
             <Link key={to} to={to} className="flex justify-between border-t border-line px-4 py-3.5 text-sm first:border-t-0">

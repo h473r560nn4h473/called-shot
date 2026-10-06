@@ -7,11 +7,16 @@ import PasswordResetPage from '@/pages/auth/PasswordResetPage'
 import SignupPage from '@/pages/auth/SignupPage'
 import MePage from '@/pages/me/MePage'
 import {
-  MenuSubmissionsPage, PasswordChangePage, ProfileEditPage, SocialAccountsPage, WithdrawPage,
+  MenuSubmissionsPage, PasswordChangePage, ProfileEditPage, SocialAccountsPage, StoreReportsPage, WithdrawPage,
 } from '@/pages/me/MeSubPages'
+import StoreSearchPage, { StoreSearchRedirect } from '@/pages/me/StoreSearchPage'
 import NotFoundPage from '@/pages/NotFoundPage'
 import PickPage from '@/pages/pick/PickPage'
+import MenuSubmissionPage from '@/pages/restaurant/MenuSubmissionPage'
+import RestaurantDetailPage from '@/pages/restaurant/RestaurantDetailPage'
+import ReviewFormPage from '@/pages/restaurant/ReviewFormPage'
 import RouteErrorPage from '@/pages/RouteErrorPage'
+import StoreReportPage from '@/pages/storereport/StoreReportPage'
 
 export const routes: RouteObject[] = [
   {
@@ -20,6 +25,13 @@ export const routes: RouteObject[] = [
     errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: <PickPage /> },
+      { path: 'restaurants', element: <StoreSearchRedirect /> },
+      { path: 'restaurants/:id', element: <RestaurantDetailPage /> },
+      { path: 'restaurants/:id/reviews/new', element: <ReviewFormPage /> },
+      { path: 'restaurants/:id/menu-submission', element: <MenuSubmissionPage /> },
+      { path: 'restaurants/:id/report', element: <StoreReportPage /> },
+      { path: 'store-reports/new', element: <StoreReportPage /> },
+      { path: 'reviews/:reviewId/edit', element: <ReviewFormPage /> },
       { path: 'board', element: <BoardPage /> },
       { path: 'login', element: <LoginPage /> },
       { path: 'signup', element: <SignupPage /> },
@@ -28,8 +40,10 @@ export const routes: RouteObject[] = [
       { path: 'me', element: <MePage /> },
       { path: 'me/profile', element: <ProfileEditPage /> },
       { path: 'me/password', element: <PasswordChangePage /> },
+      { path: 'me/stores', element: <StoreSearchPage /> },
       { path: 'me/social', element: <SocialAccountsPage /> },
       { path: 'me/menu-submissions', element: <MenuSubmissionsPage /> },
+      { path: 'me/store-reports', element: <StoreReportsPage /> },
       { path: 'me/withdraw', element: <WithdrawPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

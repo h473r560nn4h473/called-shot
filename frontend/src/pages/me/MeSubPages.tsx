@@ -7,11 +7,14 @@ import {
   changeNickname, changePassword, changeProfileImage, myMenuSubmissions, removeProfileImage, startSocialLink,
   unlinkSocial, withdraw,
 } from '@/api/me'
+import { cancelStoreReport, myStoreReports } from '@/api/storeReport'
 import { tokenStore } from '@/auth/token'
 import { useAuth } from '@/auth/useAuth'
 import MiniBall from '@/components/MiniBall'
 import PageHeader from '@/components/PageHeader'
 import { Alert, Button, Card, Field, Spinner, StatusPill } from '@/components/ui'
+import { foodGroupLabel } from '@/lib/foodGroups'
+import { STORE_REPORT_TYPES } from '@/lib/storeReport'
 import { nicknameError, PASSWORD_RULE, passwordError, SOCIAL_PROVIDERS } from '@/lib/validation'
 import { LoginPrompt } from '@/pages/me/MePage'
 
@@ -202,6 +205,50 @@ export function MenuSubmissionsPage() {
               ))}
             </ul>
             {s.rejectReason && <p className="mt-2 rounded-[4px] border border-[rgba(255,110,90,.4)] bg-[rgba(255,110,90,.12)] px-2 py-1.5 text-xs text-bad">반려 사유: {s.rejectReason}</p>}
+          </Card>
+        ))}
+      </div>
+    </>
+  )
+}
+
+export function StoreReportsPage() {
+  const { isLoggedIn, prompt } = useMeOrPrompt('/me/store-reports', '내 가게 제보')
+  const queryClient = useQueryClient()
+  const list = useQuery({ queryKey: ['me', 'store-reports'], queryFn: () => myStoreReports(), enabled: isLoggedIn })
+  const cancel = useMutation({
+    mutationFn: (id: number) => cancelStoreReport(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['me', 'store-reports'] }),
+  })
+  if (prompt) return prompt
+  return (
+    <>
+      <PageHeader title="내 가게 제보" back />
+      <div className="narrow space-y-3 px-3.5 pb-6">
+        {list.isPending && <Spinner />}
+        {cancel.isError && <Alert>{getErrorMessage(cancel.error, '취소하지 못했어요.')}</Alert>}
+        {list.data?.content.length === 0 && <p className="py-10 text-center text-sm text-muted">제보한 가게가 없어요.</p>}
+        {list.data?.content.map((r) => (
+          <Card key={r.id} className="p-4">
+            <div className="flex items-center justify-between gap-2 text-sm font-bold">
+              <span className="truncate">
+                <span className="mr-1.5 text-xs text-sky">{STORE_REPORT_TYPES[r.type]}</span>
+                {r.restaurantName ?? r.name}
+              </span>
+              <StatusPill status={r.status} />
+            </div>
+            {r.type !== 'CLOSURE' && (
+              <p className="mt-1.5 text-xs text-muted">
+                {[r.type === 'UPDATE' && r.name && `이름 ${r.name}`, r.foodGroup && foodGroupLabel(r.foodGroup), r.address]
+                  .filter(Boolean).join(' · ')}
+              </p>
+            )}
+            {r.description && <p className="mt-1.5 text-[13px]">{r.description}</p>}
+            {r.rejectReason && <p className="mt-2 rounded-[4px] border border-[rgba(255,110,90,.4)] bg-[rgba(255,110,90,.12)] px-2 py-1.5 text-xs text-bad">반려 사유: {r.rejectReason}</p>}
+            {r.status === 'PENDING' && (
+              <button type="button" onClick={() => cancel.mutate(r.id)} disabled={cancel.isPending}
+                      className="mt-2 text-xs text-muted underline underline-offset-2">제보 취소</button>
+            )}
           </Card>
         ))}
       </div>

@@ -13,7 +13,7 @@ export type PlaceState =
 export type PlaceHandle = { state: PlaceState; choose: (place: Place) => void; locateHere: () => void }
 
 /**
- * 계시의 기준 위치. 직접 찾은 곳이 저장돼 있으면 그곳을 쓰고 아니면 브라우저 위치를 쓴다.
+ * 계시·가게 검색의 기준 위치. 직접 찾은 곳이 저장돼 있으면 그곳을 쓰고 아니면 브라우저 위치를 쓴다.
  * 위치 권한이 없거나 받을 수 없으면 주소로 찾게 한다.
  */
 export function usePlace(): PlaceHandle {

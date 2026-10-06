@@ -43,6 +43,10 @@ export async function myReviews(page = 0, size = 5): Promise<Page<Review>> {
   return (await client.get<Page<Review>>('/users/me/reviews', { params: { page, size } })).data
 }
 
+export async function myReview(id: number): Promise<Review> {
+  return (await client.get<Review>(`/users/me/reviews/${id}`)).data
+}
+
 export async function myPosts(page = 0, size = 5): Promise<Page<PostSummary>> {
   return (await client.get<Page<PostSummary>>('/users/me/posts', { params: { page, size } })).data
 }

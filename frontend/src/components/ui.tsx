@@ -1,4 +1,4 @@
-import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { chipClass } from '@/lib/chip'
 import type { ApprovalStatus } from '@/types/content'
 
@@ -18,6 +18,35 @@ export function Field({ label, error, hint, className, ...input }: FieldProps) {
       />
       {error ? <p className="mt-1 text-xs text-bad">{error}</p> : hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
     </div>
+  )
+}
+
+type TextAreaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; error?: string; hint?: string }
+
+/** 여러 줄 입력. Field 와 같은 모양. */
+export function TextArea({ label, error, hint, className, ...input }: TextAreaProps) {
+  const id = useId()
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="mb-1.5 block text-xs font-bold text-muted">{label}</label>
+      <textarea
+        id={id}
+        aria-invalid={error ? true : undefined}
+        className={`min-h-28 w-full resize-y rounded-md border bg-white/5 px-3 py-2.5 text-[15px] leading-relaxed text-text outline-none focus:border-[#8f7cf0] focus:shadow-[0_0_0_3px_rgba(122,98,230,.25)] ${error ? 'border-bad' : 'border-line'}`}
+        {...input}
+      />
+      {error ? <p className="mt-1 text-xs text-bad">{error}</p> : hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
+    </div>
+  )
+}
+
+/** 별점 표시(★ 채움 + ☆ 빈 칸) */
+export function Stars({ value, className = '' }: { value: number; className?: string }) {
+  const full = Math.round(value)
+  return (
+    <span aria-label={`별점 ${value}점`} className={`tracking-[1px] text-gold ${className}`}>
+      {'★'.repeat(full)}<span className="text-muted/40">{'★'.repeat(5 - full)}</span>
+    </span>
   )
 }
 
