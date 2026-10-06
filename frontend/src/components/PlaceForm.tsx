@@ -15,7 +15,7 @@ type PlaceFormProps = {
   className?: string
 }
 
-/** 우편번호 창에서 고른 주소로 계시의 기준 위치를 정한다. */
+/** 우편번호 창에서 고른 주소로 기준 위치(계시·가게 검색)를 정한다. */
 export default function PlaceForm({ denied, canCancel, onFound, onHere, onCancel, className = '' }: PlaceFormProps) {
   const [error, setError] = useState<string>()
   const [windowFailed, setWindowFailed] = useState(false)

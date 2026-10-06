@@ -55,7 +55,7 @@ export default function LoginPage() {
   return (
     <>
       <PageHeader title="로그인" back />
-      <div className="narrow space-y-4 px-4 pt-2">
+      <div className="narrow space-y-4 px-4">
         {notice && <Alert tone="info">{notice}</Alert>}
         {socialError && <Alert>{socialError}</Alert>}
         <div className="flex items-center justify-center gap-2.5 py-2">

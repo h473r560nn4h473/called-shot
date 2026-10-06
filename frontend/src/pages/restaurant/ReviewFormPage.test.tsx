@@ -1,0 +1,92 @@
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { myReview } from '@/api/me'
+import { fetchRestaurant } from '@/api/restaurant'
+import { editReview, restaurantReviews, writeReview } from '@/api/review'
+import { tokenStore } from '@/auth/token'
+import { todayIso } from '@/lib/format'
+import { logIn, ME, page, restaurant, review } from '@/test/fixtures'
+import { renderRoute } from '@/test/renderRoute'
+
+vi.mock('@/api/restaurant')
+vi.mock('@/api/review')
+vi.mock('@/api/me')
+
+const receipt = new File(['r'], 'receipt.jpg', { type: 'image/jpeg' })
+
+beforeEach(() => {
+  vi.mocked(fetchRestaurant).mockResolvedValue(restaurant())
+  vi.mocked(restaurantReviews).mockResolvedValue(page([]))
+})
+
+afterEach(() => tokenStore.set(null))
+
+test('별점·먹은 메뉴·내용·영수증을 담아 리뷰를 올린다', async () => {
+  logIn()
+  vi.mocked(writeReview).mockResolvedValue(review({ status: 'PENDING' }))
+  renderRoute('/restaurants/7/reviews/new')
+
+  await userEvent.click(await screen.findByRole('button', { name: '별점 4점' }))
+  await userEvent.click(screen.getByRole('button', { name: '순대국밥' }))
+  await userEvent.type(screen.getByLabelText('내용'), '국물이 진해요')
+  await userEvent.upload(screen.getByLabelText('영수증 사진'), receipt)
+  await userEvent.click(screen.getByRole('button', { name: '리뷰 올리기' }))
+
+  expect(writeReview).toHaveBeenCalledWith(7, { rating: 4, content: '국물이 진해요', visitDate: todayIso(), menuIds: [3] }, receipt, [])
+  expect(await screen.findByText(/리뷰를 올렸어요/)).toBeInTheDocument()
+})
+
+test('별점과 영수증이 없으면 보내기 전에 알려 준다', async () => {
+  logIn()
+  renderRoute('/restaurants/7/reviews/new')
+  await userEvent.type(await screen.findByLabelText('내용'), '국물이 진해요')
+  await userEvent.click(screen.getByRole('button', { name: '리뷰 올리기' }))
+
+  expect(screen.getByText('별점을 골라 주세요.')).toBeInTheDocument()
+  expect(screen.getByText('영수증 사진을 올려 주세요.')).toBeInTheDocument()
+  expect(writeReview).not.toHaveBeenCalled()
+})
+
+test('로그인하지 않았으면 로그인으로 안내한다', async () => {
+  renderRoute('/restaurants/7/reviews/new')
+
+  expect(await screen.findByRole('link', { name: '로그인' })).toHaveAttribute('href', `/login?next=${encodeURIComponent('/restaurants/7/reviews/new')}`)
+})
+
+test('반려된 리뷰를 고쳐 다시 올린다(영수증은 바꿀 때만)', async () => {
+  logIn()
+  vi.mocked(myReview).mockResolvedValue(review({
+    id: 5, status: 'REJECTED', rejectReason: '영수증이 흐려요', rating: 3, content: '보통이에요',
+    author: { id: ME.id, nickname: ME.nickname, profileImageUrl: null }, menus: [{ id: 3, name: '순대국밥' }],
+    photos: [{ id: 30, url: '/images/30.webp' }],
+  }))
+  vi.mocked(editReview).mockResolvedValue(review({ id: 5, status: 'PENDING' }))
+  renderRoute('/reviews/5/edit')
+
+  expect(await screen.findByText(/영수증이 흐려요/)).toBeInTheDocument()
+  expect(myReview).toHaveBeenCalledWith(5)
+  expect(screen.getByLabelText('내용')).toHaveValue('보통이에요')
+  await userEvent.click(screen.getByRole('button', { name: '별점 5점' }))
+  await userEvent.click(screen.getByRole('button', { name: '고쳐서 올리기' }))
+
+  expect(editReview).toHaveBeenCalledWith(5, { rating: 5, content: '보통이에요', visitDate: '2026-10-02', menuIds: [3], keepPhotoIds: [30] }, undefined, [])
+})
+
+test('수정할 리뷰 조회가 실패하면 계속 로딩하지 않고 오류를 보여 준다', async () => {
+  logIn()
+  vi.mocked(myReview).mockRejectedValue(new Error('연결 실패'))
+  renderRoute('/reviews/500/edit')
+
+  expect(await screen.findByText('고칠 리뷰를 불러오지 못했어요.')).toBeInTheDocument()
+  expect(myReview).toHaveBeenCalledWith(500)
+})
+
+test('영수증 칸에 필수 표시와 금색 점선 칸이 있다', async () => {
+  logIn()
+  renderRoute('/restaurants/7/reviews/new')
+
+  const label = await screen.findByText('영수증')
+  expect(label.parentElement).toHaveTextContent('필수')
+  expect(screen.getByLabelText('영수증 사진').closest('label')).toHaveClass('border-dashed', 'border-gold/55')
+})

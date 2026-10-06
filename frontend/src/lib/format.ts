@@ -17,3 +17,16 @@ export function formatDistance(meters: number): string {
 export function formatPrice(price: number): string {
   return `${price.toLocaleString('ko-KR')}원`
 }
+
+/** 오늘 날짜(이 기기 시간대)를 "2026-10-04" 꼴로 */
+export function todayIso(): string {
+  const now = new Date()
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
+  return local.toISOString().slice(0, 10)
+}
+
+/** "2026-10-02T12:00:00" → "10월 2일" */
+export function formatDay(iso: string): string {
+  const [, month, day] = iso.slice(0, 10).split('-').map(Number)
+  return `${month}월 ${day}일`
+}
