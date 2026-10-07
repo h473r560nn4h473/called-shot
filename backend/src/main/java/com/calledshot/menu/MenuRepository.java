@@ -1,5 +1,6 @@
 package com.calledshot.menu;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -13,6 +14,10 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 public interface MenuRepository extends JpaRepository<Menu, Long> {
+
+	/** [메뉴 id·가게 id] 쌍. 알림을 눌렀을 때 갈 가게를 찾는다. */
+	@Query("SELECT m.id, m.restaurant.id FROM Menu m WHERE m.id IN :ids")
+	List<Object[]> findRestaurantIdsByIdIn(Collection<Long> ids);
 
 	List<Menu> findByRestaurantIdAndHiddenFalseAndDeletedAtIsNullOrderByIdAsc(Long restaurantId);
 

@@ -92,6 +92,8 @@ class NotificationTest extends IntegrationTest {
 				.andExpect(jsonPath("$.content[0].targetId").value(postId))
 				.andExpect(jsonPath("$.content[0].actor.nickname").value("앨리스"))
 				.andExpect(jsonPath("$.content[0].message").value("앨리스님이 회원님의 글에 댓글을 남겼어요."))
+				.andExpect(jsonPath("$.content[0].destination.type").value("POST"))
+				.andExpect(jsonPath("$.content[0].destination.id").value(postId))
 				.andExpect(jsonPath("$.content[0].read").value(false));
 		notificationsOf(aliceToken).andExpect(jsonPath("$.content.length()").value(0));
 	}
@@ -161,8 +163,31 @@ class NotificationTest extends IntegrationTest {
 				.andExpect(jsonPath("$.content[0].targetType").value("REVIEW"))
 				.andExpect(jsonPath("$.content[0].targetId").value(rejected))
 				.andExpect(jsonPath("$.content[0].actor").doesNotExist())
+				.andExpect(jsonPath("$.content[0].destination.type").value("MY_REVIEWS"))
+				.andExpect(jsonPath("$.content[0].destination.id").doesNotExist())
 				.andExpect(jsonPath("$.content[1].type").value("REVIEW_APPROVED"))
-				.andExpect(jsonPath("$.content[1].targetId").value(approved));
+				.andExpect(jsonPath("$.content[1].targetId").value(approved))
+				.andExpect(jsonPath("$.content[1].destination.type").value("RESTAURANT"))
+				.andExpect(jsonPath("$.content[1].destination.id").value(restaurantId));
+	}
+
+	@Test
+	void commentOnMyReviewLeadsToTheRestaurant() throws Exception {
+		long restaurantId = insertRestaurant("1001", "별식당", "음식 › 한식 › 백반/한정식", 37.5665, 126.9780);
+		long reviewId = writtenReview(ownerToken, restaurantId, reviewJson(5, "맛있어요", today(), "[]"));
+		jdbc.update("UPDATE review SET status = 'APPROVED' WHERE id = ?", reviewId);
+
+		mockMvc.perform(post("/api/reviews/{id}/comments", reviewId)
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + aliceToken)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"content\": \"저도 가 볼게요\"}"))
+				.andExpect(status().isCreated());
+
+		notificationsOf(ownerToken)
+				.andExpect(jsonPath("$.content[0].type").value("COMMENT"))
+				.andExpect(jsonPath("$.content[0].targetType").value("REVIEW"))
+				.andExpect(jsonPath("$.content[0].destination.type").value("RESTAURANT"))
+				.andExpect(jsonPath("$.content[0].destination.id").value(restaurantId));
 	}
 
 	private LocalDateTime updatedAtOf(long reviewId) {
@@ -179,7 +204,8 @@ class NotificationTest extends IntegrationTest {
 		notificationsOf(ownerToken)
 				.andExpect(jsonPath("$.content[0].type").value("MENU_APPROVED"))
 				.andExpect(jsonPath("$.content[0].targetType").value("MENU_SUBMISSION"))
-				.andExpect(jsonPath("$.content[0].targetId").value(submissionId));
+				.andExpect(jsonPath("$.content[0].targetId").value(submissionId))
+				.andExpect(jsonPath("$.content[0].destination.type").value("MY_MENU_SUBMISSIONS"));
 	}
 
 	private long storeReport(String json) throws Exception {
@@ -191,7 +217,7 @@ class NotificationTest extends IntegrationTest {
 	}
 
 	@Test
-	void storeReportResultNotifiesReporter() throws Exception {
+	void storeReportResultLeadsToRestaurantOrMyReports() throws Exception {
 		long restaurantId = insertRestaurant("1002", "별분식", "음식 › 기타 간이 › 김밥/만두/분식", 37.5665, 126.9780);
 		long other = insertRestaurant("1003", "고둥분식", "음식 › 기타 간이 › 김밥/만두/분식", 37.5665, 126.9780);
 		long updated = storeReport("{\"type\": \"UPDATE\", \"restaurantId\": %d, \"name\": \"별김밥\"}"
@@ -214,10 +240,14 @@ class NotificationTest extends IntegrationTest {
 		notificationsOf(ownerToken)
 				.andExpect(jsonPath("$.content[0].type").value("STORE_REPORT_REJECTED"))
 				.andExpect(jsonPath("$.content[0].message").value("가게 제보가 반려됐어요. 사유를 확인해 주세요."))
+				.andExpect(jsonPath("$.content[0].destination.type").value("MY_STORE_REPORTS"))
 				.andExpect(jsonPath("$.content[1].type").value("STORE_REPORT_APPROVED"))
 				.andExpect(jsonPath("$.content[1].targetId").value(closed))
+				.andExpect(jsonPath("$.content[1].destination.type").value("MY_STORE_REPORTS"))
 				.andExpect(jsonPath("$.content[2].type").value("STORE_REPORT_APPROVED"))
-				.andExpect(jsonPath("$.content[2].message").value("가게 제보가 반영됐어요."));
+				.andExpect(jsonPath("$.content[2].message").value("가게 제보가 반영됐어요."))
+				.andExpect(jsonPath("$.content[2].destination.type").value("RESTAURANT"))
+				.andExpect(jsonPath("$.content[2].destination.id").value(restaurantId));
 	}
 
 	@Test
@@ -244,8 +274,13 @@ class NotificationTest extends IntegrationTest {
 				.andExpect(jsonPath("$.content[0].type").value("REPORT_REJECTED"))
 				.andExpect(jsonPath("$.content[0].targetType").value("COMMENT"))
 				.andExpect(jsonPath("$.content[0].message").value("신고하신 댓글 검토 결과: 규정 위반이 아니었어요."))
+				// 댓글은 따로 보는 화면이 없어 댓글이 달린 글로 간다
+				.andExpect(jsonPath("$.content[0].destination.type").value("POST"))
+				.andExpect(jsonPath("$.content[0].destination.id").value(postId))
 				.andExpect(jsonPath("$.content[1].type").value("REPORT_RESOLVED"))
-				.andExpect(jsonPath("$.content[1].message").value("신고하신 글 검토 결과: 숨김 처리했어요."));
+				.andExpect(jsonPath("$.content[1].message").value("신고하신 글 검토 결과: 숨김 처리했어요."))
+				// 숨긴 글은 신고한 사람이 볼 수 없으니 갈 곳이 없다
+				.andExpect(jsonPath("$.content[1].destination").doesNotExist());
 		notificationsOf(bobToken)
 				.andExpect(jsonPath("$.content.length()").value(1))
 				.andExpect(jsonPath("$.content[0].type").value("REPORT_RESOLVED"));
