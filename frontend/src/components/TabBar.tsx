@@ -1,6 +1,9 @@
+import { Fragment } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import MiniBall from '@/components/MiniBall'
+import NotificationBell from '@/components/NotificationBell'
 import { useSignal } from '@/lib/signalLoss'
+import { useMediaQuery, WIDE_SCREEN } from '@/lib/useMediaQuery'
 
 const TABS = [
   { to: '/', label: '계시', end: true, icon: '∞' },
@@ -15,6 +18,7 @@ const TABS = [
  */
 export default function TabBar() {
   const onReveal = useLocation().pathname === '/'
+  const wide = useMediaQuery(WIDE_SCREEN)
   const signal = useSignal()
   return (
     <nav
@@ -34,20 +38,26 @@ export default function TabBar() {
         <MiniBall size={28} />Called Shot
       </Link>
       {TABS.map((tab) => (
-        <NavLink
-          key={tab.to}
-          to={tab.to}
-          end={tab.end}
-          className={({ isActive }) =>
-            `relative flex flex-col items-center gap-0.5 py-2 text-[11px] ${isActive ? 'font-bold text-[#c4b0ff]' : 'text-[#d8d4ff]/60'}
-             lg:flex-row lg:justify-center lg:py-0 lg:text-[15px]
-             lg:after:absolute lg:after:inset-x-0 lg:after:bottom-3 lg:after:h-0.5 lg:after:rounded-[1px]
-             ${isActive ? 'lg:text-white lg:after:bg-gold lg:after:shadow-[0_0_8px_rgba(255,215,122,.7)]' : 'lg:text-[#c9c3f0]'}
-             ${tab.to === '/me' ? 'lg:ml-auto' : ''}`}
-        >
-          <span aria-hidden="true" className="text-base leading-none lg:hidden">{tab.icon}</span>
-          {tab.label}
-        </NavLink>
+        <Fragment key={tab.to}>
+          {/* 넓은 화면: 종과 성좌를 오른쪽 끝으로. 보이는 순서와 키보드 순서가 같도록 그 자리에 그린다. */}
+          {wide && tab.to === '/me' && (
+            <div className="ml-auto flex items-center self-center">
+              <NotificationBell />
+            </div>
+          )}
+          <NavLink
+            to={tab.to}
+            end={tab.end}
+            className={({ isActive }) =>
+              `relative flex flex-col items-center gap-0.5 py-2 text-[11px] ${isActive ? 'font-bold text-[#c4b0ff]' : 'text-[#d8d4ff]/60'}
+               lg:flex-row lg:justify-center lg:py-0 lg:text-[15px]
+               lg:after:absolute lg:after:inset-x-0 lg:after:bottom-3 lg:after:h-0.5 lg:after:rounded-[1px]
+               ${isActive ? 'lg:text-white lg:after:bg-gold lg:after:shadow-[0_0_8px_rgba(255,215,122,.7)]' : 'lg:text-[#c9c3f0]'}`}
+          >
+            <span aria-hidden="true" className="text-base leading-none lg:hidden">{tab.icon}</span>
+            {tab.label}
+          </NavLink>
+        </Fragment>
       ))}
     </nav>
   )

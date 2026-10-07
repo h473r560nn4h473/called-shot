@@ -93,9 +93,50 @@ export type Comment = {
   replies: Comment[] | null
 }
 
+export type MyComment = {
+  id: number
+  content: string
+  hidden: boolean
+  createdAt: string
+  targetType: 'POST' | 'REVIEW'
+  targetId: number
+  /** 원문이 숨김·삭제됐으면 제목과 가게 위치는 비어 온다. */
+  targetLabel: string | null
+  restaurantId: number | null
+}
+
 export type ModerationTargetType = 'REVIEW' | 'POST' | 'COMMENT' | 'MENU'
 
 export type ReportReason = 'SPAM' | 'ABUSE' | 'OBSCENE' | 'FALSE_INFO' | 'OTHER'
+
+export type PostDetail = {
+  id: number
+  type: PostType
+  pinned: boolean
+  title: string
+  /** 서버가 저장할 때 걸러 낸 HTML */
+  contentHtml: string
+  author: Author
+  viewCount: number
+  upCount: number
+  downCount: number
+  myVote: VoteType | null
+  commentCount: number
+  /** 신고로 숨겨진 글(작성자 본인만 볼 수 있다) */
+  hidden: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+/** pinned: 첫 쪽에서 검색하지 않을 때만 오는 상단 고정 공지 */
+export type PostList = { pinned: PostSummary[]; posts: Page<PostSummary> }
+
+export type PostSearchField = 'title_content' | 'title' | 'author'
+
+export type NotificationDestination = {
+  type: 'RESTAURANT' | 'POST' | 'MY_REVIEWS' | 'MY_MENU_SUBMISSIONS' | 'MY_STORE_REPORTS'
+  id: number | null
+}
 
 /** 가게 제보: 새 가게·폐업·정보 수정 */
 export type StoreReportType = 'NEW' | 'CLOSURE' | 'UPDATE'
@@ -113,5 +154,16 @@ export type StoreReport = {
   description: string | null
   rejectReason: string | null
   evidenceCount: number
+  createdAt: string
+}
+
+export type AppNotification = {
+  id: number
+  type: string
+  message: string
+  actor: Author | null
+  /** 눌렀을 때 갈 곳(없으면 null) */
+  destination: NotificationDestination | null
+  read: boolean
   createdAt: string
 }

@@ -1,10 +1,11 @@
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { fetchMe, myMenuSubmissions, myPosts, myReviews } from '@/api/me'
+import { fetchMe, myComments, myMenuSubmissions, myPosts, myReviews } from '@/api/me'
 import { myStoreReports } from '@/api/storeReport'
 import { tokenStore } from '@/auth/token'
 import { renderRoute } from '@/test/renderRoute'
-import type { Review } from '@/types/content'
+import type { MyComment, PostSummary, Review } from '@/types/content'
 
 vi.mock('@/api/me')
 vi.mock('@/api/storeReport')
@@ -20,6 +21,7 @@ const review = (over: Partial<Review>): Review => ({
 beforeEach(() => {
   vi.mocked(myReviews).mockResolvedValue(page([]))
   vi.mocked(myPosts).mockResolvedValue(page([]))
+  vi.mocked(myComments).mockResolvedValue(page([]))
   vi.mocked(myMenuSubmissions).mockResolvedValue(page([]))
   vi.mocked(myStoreReports).mockResolvedValue(page([]))
 })
@@ -74,7 +76,73 @@ test('대기·반려된 내 리뷰는 여기서 고치러 갈 수 있다', async
   expect(links.map((a) => a.getAttribute('href'))).toEqual(['/reviews/2/edit', '/reviews/3/edit'])
 })
 
-test('profileUsesMiniBallAndStatusBadges: 공 그림·활동 수·상태 배지·반려 사유가 보인다', async () => {
+test('내 리뷰와 내 글을 각각 다음 쪽으로 넘기고 이전 리뷰도 고칠 수 있다', async () => {
+  tokenStore.set('token')
+  vi.mocked(fetchMe).mockResolvedValue({ id: 1, email: 'me@calledshot.test', nickname: '별지기', role: 'USER', profileImageUrl: null, hasPassword: true, socialProviders: [] })
+  vi.mocked(myReviews).mockImplementation(async (number = 0) => ({
+    ...page([review({ id: number ? 51 : 60, restaurantName: number ? '예전 리뷰 가게' : '최근 리뷰 가게', status: 'REJECTED' })]),
+    page: number, size: 5, totalElements: 6, totalPages: 2,
+  }))
+  const post: PostSummary = { id: 1, type: 'GENERAL', pinned: false, title: '최근 글', author: { id: 1, nickname: '별지기', profileImageUrl: null }, viewCount: 0, upCount: 0, downCount: 0, commentCount: 0, hidden: false, createdAt: '2026-10-02T12:00:00' }
+  vi.mocked(myPosts).mockImplementation(async (number = 0) => ({
+    ...page([{ ...post, id: number ? 2 : 1, title: number ? '예전 글' : '최근 글' }]),
+    page: number, size: 5, totalElements: 6, totalPages: 2,
+  }))
+  renderRoute('/me')
+
+  await screen.findByText('최근 리뷰 가게')
+  const reviews = () => within(screen.getByRole('heading', { name: '내 리뷰' }).closest('section')!)
+  const posts = () => within(screen.getByRole('heading', { name: '내 글' }).closest('section')!)
+  await userEvent.click(reviews().getByRole('button', { name: '다음 쪽' }))
+  expect(await screen.findByText('예전 리뷰 가게')).toBeInTheDocument()
+  expect(reviews().getByRole('link', { name: '고치기' })).toHaveAttribute('href', '/reviews/51/edit')
+  expect(myReviews).toHaveBeenCalledWith(1)
+  await userEvent.click(posts().getByRole('button', { name: '다음 쪽' }))
+  expect(await screen.findByText('예전 글')).toBeInTheDocument()
+  expect(screen.getByText('예전 리뷰 가게')).toBeInTheDocument()
+  expect(myPosts).toHaveBeenCalledWith(1)
+  await userEvent.click(reviews().getByRole('button', { name: '이전 쪽' }))
+  expect(await screen.findByText('최근 리뷰 가게')).toBeInTheDocument()
+  expect(screen.getByText('예전 글')).toBeInTheDocument()
+})
+
+test('내 댓글과 답글의 원문 링크를 보여 주고 다음 쪽을 조회한다', async () => {
+  tokenStore.set('token')
+  vi.mocked(fetchMe).mockResolvedValue({ id: 1, email: 'me@calledshot.test', nickname: '별지기', role: 'USER', profileImageUrl: null, hasPassword: true, socialProviders: [] })
+  const comment: MyComment = { id: 1, content: '내 답글', hidden: false, createdAt: '2026-10-02T12:00:00', targetType: 'POST', targetId: 8, targetLabel: '점심 이야기', restaurantId: null }
+  vi.mocked(myComments).mockImplementation(async (number = 0) => ({
+    ...page(number ? [{ ...comment, id: 4, content: '오래된 댓글', targetLabel: null }] : [
+      comment,
+      { ...comment, id: 2, content: '리뷰에 쓴 댓글', targetType: 'REVIEW' as const, targetId: 20, targetLabel: '별 국밥', restaurantId: 7 },
+      { ...comment, id: 3, content: '숨겨진 내 댓글', hidden: true, targetLabel: null },
+    ]), page: number, totalElements: 6, totalPages: 2,
+  }))
+  renderRoute('/me')
+
+  expect(await screen.findByText('내 답글')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: '점심 이야기' })).toHaveAttribute('href', '/board/8')
+  expect(screen.getByRole('link', { name: '별 국밥 리뷰' })).toHaveAttribute('href', '/restaurants/7')
+  expect(screen.getByText('원문을 볼 수 없어요.')).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /숨겨진 내 댓글/ })).not.toBeInTheDocument()
+  const comments = within(screen.getByRole('heading', { name: '내 댓글' }).closest('section')!)
+  await userEvent.click(comments.getByRole('button', { name: '다음 쪽' }))
+  expect(await screen.findByText('오래된 댓글')).toBeInTheDocument()
+  expect(myComments).toHaveBeenCalledWith(1)
+})
+
+test('주소에 담긴 각 목록의 쪽수를 복원하고 댓글 조회 실패를 알린다', async () => {
+  tokenStore.set('token')
+  vi.mocked(fetchMe).mockResolvedValue({ id: 1, email: 'me@calledshot.test', nickname: '별지기', role: 'USER', profileImageUrl: null, hasPassword: true, socialProviders: [] })
+  vi.mocked(myComments).mockRejectedValue(new Error('연결 실패'))
+  renderRoute('/me?reviewPage=3&postPage=2&commentPage=1')
+
+  expect(await screen.findByText('내 댓글을 불러오지 못했어요.')).toBeInTheDocument()
+  expect(myReviews).toHaveBeenCalledWith(3)
+  expect(myPosts).toHaveBeenCalledWith(2)
+  expect(myComments).toHaveBeenCalledWith(1)
+})
+
+test('profileUsesMiniBallAndStatusBadges: 공 그림·활동 수·상태 배지·반려 사유가 보이고 내 댓글 목록도 그대로다', async () => {
   tokenStore.set('token')
   vi.mocked(fetchMe).mockResolvedValue({ id: 1, email: 'me@calledshot.test', nickname: '별지기', role: 'USER', profileImageUrl: null, hasPassword: true, socialProviders: ['kakao'] })
   vi.mocked(myReviews).mockResolvedValue(page([
@@ -84,6 +152,8 @@ test('profileUsesMiniBallAndStatusBadges: 공 그림·활동 수·상태 배지�
   ]))
   vi.mocked(myMenuSubmissions).mockResolvedValue({ ...page([]), totalElements: 4 })
   vi.mocked(myStoreReports).mockResolvedValue({ ...page([]), totalElements: 2 })
+  const comment: MyComment = { id: 1, content: '내 답글', hidden: false, createdAt: '2026-10-02T12:00:00', targetType: 'POST', targetId: 8, targetLabel: '점심 이야기', restaurantId: null }
+  vi.mocked(myComments).mockResolvedValue(page([comment]))
   const { container } = renderRoute('/me')
 
   expect(await screen.findByText('별지기')).toBeInTheDocument()
@@ -97,4 +167,6 @@ test('profileUsesMiniBallAndStatusBadges: 공 그림·활동 수·상태 배지�
   expect(within(counts).getByText('메뉴 제보').previousSibling).toHaveTextContent('4')
   expect(within(counts).getByText('가게 제보').previousSibling).toHaveTextContent('2')
   expect(within(counts).getByText('리뷰').previousSibling).toHaveTextContent('3')
+  expect(await screen.findByText('내 답글')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: '점심 이야기' })).toHaveAttribute('href', '/board/8')
 })

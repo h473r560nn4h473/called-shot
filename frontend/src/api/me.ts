@@ -1,6 +1,6 @@
 import { client } from '@/api/client'
 import type { Me } from '@/types/auth'
-import type { MenuSubmission, Page, PostSummary, Review } from '@/types/content'
+import type { MenuSubmission, MyComment, Page, PostSummary, Review } from '@/types/content'
 
 export async function fetchMe(): Promise<Me> {
   return (await client.get<Me>('/users/me')).data
@@ -49,6 +49,10 @@ export async function myReview(id: number): Promise<Review> {
 
 export async function myPosts(page = 0, size = 5): Promise<Page<PostSummary>> {
   return (await client.get<Page<PostSummary>>('/users/me/posts', { params: { page, size } })).data
+}
+
+export async function myComments(page = 0, size = 5): Promise<Page<MyComment>> {
+  return (await client.get<Page<MyComment>>('/users/me/comments', { params: { page, size } })).data
 }
 
 export async function myMenuSubmissions(page = 0, size = 20): Promise<Page<MenuSubmission>> {

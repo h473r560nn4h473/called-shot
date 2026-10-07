@@ -1,6 +1,11 @@
 import { screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
+import { tokenStore } from '@/auth/token'
+import { logIn } from '@/test/fixtures'
 import { renderRoute } from '@/test/renderRoute'
+
+vi.mock('@/api/notification')
+vi.mock('@/api/me', () => ({ fetchMe: vi.fn(() => new Promise(() => {})) }))
 
 test('labelsAreRevelationShopBoardMe', () => {
   renderRoute('/board')
@@ -21,6 +26,7 @@ function forceWide() {
 
 test('wideNavIsTopBarAndTransparentOnRevelation', () => {
   const restore = forceWide()
+  logIn()
   try {
     const board = renderRoute('/board')
     let nav = screen.getByRole('navigation', { name: '주요 메뉴' })
@@ -38,12 +44,13 @@ test('wideNavIsTopBarAndTransparentOnRevelation', () => {
     nav = screen.getByRole('navigation', { name: '주요 메뉴' })
     expect(nav.className).toContain('lg:bg-transparent')
     expect(nav.className).not.toContain('lg:backdrop-blur')
-    // 키보드로 옮겨 가는 순서가 보이는 순서와 같다(자리를 바꾸는 order 없이)
+    // 키보드로 옮겨 가는 순서가 보이는 순서와 같다: 탭 → 종 → 성좌(자리를 바꾸는 order 없이)
     const order = Array.from(nav.querySelectorAll('a, button')).map((el) => el.getAttribute('aria-label') ?? el.textContent?.replace(/[∞☰◔]/g, '').trim())
-    expect(order).toEqual(['Called Shot', '계시', '교신', '성좌'])
+    expect(order).toEqual(['Called Shot', '계시', '교신', expect.stringMatching(/^알림/), '성좌'])
     expect(nav.innerHTML).not.toMatch(/[\s:"]order-/)
   }
   finally {
+    tokenStore.set(null)
     restore()
   }
 })

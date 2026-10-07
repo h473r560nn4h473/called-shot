@@ -1,12 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
-import { myMenuSubmissions, myPosts, myReviews } from '@/api/me'
+import { getErrorMessage } from '@/api/client'
+import { myComments, myMenuSubmissions, myPosts, myReviews } from '@/api/me'
 import { myStoreReports } from '@/api/storeReport'
 import { useAuth } from '@/auth/useAuth'
 import MiniBall from '@/components/MiniBall'
 import PageHeader from '@/components/PageHeader'
+import Pager from '@/components/Pager'
 import { Alert, Badge, Card, Spinner, StatusPill } from '@/components/ui'
 import { providerLabel } from '@/lib/validation'
+import { formatDay } from '@/lib/format'
 
 const LINK_ERRORS: Record<string, string> = {
   'in-use': '이미 다른 회원에게 연결된 소셜 계정이에요.',
@@ -32,12 +35,23 @@ export function LoginPrompt({ next, title }: { next: string; title: string }) {
 
 export default function MePage() {
   const { me, isLoggedIn, isAdmin, loading, logout } = useAuth()
-  const [params] = useSearchParams()
-  const reviews = useQuery({ queryKey: ['me', 'reviews'], queryFn: () => myReviews(), enabled: isLoggedIn })
-  const posts = useQuery({ queryKey: ['me', 'posts'], queryFn: () => myPosts(), enabled: isLoggedIn })
+  const [params, setParams] = useSearchParams()
+  const reviewPage = pageNumber(params.get('reviewPage'))
+  const postPage = pageNumber(params.get('postPage'))
+  const commentPage = pageNumber(params.get('commentPage'))
+  const reviews = useQuery({ queryKey: ['me', 'reviews', 'list', reviewPage], queryFn: () => myReviews(reviewPage), enabled: isLoggedIn })
+  const posts = useQuery({ queryKey: ['me', 'posts', 'list', postPage], queryFn: () => myPosts(postPage), enabled: isLoggedIn })
+  const comments = useQuery({ queryKey: ['me', 'comments', 'list', commentPage], queryFn: () => myComments(commentPage), enabled: isLoggedIn })
   // 활동 수는 첫 쪽에 딸려 오는 전체 개수만 쓴다
   const menuSubmissions = useQuery({ queryKey: ['me', 'menu-submissions', 'count'], queryFn: () => myMenuSubmissions(0, 1), enabled: isLoggedIn })
   const storeReports = useQuery({ queryKey: ['me', 'store-reports', 'count'], queryFn: () => myStoreReports(0), enabled: isLoggedIn })
+
+  const turnPage = (key: string, page: number) => setParams((current) => {
+    const next = new URLSearchParams(current)
+    if (page === 0) next.delete(key)
+    else next.set(key, String(page))
+    return next
+  })
 
   if (!isLoggedIn) return <LoginPrompt next="/me" title="성좌" />
   if (loading || !me) return <><PageHeader title="성좌" /><Spinner /></>
@@ -78,6 +92,8 @@ export default function MePage() {
 
         <Card>
           <h2 className="px-4 pt-3.5 pb-1.5 text-sm font-bold">내 리뷰</h2>
+          {reviews.isPending && <Spinner label="내 리뷰를 불러오는 중" />}
+          {reviews.isError && <div className="px-4 pb-4"><Alert>{getErrorMessage(reviews.error, '내 리뷰를 불러오지 못했어요.')}</Alert></div>}
           {reviews.data?.content.length === 0 && <p className="px-4 pb-4 text-sm text-muted">아직 쓴 리뷰가 없어요.</p>}
           {reviews.data?.content.map((r) => (
             <div key={r.id} className="border-t border-line px-4 py-3 first-of-type:border-t-0">
@@ -96,10 +112,13 @@ export default function MePage() {
                 : <p className="mt-0.5 text-xs text-muted">{'★'.repeat(r.rating)} · {r.visitDate}</p>}
             </div>
           ))}
+          {reviews.data && <div className="py-3"><Pager page={reviewPage} totalPages={reviews.data.totalPages} onChange={(page) => turnPage('reviewPage', page)} /></div>}
         </Card>
 
         <Card>
           <h2 className="px-4 pt-3.5 pb-1.5 text-sm font-bold">내 글</h2>
+          {posts.isPending && <Spinner label="내 글을 불러오는 중" />}
+          {posts.isError && <div className="px-4 pb-4"><Alert>{getErrorMessage(posts.error, '내 글을 불러오지 못했어요.')}</Alert></div>}
           {posts.data?.content.length === 0 && <p className="px-4 pb-4 text-sm text-muted">아직 쓴 글이 없어요.</p>}
           {posts.data?.content.map((p) => (
             <Link key={p.id} to={`/board/${p.id}`} className="flex items-center justify-between border-t border-line px-4 py-3 text-sm first-of-type:border-t-0">
@@ -107,9 +126,31 @@ export default function MePage() {
               {p.hidden && <StatusPill status="APPROVED" hidden />}
             </Link>
           ))}
+          {posts.data && <div className="py-3"><Pager page={postPage} totalPages={posts.data.totalPages} onChange={(page) => turnPage('postPage', page)} /></div>}
         </Card>
 
-        <Card className="lg:col-start-1! lg:row-span-6 lg:row-start-1">
+        <Card>
+          <h2 className="px-4 pt-3.5 pb-1.5 text-sm font-bold">내 댓글</h2>
+          {comments.isPending && <Spinner label="내 댓글을 불러오는 중" />}
+          {comments.isError && <div className="px-4 pb-4"><Alert>{getErrorMessage(comments.error, '내 댓글을 불러오지 못했어요.')}</Alert></div>}
+          {comments.data?.content.length === 0 && <p className="px-4 pb-4 text-sm text-muted">아직 쓴 댓글이 없어요.</p>}
+          {comments.data?.content.map((comment) => (
+            <div key={comment.id} className="border-t border-line px-4 py-3 text-sm first-of-type:border-t-0">
+              <p className="whitespace-pre-wrap break-words">{comment.content}</p>
+              <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-muted">
+                {comment.targetLabel !== null
+                  ? <Link to={comment.targetType === 'POST' ? `/board/${comment.targetId}` : `/restaurants/${comment.restaurantId}`} className="truncate text-sky">
+                      {comment.targetLabel}{comment.targetType === 'REVIEW' ? ' 리뷰' : ''}
+                    </Link>
+                  : <span>원문을 볼 수 없어요.</span>}
+                <span className="shrink-0">{formatDay(comment.createdAt)}{comment.hidden && ' · 숨김'}</span>
+              </div>
+            </div>
+          ))}
+          {comments.data && <div className="py-3"><Pager page={commentPage} totalPages={comments.data.totalPages} onChange={(page) => turnPage('commentPage', page)} /></div>}
+        </Card>
+
+        <Card className="lg:col-start-1! lg:row-span-7 lg:row-start-1">
           {[
             ['/me/profile', '닉네임·프로필 사진 바꾸기'],
             ...(me.hasPassword ? [['/me/password', '비밀번호 바꾸기']] : []),
@@ -133,4 +174,9 @@ export default function MePage() {
       </div>
     </>
   )
+}
+
+function pageNumber(value: string | null): number {
+  const page = Number(value)
+  return Number.isSafeInteger(page) && page >= 0 ? page : 0
 }

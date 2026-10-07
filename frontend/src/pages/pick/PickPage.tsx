@@ -3,6 +3,7 @@ import HoleAnswer from '@/components/HoleAnswer'
 import HoleGlitch from '@/components/HoleGlitch'
 import HoleScramble from '@/components/HoleScramble'
 import MiniBall from '@/components/MiniBall'
+import NotificationBell from '@/components/NotificationBell'
 import OracleBall from '@/components/OracleBall'
 import PlaceForm from '@/components/PlaceForm'
 import ResultConstellation from '@/components/ResultConstellation'
@@ -150,6 +151,9 @@ export default function PickPage() {
           <h1 className="flex items-center gap-2 font-logo text-[22px] font-bold lg:sr-only">
             <MiniBall size={26} />Called Shot
           </h1>
+          <div className="flex items-center gap-1.5">
+            {!wide && <NotificationBell />}
+          </div>
         </div>
       </header>
 

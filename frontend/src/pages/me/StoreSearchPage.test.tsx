@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { fetchMe, myMenuSubmissions, myPosts, myReviews } from '@/api/me'
+import { fetchMe, myComments, myMenuSubmissions, myPosts, myReviews } from '@/api/me'
 import { searchRestaurants } from '@/api/restaurant'
 import { myStoreReports } from '@/api/storeReport'
 import { tokenStore } from '@/auth/token'
@@ -17,6 +17,7 @@ beforeEach(() => {
   allowLocation()
   vi.mocked(myReviews).mockResolvedValue(page([]))
   vi.mocked(myPosts).mockResolvedValue(page([]))
+  vi.mocked(myComments).mockResolvedValue(page([]))
   vi.mocked(myMenuSubmissions).mockResolvedValue(page([]))
   vi.mocked(myStoreReports).mockResolvedValue(page([]))
   vi.mocked(fetchMe).mockReturnValue(new Promise(() => {}))

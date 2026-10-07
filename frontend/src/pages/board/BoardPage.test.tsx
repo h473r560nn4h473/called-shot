@@ -1,0 +1,81 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { listPosts } from '@/api/post'
+import { tokenStore } from '@/auth/token'
+import { page } from '@/test/fixtures'
+import { renderRoute } from '@/test/renderRoute'
+import type { PostSummary } from '@/types/content'
+
+vi.mock('@/api/post')
+vi.mock('@/api/me')
+vi.mock('@/api/notification')
+
+const post = (over: Partial<PostSummary>): PostSummary => ({
+  id: 1, type: 'GENERAL', pinned: false, title: '회사 앞 국밥집 후기', author: { id: 2, nickname: '파도타기', profileImageUrl: null },
+  viewCount: 10, upCount: 5, downCount: 0, commentCount: 8, hidden: false, createdAt: '2026-10-03T12:00:00', ...over,
+})
+
+beforeEach(() => {
+  vi.mocked(listPosts).mockResolvedValue({
+    pinned: [post({ id: 9, type: 'NOTICE', pinned: true, title: 'Called Shot 이용 안내', author: { id: 1, nickname: '운영자', profileImageUrl: null } })],
+    posts: page([post({}), post({ id: 2, title: '<b>태그</b>는 글자 그대로', commentCount: 0 })], { totalPages: 3 }),
+  })
+})
+
+afterEach(() => tokenStore.set(null))
+
+test('고정 공지와 글 목록(댓글 수·글쓴이)을 보여 주고, 제목의 태그는 글자 그대로 둔다', async () => {
+  renderRoute('/board')
+
+  const notice = await screen.findByRole('link', { name: /Called Shot 이용 안내/ })
+  expect(notice).toHaveAttribute('href', '/board/9')
+  expect(within(notice).getByText('공지')).toBeInTheDocument()
+  const first = screen.getByRole('link', { name: /회사 앞 국밥집 후기/ })
+  expect(first).toHaveTextContent('파도타기')
+  expect(within(first).getByLabelText('댓글 8개')).toBeInTheDocument()
+  expect(screen.getByText('<b>태그</b>는 글자 그대로')).toBeInTheDocument()
+  expect(listPosts).toHaveBeenCalledWith({ q: undefined, field: 'title_content', page: 0 })
+})
+
+test('머리글은 교신이다', async () => {
+  renderRoute('/board')
+
+  expect(await screen.findByRole('heading', { name: '교신' })).toBeInTheDocument()
+})
+
+test('검색하면 주소에 검색어를 남기고 그 조건으로 다시 불러온다', async () => {
+  renderRoute('/board')
+  await userEvent.selectOptions(await screen.findByLabelText('검색 범위'), 'author')
+  await userEvent.type(screen.getByLabelText('검색어'), '파도')
+  await userEvent.click(screen.getByRole('button', { name: '검색' }))
+
+  expect(listPosts).toHaveBeenLastCalledWith({ q: '파도', field: 'author', page: 0 })
+})
+
+test('다음 쪽으로 넘긴다', async () => {
+  renderRoute('/board')
+  await userEvent.click(await screen.findByRole('button', { name: '다음 쪽' }))
+
+  expect(listPosts).toHaveBeenLastCalledWith({ q: undefined, field: 'title_content', page: 1 })
+})
+
+test('글쓰기는 로그인한 사람만 갈 수 있다', async () => {
+  renderRoute('/board')
+  await userEvent.click(await screen.findByRole('link', { name: '글쓰기' }))
+
+  expect(await screen.findByRole('link', { name: '로그인' })).toHaveAttribute('href', `/login?next=${encodeURIComponent('/board/new')}`)
+})
+
+test('noticeBadgeAndWriteButton: 공지는 금색 배지로, 글쓰기는 이름표만 있는 둥근 단추로 보인다', async () => {
+  renderRoute('/board')
+
+  const notice = await screen.findByRole('link', { name: /Called Shot 이용 안내/ })
+  expect(within(notice).getByText('공지')).toHaveClass('text-gold')
+  expect(within(notice).getByText('공지').closest('li')).toHaveClass('bg-glass-strong')
+  expect(within(screen.getByRole('link', { name: /회사 앞 국밥집 후기/ })).getByLabelText('댓글 8개')).toHaveClass('text-pink')
+  const write = screen.getByRole('link', { name: '글쓰기' })
+  expect(write).toHaveAttribute('aria-label', '글쓰기')
+  expect(write).toHaveAttribute('href', '/board/new')
+  expect(write).toHaveClass('rounded-full', 'fixed')
+})
