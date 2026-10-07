@@ -9,12 +9,13 @@ import { defaultGroups } from '@/lib/foodGroups'
 import { kakaoMapLink } from '@/lib/format'
 import { loadPostcode, type PostcodeApi } from '@/lib/postcode'
 import { rareDeps, RARE_CHANCE } from '@/lib/rareOracle'
-import { allowLocation, denyLocation } from '@/test/fixtures'
+import { allowLocation, denyLocation, logIn } from '@/test/fixtures'
 import { fakePostcode } from '@/test/postcode'
 import { renderRoute } from '@/test/renderRoute'
 import type { PickResult } from '@/types/pick'
 
 vi.mock('@/api/pick')
+vi.mock('@/api/notification')
 vi.mock('@/lib/postcode')
 vi.mock('@/api/me', () => ({ fetchMe: vi.fn(() => new Promise(() => {})) }))
 
@@ -601,7 +602,8 @@ test('rareWithReducedMotionOnlyDims', async () => {
   }
 })
 
-test('wideRareDarkensTopBarAndMenuPressCloses', async () => {
+test('wideRareDarkensTopBarAndBellPressCloses', async () => {
+  logIn()
   const original = window.matchMedia
   window.matchMedia = vi.fn((query: string) => ({
     matches: query.includes('min-width'), addEventListener() {}, removeEventListener() {},
@@ -614,8 +616,8 @@ test('wideRareDarkensTopBarAndMenuPressCloses', async () => {
     const nav = screen.getByRole('navigation', { name: '주요 메뉴', hidden: true })
     expect(nav).toHaveAttribute('data-signal', 'out')
     expect(nav).toHaveAttribute('inert')
-    // 꺼진 메뉴 자리는 계시를 붙잡지 않는다
-    fireEvent.pointerDown(within(nav).getByRole('link', { name: /교신/, hidden: true }))
+    // 꺼진 종 자리는 계시를 붙잡지 않는다
+    fireEvent.pointerDown(within(nav).getByRole('link', { name: /알림/, hidden: true }))
     await wait(CLOSE_MS)
     expect(screen.queryByTestId('signal-loss')).not.toBeInTheDocument()
     expect(nav).not.toHaveAttribute('inert')
@@ -667,6 +669,31 @@ test('phoneBallIs238', () => {
   const star = screen.getByTestId('star-field').querySelector<HTMLElement>('[data-star]')!
   expect(star.style.left).toBe('14px')
   expect(parseFloat(star.style.top)).toBeCloseTo(219 + (94 - BACKGROUND_BALL_Y), 3)
+})
+
+test('wideBellLivesInTopBar', () => {
+  logIn()
+  const original = window.matchMedia
+  window.matchMedia = vi.fn((query: string) => ({
+    matches: query.includes('min-width'), addEventListener() {}, removeEventListener() {},
+  })) as unknown as typeof window.matchMedia
+  try {
+    renderRoute('/')
+    const nav = screen.getByRole('navigation', { name: '주요 메뉴' })
+    expect(within(nav).getByRole('link', { name: /알림/ })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /알림/ })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: /소리/ })).not.toBeInTheDocument()
+  }
+  finally {
+    window.matchMedia = original
+  }
+})
+
+test('phoneHeaderHasBellButNoSoundButton', () => {
+  logIn()
+  renderRoute('/')
+  expect(screen.getAllByRole('link', { name: /알림/ })).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: /소리/ })).not.toBeInTheDocument()
 })
 
 test('escOnDipperLinkMovesFocusToBall', async () => {

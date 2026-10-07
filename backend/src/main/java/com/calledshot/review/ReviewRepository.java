@@ -23,6 +23,10 @@ import com.calledshot.global.entity.ApprovalStatus;
  */
 public interface ReviewRepository extends JpaRepository<Review, Long> {
 
+	/** 리뷰 id 와 가게 id 의 쌍. 알림을 눌렀을 때 갈 가게를 찾는다. */
+	@Query("SELECT r.id, r.restaurant.id FROM Review r WHERE r.id IN :ids")
+	List<Object[]> findRestaurantIdsByIdIn(Collection<Long> ids);
+
 	/** 리뷰 행을 잠그고 읽는다. 관리자 처리와 작성자 수정·삭제가 서로의 변경을 덮어쓰지 않게 한다. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT r FROM Review r WHERE r.id = :id")

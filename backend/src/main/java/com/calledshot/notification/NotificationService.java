@@ -2,9 +2,11 @@ package com.calledshot.notification;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Map;
 
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,12 +22,14 @@ import com.calledshot.notification.dto.NotificationResponse;
 public class NotificationService {
 
 	private final NotificationRepository notificationRepository;
+	private final NotificationDestinations notificationDestinations;
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
 	public PageResponse<NotificationResponse> list(Long userId, Pageable pageable) {
-		return PageResponse.of(notificationRepository.findByRecipientIdOrderByIdDesc(userId, pageable),
-				NotificationResponse::from);
+		Page<Notification> page = notificationRepository.findByRecipientIdOrderByIdDesc(userId, pageable);
+		Map<Long, NotificationDestination> destinations = notificationDestinations.resolve(page.getContent());
+		return PageResponse.of(page, n -> NotificationResponse.from(n, destinations.get(n.getId())));
 	}
 
 	@Transactional(readOnly = true)

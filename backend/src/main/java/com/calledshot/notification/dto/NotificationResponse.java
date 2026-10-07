@@ -3,11 +3,15 @@ package com.calledshot.notification.dto;
 import java.time.LocalDateTime;
 
 import com.calledshot.notification.Notification;
+import com.calledshot.notification.NotificationDestination;
 import com.calledshot.notification.NotificationTargetType;
 import com.calledshot.notification.NotificationType;
 import com.calledshot.user.dto.AuthorResponse;
 
-/** message 는 보여 줄 때 만든다(행위자의 지금 닉네임). actor 는 관리자 처리 결과면 null. */
+/**
+ * message 는 보여 줄 때 만든다(행위자의 지금 닉네임). actor 는 관리자 처리 결과면 null.
+ * destination 은 눌렀을 때 갈 화면(갈 곳이 없으면 null).
+ */
 public record NotificationResponse(
 		Long id,
 		NotificationType type,
@@ -15,14 +19,15 @@ public record NotificationResponse(
 		NotificationTargetType targetType,
 		Long targetId,
 		AuthorResponse actor,
+		NotificationDestination destination,
 		boolean read,
 		LocalDateTime createdAt) {
 
-	public static NotificationResponse from(Notification notification) {
+	public static NotificationResponse from(Notification notification, NotificationDestination destination) {
 		return new NotificationResponse(notification.getId(), notification.getType(), messageOf(notification),
 				notification.getTargetType(), notification.getTargetId(),
 				notification.getActor() == null ? null : AuthorResponse.from(notification.getActor()),
-				notification.isRead(), notification.getCreatedAt());
+				destination, notification.isRead(), notification.getCreatedAt());
 	}
 
 	private static String messageOf(Notification notification) {

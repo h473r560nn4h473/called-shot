@@ -17,9 +17,10 @@ export default defineConfig({
     assetsInlineLimit: (file) => (/\.(woff2?|ttf)$/.test(file) ? false : undefined),
   },
   server: {
-    // 개발 중에는 /api 요청을 백엔드로 넘겨 동일 출처처럼 동작하게 한다.
+    // 개발 중에는 /api 요청과 올린 이미지(/uploads)를 백엔드로 넘겨 동일 출처처럼 동작하게 한다.
     proxy: {
       '/api': 'http://localhost:8080',
+      '/uploads': 'http://localhost:8080',
     },
   },
   test: {
