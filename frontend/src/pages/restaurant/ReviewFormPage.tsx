@@ -97,6 +97,8 @@ function ReviewForm({ title, restaurant, review }: { title: string; restaurant: 
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['me'] }),
         queryClient.invalidateQueries({ queryKey: ['reviews', restaurant.id] }),
+        // 공개된 리뷰의 별점을 고치면 가게 평균도 바뀐다
+        queryClient.invalidateQueries({ queryKey: ['restaurant', restaurant.id] }),
       ])
       const notice = !review ? '리뷰를 올렸어요. 영수증을 확인한 뒤 공개돼요(보통 하루 안에).'
         : approved ? '리뷰를 고쳤어요.' : '고친 리뷰를 다시 올렸어요. 확인한 뒤 공개돼요.'

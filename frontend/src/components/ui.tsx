@@ -13,10 +13,12 @@ export function Field({ label, error, hint, className, ...input }: FieldProps) {
       <input
         id={id}
         aria-invalid={error ? true : undefined}
+        aria-describedby={error || hint ? `${id}-note` : undefined}
         className={`w-full rounded-md border bg-white/5 px-3 py-2.5 text-[15px] text-text outline-none focus:border-[#8f7cf0] focus:shadow-[0_0_0_3px_rgba(122,98,230,.25)] ${error ? 'border-bad' : 'border-line'}`}
         {...input}
       />
-      {error ? <p className="mt-1 text-xs text-bad">{error}</p> : hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
+      {/* 오류·안내는 입력칸과 이어 두어 화면 읽기 프로그램이 함께 읽는다 */}
+      {error ? <p id={`${id}-note`} className="mt-1 text-xs text-bad">{error}</p> : hint && <p id={`${id}-note`} className="mt-1 text-xs text-muted">{hint}</p>}
     </div>
   )
 }
@@ -32,10 +34,12 @@ export function TextArea({ label, error, hint, className, ...input }: TextAreaPr
       <textarea
         id={id}
         aria-invalid={error ? true : undefined}
+        aria-describedby={error || hint ? `${id}-note` : undefined}
         className={`min-h-28 w-full resize-y rounded-md border bg-white/5 px-3 py-2.5 text-[15px] leading-relaxed text-text outline-none focus:border-[#8f7cf0] focus:shadow-[0_0_0_3px_rgba(122,98,230,.25)] ${error ? 'border-bad' : 'border-line'}`}
         {...input}
       />
-      {error ? <p className="mt-1 text-xs text-bad">{error}</p> : hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
+      {/* 오류·안내는 입력칸과 이어 두어 화면 읽기 프로그램이 함께 읽는다 */}
+      {error ? <p id={`${id}-note`} className="mt-1 text-xs text-bad">{error}</p> : hint && <p id={`${id}-note`} className="mt-1 text-xs text-muted">{hint}</p>}
     </div>
   )
 }
@@ -44,7 +48,7 @@ export function TextArea({ label, error, hint, className, ...input }: TextAreaPr
 export function Stars({ value, className = '' }: { value: number; className?: string }) {
   const full = Math.round(value)
   return (
-    <span aria-label={`별점 ${value}점`} className={`tracking-[1px] text-gold ${className}`}>
+    <span role="img" aria-label={`별점 ${value}점`} className={`tracking-[1px] text-gold ${className}`}>
       {'★'.repeat(full)}<span className="text-muted/40">{'★'.repeat(5 - full)}</span>
     </span>
   )

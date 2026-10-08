@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { nicknameExists } from '@/api/auth'
-import { getErrorMessage } from '@/api/client'
+import { broadcastLogout, getErrorMessage } from '@/api/client'
 import {
   changeNickname, changePassword, changeProfileImage, myMenuSubmissions, removeProfileImage, startSocialLink,
   unlinkSocial, withdraw,
@@ -108,6 +108,7 @@ export function PasswordChangePage() {
     try {
       await changePassword(current, next)
       tokenStore.set(null)
+      broadcastLogout()
       queryClient.clear()
       navigate('/login?changed=1', { replace: true })
     }
@@ -271,6 +272,7 @@ export function WithdrawPage() {
     try {
       await withdraw(me.hasPassword ? { password: input } : { confirmation: input })
       tokenStore.set(null)
+      broadcastLogout()
       queryClient.clear()
       navigate('/', { replace: true })
     }
