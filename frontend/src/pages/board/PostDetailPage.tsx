@@ -11,7 +11,7 @@ import ReportDialog from '@/components/ReportDialog'
 import { Alert, Badge, Card, Spinner } from '@/components/ui'
 import VoteButtons from '@/components/VoteButtons'
 import { formatDay } from '@/lib/format'
-import type { PostDetail, VoteResult, VoteType } from '@/types/content'
+import type { PostDetail, VoteType } from '@/types/content'
 
 export default function PostDetailPage() {
   const id = Number(useParams().id)
@@ -34,7 +34,6 @@ function PostBody({ post }: { post: PostDetail }) {
   const requireLogin = useRequireLogin()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [votes, setVotes] = useState<VoteResult>({ upCount: post.upCount, downCount: post.downCount, myVote: post.myVote })
   const [voting, setVoting] = useState(false)
   const [reporting, setReporting] = useState(false)
   const [error, setError] = useState<string>()
@@ -45,7 +44,9 @@ function PostBody({ post }: { post: PostDetail }) {
     setVoting(true)
     setError(undefined)
     try {
-      setVotes(await votePost(post.id, type))
+      const result = await votePost(post.id, type)
+      // 화면은 늘 받아 둔 글에서 그린다(세션이 돌아와 다시 받으면 그 값을 따른다)
+      queryClient.setQueryData<PostDetail>(['posts', 'detail', post.id], (old) => old && { ...old, ...result })
     }
     catch (e) {
       setError(getErrorMessage(e, '추천하지 못했어요.'))
@@ -60,6 +61,7 @@ function PostBody({ post }: { post: PostDetail }) {
     try {
       await deletePost(post.id)
       await queryClient.invalidateQueries({ queryKey: ['posts'] })
+      await queryClient.invalidateQueries({ queryKey: ['me', 'posts'] })
       navigate('/board', { replace: true })
     }
     catch (e) {
@@ -83,7 +85,7 @@ function PostBody({ post }: { post: PostDetail }) {
         {/* 본문은 서버가 저장할 때 허용한 태그(p·br·strong·em·목록·링크·이미지)만 남겨 둔 HTML 이다 */}
         <div className="post-body mt-4 text-[15px] leading-relaxed break-words" dangerouslySetInnerHTML={{ __html: post.contentHtml }} />
         <div className="mt-5 flex items-center gap-2">
-          <VoteButtons {...votes} busy={voting} onVote={(type) => void vote(type)} />
+          <VoteButtons upCount={post.upCount} downCount={post.downCount} myVote={post.myVote} busy={voting} onVote={(type) => void vote(type)} />
           <span className="ml-auto flex gap-3 text-xs text-muted">
             {mine ? (
               <>
