@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { Button, Chip } from '@/components/ui'
 import { chipClass } from '@/lib/chip'
 import { FOOD_GROUPS } from '@/lib/foodGroups'
+import { useDialogFocus } from '@/lib/useDialogFocus'
 import { RADII } from '@/pages/pick/pickOptions'
 import type { FoodGroup, PickRadius } from '@/types/pick'
 
@@ -31,17 +32,7 @@ export default function RangeSheet({ placeLabel, picking, onPicking, picker, onH
   const box = useRef<HTMLDivElement>(null)
   const changeButton = useRef<HTMLButtonElement>(null)
   const pickerBox = useRef<HTMLDivElement>(null)
-  const close = useRef(() => (picking ? onPicking(false) : onClose()))
-  useEffect(() => {
-    close.current = () => (picking ? onPicking(false) : onClose())
-  })
-
-  useEffect(() => {
-    box.current?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close.current()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  useDialogFocus(box, () => (picking ? onPicking(false) : onClose()))
 
   // 펼치면 초점을 주소 찾기 안으로 옮기고 접으면 위치 변경으로 옮긴다. 창이 처음부터 펼친 채로 열려도 주소 찾기로 간다.
   const wasPicking = useRef(false)
