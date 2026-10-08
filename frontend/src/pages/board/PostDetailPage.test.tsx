@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { fetchComments } from '@/api/comment'
@@ -71,4 +71,14 @@ test('신고로 숨겨진 내 글은 안내를 보여 주고 댓글은 부르지
 
   expect(await screen.findByText(/숨겨진 글이에요/)).toBeInTheDocument()
   expect(fetchComments).not.toHaveBeenCalled()
+})
+
+test('새로고침 직후 비회원으로 받은 글도 세션이 돌아오면 내 표를 다시 보여 준다', async () => {
+  vi.mocked(fetchPost).mockResolvedValueOnce(detail()).mockResolvedValue(detail({ myVote: 'UP', upCount: 2 }))
+  renderRoute('/board/3')
+  expect(await screen.findByRole('button', { name: '추천 2' })).toHaveAttribute('aria-pressed', 'false')
+
+  logIn()
+
+  await waitFor(() => expect(screen.getByRole('button', { name: '추천 2' })).toHaveAttribute('aria-pressed', 'true'))
 })

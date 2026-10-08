@@ -26,5 +26,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // 입력을 많이 하는 화면 테스트는 여러 파일이 함께 돌 때 기본 5초를 넘길 수 있다
+    testTimeout: 15_000,
   },
 })

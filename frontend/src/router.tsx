@@ -1,15 +1,6 @@
+import type { ComponentType } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
 import RootLayout from '@/layouts/RootLayout'
-import AdminContentsPage from '@/pages/admin/AdminContentsPage'
-import AdminDashboardPage from '@/pages/admin/AdminDashboardPage'
-import AdminLayout from '@/pages/admin/AdminLayout'
-import AdminLogsPage from '@/pages/admin/AdminLogsPage'
-import AdminMenuSubmissionsPage from '@/pages/admin/AdminMenuSubmissionsPage'
-import AdminReportsPage from '@/pages/admin/AdminReportsPage'
-import AdminRestaurantsPage from '@/pages/admin/AdminRestaurantsPage'
-import AdminReviewsPage from '@/pages/admin/AdminReviewsPage'
-import AdminStoreReportsPage from '@/pages/admin/AdminStoreReportsPage'
-import AdminUsersPage from '@/pages/admin/AdminUsersPage'
 import BoardPage from '@/pages/board/BoardPage'
 import PostDetailPage from '@/pages/board/PostDetailPage'
 import PostFormPage from '@/pages/board/PostFormPage'
@@ -30,6 +21,9 @@ import RestaurantDetailPage from '@/pages/restaurant/RestaurantDetailPage'
 import ReviewFormPage from '@/pages/restaurant/ReviewFormPage'
 import RouteErrorPage from '@/pages/RouteErrorPage'
 import StoreReportPage from '@/pages/storereport/StoreReportPage'
+
+/** 관리자 화면은 관리자만 쓰므로 열 때 따로 불러온다(첫 화면 파일을 가볍게). */
+const page = (load: () => Promise<{ default: ComponentType }>) => async () => ({ Component: (await load()).default })
 
 export const routes: RouteObject[] = [
   {
@@ -64,17 +58,17 @@ export const routes: RouteObject[] = [
       { path: 'me/withdraw', element: <WithdrawPage /> },
       {
         path: 'admin',
-        element: <AdminLayout />,
+        lazy: page(() => import('@/pages/admin/AdminLayout')),
         children: [
-          { index: true, element: <AdminDashboardPage /> },
-          { path: 'reviews', element: <AdminReviewsPage /> },
-          { path: 'menu-submissions', element: <AdminMenuSubmissionsPage /> },
-          { path: 'store-reports', element: <AdminStoreReportsPage /> },
-          { path: 'reports', element: <AdminReportsPage /> },
-          { path: 'contents', element: <AdminContentsPage /> },
-          { path: 'users', element: <AdminUsersPage /> },
-          { path: 'restaurants', element: <AdminRestaurantsPage /> },
-          { path: 'logs', element: <AdminLogsPage /> },
+          { index: true, lazy: page(() => import('@/pages/admin/AdminDashboardPage')) },
+          { path: 'reviews', lazy: page(() => import('@/pages/admin/AdminReviewsPage')) },
+          { path: 'menu-submissions', lazy: page(() => import('@/pages/admin/AdminMenuSubmissionsPage')) },
+          { path: 'store-reports', lazy: page(() => import('@/pages/admin/AdminStoreReportsPage')) },
+          { path: 'reports', lazy: page(() => import('@/pages/admin/AdminReportsPage')) },
+          { path: 'contents', lazy: page(() => import('@/pages/admin/AdminContentsPage')) },
+          { path: 'users', lazy: page(() => import('@/pages/admin/AdminUsersPage')) },
+          { path: 'restaurants', lazy: page(() => import('@/pages/admin/AdminRestaurantsPage')) },
+          { path: 'logs', lazy: page(() => import('@/pages/admin/AdminLogsPage')) },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

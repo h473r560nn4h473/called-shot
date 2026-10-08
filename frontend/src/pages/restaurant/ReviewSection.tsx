@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { getErrorMessage } from '@/api/client'
@@ -10,7 +10,8 @@ import ReportDialog from '@/components/ReportDialog'
 import { Alert, Badge, Card, Spinner, Stars } from '@/components/ui'
 import VoteButtons from '@/components/VoteButtons'
 import { formatDay } from '@/lib/format'
-import type { Review, ReviewSort, VoteResult, VoteType } from '@/types/content'
+import { flattenPages } from '@/lib/pages'
+import type { Page, Review, ReviewSort, VoteType } from '@/types/content'
 
 const SORTS: { value: ReviewSort; label: string }[] = [
   { value: 'latest', label: '최신순' },
@@ -26,7 +27,7 @@ export default function ReviewSection({ restaurantId, count }: { restaurantId: n
     initialPageParam: 0,
     getNextPageParam: (last) => (last.page + 1 < last.totalPages ? last.page + 1 : undefined),
   })
-  const reviews = list.data?.pages.flatMap((p) => p.content) ?? []
+  const reviews = flattenPages(list.data)
 
   return (
     <Card>
@@ -66,7 +67,6 @@ function ReviewItem({ review }: { review: Review }) {
   const { me } = useAuth()
   const requireLogin = useRequireLogin()
   const queryClient = useQueryClient()
-  const [votes, setVotes] = useState<VoteResult>({ upCount: review.upCount, downCount: review.downCount, myVote: review.myVote })
   const [voting, setVoting] = useState(false)
   const [showComments, setShowComments] = useState(false)
   const [reporting, setReporting] = useState(false)
@@ -78,7 +78,12 @@ function ReviewItem({ review }: { review: Review }) {
     setVoting(true)
     setError(undefined)
     try {
-      setVotes(await voteReview(review.id, type))
+      const result = await voteReview(review.id, type)
+      // 두 정렬의 목록 모두에서 이 리뷰의 표를 바꾼다(화면은 늘 받아 둔 목록에서 그린다)
+      queryClient.setQueriesData<InfiniteData<Page<Review>>>({ queryKey: ['reviews', review.restaurantId] }, (old) => old && {
+        ...old,
+        pages: old.pages.map((p) => ({ ...p, content: p.content.map((r) => (r.id === review.id ? { ...r, ...result } : r)) })),
+      })
     }
     catch (e) {
       setError(getErrorMessage(e, '추천하지 못했어요.'))
@@ -131,7 +136,7 @@ function ReviewItem({ review }: { review: Review }) {
         </div>
       )}
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
-        <VoteButtons {...votes} busy={voting} onVote={(type) => void vote(type)} />
+        <VoteButtons upCount={review.upCount} downCount={review.downCount} myVote={review.myVote} busy={voting} onVote={(type) => void vote(type)} />
         <button type="button" aria-expanded={showComments} onClick={() => setShowComments(!showComments)} className="text-xs text-muted">
           댓글 {review.commentCount}
         </button>

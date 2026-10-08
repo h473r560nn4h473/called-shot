@@ -8,6 +8,7 @@ import { useRequireLogin } from '@/auth/useRequireLogin'
 import ReportDialog from '@/components/ReportDialog'
 import { Alert } from '@/components/ui'
 import { formatDay } from '@/lib/format'
+import { flattenPages } from '@/lib/pages'
 import type { Comment } from '@/types/content'
 
 /** 리뷰·게시글 아래 댓글. 댓글마다 답글을 달 수 있고(한 단계) 내 댓글은 고치거나 지울 수 있다. */
@@ -31,7 +32,7 @@ export default function CommentThread({ target }: { target: CommentTarget }) {
     await queryClient.invalidateQueries({ queryKey: [target.kind] })
   }
 
-  const roots = list.data?.pages.flatMap((p) => p.content) ?? []
+  const roots = flattenPages(list.data)
   const actions = { replyTo, setReplyTo, setReporting, refresh, target }
 
   return (

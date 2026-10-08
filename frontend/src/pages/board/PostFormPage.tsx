@@ -124,7 +124,7 @@ function PostForm({ title, post, isAdmin }: { title: string; post?: PostDetail; 
             {images.length < MAX_IMAGES && (
               <label className="grid h-20 w-24 cursor-pointer place-items-center text-center rounded-md border-[1.5px] border-dashed border-[#8f7cf0] text-[#c4b0ff]">
                 {uploading ? <span className="text-xs">올리는 중</span> : <span aria-hidden="true" className="text-xs leading-tight"><span className="block text-xl">＋</span>사진 더하기</span>}
-                <input type="file" accept="image/jpeg,image/png,image/webp" multiple aria-label="사진 넣기" className="sr-only"
+                <input type="file" accept="image/jpeg,image/png,image/webp" multiple aria-label="사진 넣기" className="sr-only" disabled={uploading}
                        onChange={(e) => {
                          void addImages(e.target.files)
                          e.target.value = ''
