@@ -1,4 +1,4 @@
-# called-shot
+# Called Shot
 
 버튼 한 번으로 내 주변 음식점 하나와 그 가게의 메뉴 하나를 동시에 골라주는 웹 서비스.
 
@@ -7,11 +7,13 @@
 | 경로 | 내용 |
 |---|---|
 | `backend/` | Spring Boot 4 (Java 21), Spring Data JPA, Flyway, MariaDB |
+| `frontend/` | React 19, React Router, TanStack Query, Tailwind CSS 4, Vite |
 | `deploy/` | Docker Compose 설정 (개발용 DB, 운영 배포) |
 
 ## 사전 요구
 
 - JDK 21
+- Node.js 24
 - Docker Desktop
 
 ## 개발 환경 실행
@@ -51,11 +53,41 @@ cd backend
 - API 문서: http://localhost:8080/api/swagger-ui.html
 - 서버 상태: http://localhost:8080/api/actuator/health
 
+### 프론트엔드
+
+```bash
+cd frontend
+npm ci
+npm run dev   # http://localhost:5173
+```
+
+Windows PowerShell에서는 실행 정책을 변경하지 않고 `npm.cmd`로 실행할 수 있다.
+
+```powershell
+cd frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+`npm.cmd`는 Node.js에 함께 설치되는 Windows용 실행 파일이다. `npm.ps1`의 스크립트 실행 제한을 해제할 필요가 없다. 다른 npm 명령도 `npm.cmd run build`처럼 실행하며, npx는 `npx.cmd`를 사용한다.
+
+개발 서버는 `/api`와 올린 이미지(`/uploads`)를 백엔드(8080)로 넘기므로 백엔드를 먼저 띄워 둔다.
+휴대폰 폭이 기본이고, 창이 1024px보다 넓으면 위쪽 메뉴 줄과 넓은 배치로 바뀐다.
+
+카카오 지도 JavaScript 키가 있으면 `frontend/.env.local`에 넣는다(git에 올라가지 않는다). 키가 없으면 지도 대신 방향만 맞춘 그림 지도를 보여 준다.
+
+```properties
+VITE_KAKAO_JS_KEY=발급받은_JavaScript_키
+```
+
 ## 테스트
 
 ```bash
-# Docker 필요: Testcontainers로 MariaDB를 띄움
+# 백엔드 (Docker 필요: Testcontainers로 MariaDB를 띄움)
 cd backend && ./gradlew test
+
+# 프론트엔드: 린트, 테스트, 타입 검사와 빌드
+cd frontend && npm run lint && npm test && npm run build
 ```
 
 ## GitHub에 올리기 전 검사
