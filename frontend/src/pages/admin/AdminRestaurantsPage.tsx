@@ -6,14 +6,16 @@ import Pager from '@/components/Pager'
 import { Alert, Badge, Card, Spinner } from '@/components/ui'
 import { formatCategory } from '@/lib/format'
 import { ReasonDialog, SearchRow } from '@/pages/admin/AdminParts'
+import MenuEditDialog from '@/pages/admin/MenuEditDialog'
 import type { AdminRestaurant } from '@/types/admin'
 
-/** 음식점: 폐업 등으로 뽑기·검색에서 뺄 가게를 사유와 함께 숨기거나 되돌린다. */
+/** 음식점: 폐업 등으로 뽑기·검색에서 뺄 가게를 사유와 함께 숨기거나 되돌리고 가게 메뉴의 이름·가격을 고친다. */
 export default function AdminRestaurantsPage() {
   const [q, setQ] = useState<string>()
   const [hiddenOnly, setHiddenOnly] = useState(false)
   const [page, setPage] = useState(0)
   const [hiding, setHiding] = useState<AdminRestaurant>()
+  const [editingMenus, setEditingMenus] = useState<AdminRestaurant>()
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
   const queryClient = useQueryClient()
@@ -59,7 +61,8 @@ export default function AdminRestaurantsPage() {
                   <b>{r.name}</b>
                   {r.source === 'MEMBER' && <Badge tone="notice">회원 제보</Badge>}
                   {r.hidden && <Badge tone="hidden">숨김</Badge>}
-                  <span className="ml-auto">
+                  <span className="ml-auto flex gap-3">
+                    <button type="button" onClick={() => setEditingMenus(r)} className="text-xs font-bold text-sky">메뉴</button>
                     {r.hidden
                       ? <button type="button" disabled={busy} onClick={() => void act(() => unhideRestaurant(r.id))} className="text-xs font-bold text-sky">숨김 해제</button>
                       : <button type="button" onClick={() => setHiding(r)} className="text-xs font-bold text-bad">숨기기</button>}
@@ -73,6 +76,7 @@ export default function AdminRestaurantsPage() {
         </Card>
       )}
       {list.data && <Pager page={page} totalPages={list.data.totalPages} onChange={setPage} />}
+      {editingMenus && <MenuEditDialog restaurant={editingMenus} onClose={() => setEditingMenus(undefined)} />}
       {hiding && (
         <ReasonDialog title={`${hiding.name} 숨기기`} label="숨기는 이유" submitLabel="숨기기" busy={busy} error={error}
                       onClose={() => setHiding(undefined)} onSubmit={(reason) => void act(() => hideRestaurant(hiding.id, reason))} />

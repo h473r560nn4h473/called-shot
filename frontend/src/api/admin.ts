@@ -133,6 +133,13 @@ export async function unhideRestaurant(id: number): Promise<void> {
   await client.post(`/admin/restaurants/${id}/unhide`)
 }
 
+// ---- 메뉴 ----
+
+/** 승인된 메뉴의 이름·가격을 고친다. price 를 비우면(null) 가격을 모르는 메뉴가 된다. */
+export async function updateMenu(id: number, name: string, price: number | null): Promise<void> {
+  await client.put(`/admin/menus/${id}`, { name, price })
+}
+
 // ---- 조치 이력 ----
 
 export async function actionLogs(params: { action?: AdminAction; targetType?: AdminTargetType; page: number }): Promise<Page<ActionLog>> {
