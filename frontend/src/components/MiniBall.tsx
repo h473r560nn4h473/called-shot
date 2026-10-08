@@ -1,18 +1,20 @@
-/** 작은 무한 공 로고: 검은 공 위에 흰 원과 ∞ 기호. 그림 파일 없이 CSS 로만 그린다. */
+import { useId } from 'react'
+import { LOGO_BOX, logoBallMarkup } from '@/lib/logoBall'
+
+/**
+ * 작은 무한 공 로고: 흰 칠이 왼쪽 위로 비껴 보이는 검은 공과 ∞ 기호. 그림 파일 없이 SVG 로 그리며
+ * 사이트 아이콘과 같은 그림을 쓴다.
+ */
 export default function MiniBall({ size = 28, className = '' }: { size?: number; className?: string }) {
-  const disc = Math.round(size * 0.48)
+  // 한 화면에 공이 여러 개여도 그라데이션 이름이 겹치지 않게 한다
+  const id = `mb${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   return (
     <span
       aria-hidden="true"
       className={`relative inline-block shrink-0 rounded-full shadow-[0_0_12px_rgba(150,120,255,.45)] ${className}`}
-      style={{ width: size, height: size, background: 'radial-gradient(circle at 35% 30%, #55556a, #08080d 62%, #000)' }}
+      style={{ width: size, height: size }}
     >
-      <span
-        className="absolute top-1/2 left-1/2 grid place-items-center rounded-full bg-[#f1eee4] font-sans font-bold text-[#111]"
-        style={{ width: disc, height: disc, marginTop: -disc / 2, marginLeft: -disc / 2, fontSize: Math.round(disc * 0.72), lineHeight: 1 }}
-      >
-        ∞
-      </span>
+      <svg viewBox={`0 0 ${LOGO_BOX} ${LOGO_BOX}`} width={size} height={size} className="block" dangerouslySetInnerHTML={{ __html: logoBallMarkup(id) }} />
     </span>
   )
 }
