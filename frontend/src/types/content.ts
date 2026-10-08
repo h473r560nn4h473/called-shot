@@ -18,6 +18,8 @@ export type Review = {
   status: ApprovalStatus
   rejectReason: string | null
   hidden: boolean
+  /** 영수증이 아직 남아 있는지(처리 30일 뒤 지워진다) */
+  hasReceipt: boolean
   author: Author
   menus: { id: number; name: string }[]
   photos: { id: number; url: string }[]

@@ -13,7 +13,7 @@ vi.mock('@/api/storeReport')
 const page = <T,>(content: T[]) => ({ content, page: 0, size: 20, totalElements: content.length, totalPages: 1 })
 const review = (over: Partial<Review>): Review => ({
   id: 1, restaurantId: 10, restaurantName: '별 국밥', rating: 5, content: '맛있어요', visitDate: '2026-10-02',
-  status: 'APPROVED', rejectReason: null, hidden: false, author: { id: 1, nickname: '별지기', profileImageUrl: null },
+  status: 'APPROVED', rejectReason: null, hidden: false, hasReceipt: true, author: { id: 1, nickname: '별지기', profileImageUrl: null },
   menus: [], photos: [], upCount: 0, downCount: 0, myVote: null, commentCount: 0,
   createdAt: '2026-10-02T12:00:00', updatedAt: '2026-10-02T12:00:00', ...over,
 })
