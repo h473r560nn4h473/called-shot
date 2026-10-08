@@ -1,8 +1,18 @@
 name: CI
 
+# 기능 브랜치는 로컬에서 dev 로 합치므로 올라오는 브랜치(main·dev)와 PR 에서만 돈다.
 on:
   push:
+    branches: [main, dev]
   pull_request:
+
+permissions:
+  contents: read
+
+# 같은 브랜치에 새로 올리면 앞서 돌던 검사는 멈춘다.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   backend:
@@ -19,3 +29,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       # Testcontainers가 러너의 Docker로 MariaDB를 띄운다.
       - run: ./gradlew test
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      # 타입 검사(tsc -b)와 빌드를 함께 한다.
+      - run: npm run build
