@@ -7,7 +7,7 @@ import { tokenStore } from '@/auth/token'
 import MiniBall from '@/components/MiniBall'
 import PageHeader from '@/components/PageHeader'
 import { Alert, Button, Card, Field } from '@/components/ui'
-import { safeNext } from '@/lib/navigation'
+import { rememberAfterLogin, safeNext } from '@/lib/navigation'
 import { SOCIAL_PROVIDERS } from '@/lib/validation'
 
 const SOCIAL_ERRORS: Record<string, string> = {
@@ -79,7 +79,7 @@ export default function LoginPage() {
         </div>
         <div className="space-y-2">
           {SOCIAL_PROVIDERS.map((p) => (
-            <a key={p.id} href={`/api/oauth2/authorization/${p.id}`}
+            <a key={p.id} href={`/api/oauth2/authorization/${p.id}`} onClick={() => rememberAfterLogin(params.get('next'))}
                className={`block rounded-md py-3 text-center text-[15px] font-bold ${SOCIAL_STYLE[p.id]}`}>
               {p.label}로 계속하기
             </a>
