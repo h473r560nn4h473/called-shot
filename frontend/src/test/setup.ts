@@ -1,6 +1,9 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach } from 'vitest'
+
+// 파일마다 첫 화면은 모듈을 처음 불러오느라 느려서 여러 파일을 함께 돌리면 기본 1초를 넘길 때가 있다
+configure({ asyncUtilTimeout: 3000 })
 
 afterEach(() => cleanup())
 

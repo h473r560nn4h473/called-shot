@@ -138,6 +138,17 @@ export type NotificationDestination = {
   id: number | null
 }
 
+export type AppNotification = {
+  id: number
+  type: string
+  message: string
+  actor: Author | null
+  /** 눌렀을 때 갈 곳(없으면 null) */
+  destination: NotificationDestination | null
+  read: boolean
+  createdAt: string
+}
+
 /** 가게 제보: 새 가게·폐업·정보 수정 */
 export type StoreReportType = 'NEW' | 'CLOSURE' | 'UPDATE'
 
@@ -154,16 +165,5 @@ export type StoreReport = {
   description: string | null
   rejectReason: string | null
   evidenceCount: number
-  createdAt: string
-}
-
-export type AppNotification = {
-  id: number
-  type: string
-  message: string
-  actor: Author | null
-  /** 눌렀을 때 갈 곳(없으면 null) */
-  destination: NotificationDestination | null
-  read: boolean
   createdAt: string
 }
