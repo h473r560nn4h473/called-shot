@@ -66,6 +66,8 @@ function ReviewForm({ title, restaurant, review }: { title: string; restaurant: 
   const [errors, setErrors] = useState<Errors>({})
   const [busy, setBusy] = useState(false)
   const approved = review?.status === 'APPROVED'
+  // 새 리뷰이거나 처리 30일 뒤 정리돼 영수증이 없으면 새로 올려야 한다
+  const receiptRequired = !review || !review.hasReceipt
 
   const toggleMenu = (id: number) =>
     setMenuIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : ids.length < MAX_MENUS ? [...ids, id] : ids))
@@ -79,7 +81,7 @@ function ReviewForm({ title, restaurant, review }: { title: string; restaurant: 
     rating: rating === 0 ? '별점을 골라 주세요.' : undefined,
     content: content.trim() === '' ? '내용을 적어 주세요.' : undefined,
     visitDate: !visitDate ? '방문일을 골라 주세요.' : visitDate > todayIso() ? '방문일은 오늘보다 늦을 수 없어요.' : undefined,
-    receipt: !review && !receipt ? '영수증 사진을 올려 주세요.' : undefined,
+    receipt: !approved && receiptRequired && !receipt ? '영수증 사진을 올려 주세요.' : undefined,
   })
 
   const submit = async (event: FormEvent) => {
@@ -181,7 +183,7 @@ function ReviewForm({ title, restaurant, review }: { title: string; restaurant: 
           </div>
         </Card>
 
-        {!approved && <ReceiptSlot file={receipt} onChange={setReceipt} required={!review} error={errors.receipt} />}
+        {!approved && <ReceiptSlot file={receipt} onChange={setReceipt} required={receiptRequired} purged={review !== undefined && !review.hasReceipt} error={errors.receipt} />}
 
         {errors.form && <Alert>{errors.form}</Alert>}
         <Button type="submit" variant="main" className="w-full font-sans !text-[17px]" disabled={busy}>
@@ -196,7 +198,9 @@ function ReviewForm({ title, restaurant, review }: { title: string; restaurant: 
 }
 
 /** 금색 점선으로 눈에 띄게 한 영수증 칸 */
-function ReceiptSlot({ file, onChange, required, error }: { file?: File; onChange: (file?: File) => void; required: boolean; error?: string }) {
+function ReceiptSlot({ file, onChange, required, purged, error }: {
+  file?: File; onChange: (file?: File) => void; required: boolean; purged: boolean; error?: string
+}) {
   const preview = useFilePreview(file)
   return (
     <div>
@@ -207,7 +211,7 @@ function ReceiptSlot({ file, onChange, required, error }: { file?: File; onChang
       <div className="rounded-md border-[1.5px] border-dashed border-gold/55 bg-gold/[.06] p-3">
         <p className="text-xs leading-relaxed text-muted">
           이 가게에서 먹었다는 확인용이에요. 관리자만 보고, 처리하고 30일 뒤에 지워져요.
-          {!required && ' 바꿀 때만 다시 올려 주세요.'}
+          {purged ? ' 전에 올린 영수증이 지워져서 다시 올려야 해요.' : !required && ' 바꿀 때만 다시 올려 주세요.'}
         </p>
         <label className="mt-2.5 flex cursor-pointer items-center justify-center gap-3 rounded-md border border-gold/55 border-dashed py-3 text-[13px] font-bold text-gold">
           {preview && <img src={preview} alt="" className="h-12 w-12 rounded-sm object-cover" />}

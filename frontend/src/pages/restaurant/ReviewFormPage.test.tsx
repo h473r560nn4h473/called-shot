@@ -73,6 +73,21 @@ test('반려된 리뷰를 고쳐 다시 올린다(영수증은 바꿀 때만)', 
   expect(editReview).toHaveBeenCalledWith(5, { rating: 5, content: '보통이에요', visitDate: '2026-10-02', menuIds: [3], keepPhotoIds: [30] }, undefined, [])
 })
 
+test('영수증이 정리돼 없는 반려 리뷰는 고칠 때 영수증을 처음부터 필수로 받는다', async () => {
+  logIn()
+  vi.mocked(myReview).mockResolvedValue(review({
+    id: 6, status: 'REJECTED', rejectReason: '영수증이 흐려요', hasReceipt: false,
+    author: { id: ME.id, nickname: ME.nickname, profileImageUrl: null },
+  }))
+  renderRoute('/reviews/6/edit')
+
+  expect(await screen.findByText(/영수증이 지워져서 다시 올려야 해요/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: '고쳐서 올리기' }))
+
+  expect(screen.getByText('영수증 사진을 올려 주세요.')).toBeInTheDocument()
+  expect(editReview).not.toHaveBeenCalled()
+})
+
 test('수정할 리뷰 조회가 실패하면 계속 로딩하지 않고 오류를 보여 준다', async () => {
   logIn()
   vi.mocked(myReview).mockRejectedValue(new Error('연결 실패'))

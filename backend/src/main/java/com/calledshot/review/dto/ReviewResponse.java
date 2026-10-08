@@ -12,7 +12,8 @@ import com.calledshot.user.dto.AuthorResponse;
 import com.calledshot.vote.VoteType;
 
 /**
- * rejectReason 은 반려됐을 때만 있다(작성자 본인의 내 리뷰 화면용). 영수증은 응답에 싣지 않는다.
+ * rejectReason 은 반려됐을 때만 있다(작성자 본인의 내 리뷰 화면용). 영수증 파일은 응답에 싣지 않고
+ * hasReceipt 로 영수증이 아직 남아 있는지만 알린다(처리 30일 뒤 지워지면 반려된 리뷰를 고칠 때 새로 올려야 한다).
  * hidden 은 신고로 숨겨진 리뷰(내 리뷰 목록에만 나온다).
  */
 public record ReviewResponse(
@@ -25,6 +26,7 @@ public record ReviewResponse(
 		ApprovalStatus status,
 		String rejectReason,
 		boolean hidden,
+		boolean hasReceipt,
 		AuthorResponse author,
 		List<EatenMenu> menus,
 		List<Photo> photos,
@@ -64,6 +66,7 @@ public record ReviewResponse(
 				review.getStatus(),
 				review.getRejectReason(),
 				review.isHidden(),
+				review.getReceipt() != null,
 				AuthorResponse.from(review.getAuthor()),
 				review.getMenus().stream().filter(menu -> !menu.isHidden()).map(EatenMenu::from).toList(),
 				photos.stream().map(Photo::from).toList(),

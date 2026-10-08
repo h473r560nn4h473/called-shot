@@ -5,14 +5,16 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   actionLogs, approveReview, approveStoreReport, contents, fetchDashboard, fetchStoreReportEvidence, hideContent, hideRestaurant,
   menuSubmissionQueue, rejectReview, rejectStoreReport, reportDetail, reportQueue, resolveReport, reviewMenuSubmission, reviewQueue,
-  searchAdminRestaurants, searchUsers, storeReportQueue, suspendUser,
+  searchAdminRestaurants, searchUsers, storeReportQueue, suspendUser, updateMenu,
 } from '@/api/admin'
+import { fetchRestaurant } from '@/api/restaurant'
 import { tokenStore } from '@/auth/token'
-import { logIn, ME, page, review } from '@/test/fixtures'
+import { logIn, ME, page, restaurant, review } from '@/test/fixtures'
 import { renderRoute } from '@/test/renderRoute'
 import type { AdminStoreReport } from '@/types/admin'
 
 vi.mock('@/api/admin')
+vi.mock('@/api/restaurant')
 vi.mock('@/api/me')
 vi.mock('@/api/notification')
 
@@ -157,6 +159,28 @@ test('조치 이력: 조치 종류로 거른다', async () => {
   expect(await screen.findByText('회원 정지')).toBeInTheDocument()
   await userEvent.selectOptions(screen.getByLabelText('조치'), 'HIDE')
   expect(actionLogs).toHaveBeenLastCalledWith({ action: 'HIDE', targetType: undefined, page: 0 })
+})
+
+test('음식점: 가게 메뉴의 이름과 가격을 고친다(가격을 비우면 가격 없음)', async () => {
+  vi.mocked(searchAdminRestaurants).mockResolvedValue(page([{
+    id: 7, name: '별 국밥', source: 'PUBLIC_DATA', category: '음식 › 한식 › 국/탕/찌개류', roadAddress: '바다로 1', hidden: false, hiddenReason: null,
+  }]))
+  vi.mocked(fetchRestaurant).mockResolvedValue(restaurant())
+  vi.mocked(updateMenu).mockResolvedValue()
+  renderRoute('/admin/restaurants')
+
+  await userEvent.click(await screen.findByRole('button', { name: '메뉴' }))
+  const dialog = await screen.findByRole('dialog', { name: '별 국밥 메뉴' })
+  const price = within(dialog).getByLabelText('순대국밥 가격')
+  await userEvent.clear(price)
+  await userEvent.type(price, '9500')
+  await userEvent.click(within(dialog).getByRole('button', { name: '순대국밥 저장' }))
+  expect(updateMenu).toHaveBeenCalledWith(3, '순대국밥', 9500)
+
+  await userEvent.clear(within(dialog).getByLabelText('공깃밥 이름'))
+  await userEvent.type(within(dialog).getByLabelText('공깃밥 이름'), '흰쌀밥')
+  await userEvent.click(within(dialog).getByRole('button', { name: '공깃밥 저장' }))
+  expect(updateMenu).toHaveBeenLastCalledWith(4, '흰쌀밥', null)
 })
 
 const STORE_REPORT: AdminStoreReport = {

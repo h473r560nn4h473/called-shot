@@ -129,7 +129,8 @@ class ReviewListTest extends IntegrationTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(id))
 				.andExpect(jsonPath("$.content").value("고칠 내 리뷰"))
-				.andExpect(jsonPath("$.status").value("PENDING"));
+				.andExpect(jsonPath("$.status").value("PENDING"))
+				.andExpect(jsonPath("$.hasReceipt").value(true));
 	}
 
 	@Test

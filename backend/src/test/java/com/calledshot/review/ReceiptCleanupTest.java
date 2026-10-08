@@ -1,6 +1,7 @@
 package com.calledshot.review;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -9,6 +10,7 @@ import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 
 import com.calledshot.image.TestImages;
 import com.calledshot.support.IntegrationTest;
@@ -72,6 +74,18 @@ class ReceiptCleanupTest extends IntegrationTest {
 
 		assertThat(hasReceipt(pending)).isTrue();
 		assertThat(hasReceipt(recent)).isTrue();
+	}
+
+	@Test
+	void myReviewsTellWhetherTheReceiptIsStillKept() throws Exception {
+		long purged = review();
+		long kept = review();
+		processed(purged, "REJECTED", now().minusDays(31));
+		cleaner.deleteExpired(now());
+
+		mockMvc.perform(get("/api/users/me/reviews").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(jsonPath("$.content[?(@.id == %d)].hasReceipt".formatted(purged)).value(false))
+				.andExpect(jsonPath("$.content[?(@.id == %d)].hasReceipt".formatted(kept)).value(true));
 	}
 
 	@Test

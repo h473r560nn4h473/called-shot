@@ -10,7 +10,7 @@ export const page = <T,>(content: T[], over: Partial<Page<T>> = {}): Page<T> =>
 
 export const review = (over: Partial<Review> = {}): Review => ({
   id: 1, restaurantId: 7, restaurantName: '별 국밥', rating: 5, content: '국물이 진해요', visitDate: '2026-10-02',
-  status: 'APPROVED', rejectReason: null, hidden: false, author: { id: 2, nickname: '파도타기', profileImageUrl: null },
+  status: 'APPROVED', rejectReason: null, hidden: false, hasReceipt: true, author: { id: 2, nickname: '파도타기', profileImageUrl: null },
   menus: [], photos: [], upCount: 3, downCount: 0, myVote: null, commentCount: 0,
   createdAt: '2026-10-02T12:00:00', updatedAt: '2026-10-02T12:00:00', ...over,
 })
