@@ -164,7 +164,7 @@ test('profileUsesMiniBallAndStatusBadges: 공 그림·활동 수·상태 배지�
   expect(screen.getByText('반려')).toHaveClass('text-bad')
   expect(screen.getByText(/영수증이 흐려요/)).toBeInTheDocument()
   const counts = screen.getByRole('list', { name: '활동' })
-  expect(within(counts).getByText('메뉴 제보').previousSibling).toHaveTextContent('4')
+  expect(within(counts).getByText('품목 제보').previousSibling).toHaveTextContent('4')
   expect(within(counts).getByText('가게 제보').previousSibling).toHaveTextContent('2')
   expect(within(counts).getByText('후기').previousSibling).toHaveTextContent('3')
   expect(await screen.findByText('내 답신')).toBeInTheDocument()

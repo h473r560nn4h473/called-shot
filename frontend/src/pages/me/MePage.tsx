@@ -85,7 +85,7 @@ export default function MePage() {
         <Card className="py-3">
           <ul aria-label="활동" className="grid grid-cols-3 text-center">
             <li><b className="block text-base text-text">{reviews.data?.totalElements ?? '-'}</b><span className="text-[11.5px] text-muted">후기</span></li>
-            <li><b className="block text-base text-text">{menuSubmissions.data?.totalElements ?? '-'}</b><span className="text-[11.5px] text-muted">메뉴 제보</span></li>
+            <li><b className="block text-base text-text">{menuSubmissions.data?.totalElements ?? '-'}</b><span className="text-[11.5px] text-muted">품목 제보</span></li>
             <li><b className="block text-base text-text">{storeReports.data?.totalElements ?? '-'}</b><span className="text-[11.5px] text-muted">가게 제보</span></li>
           </ul>
         </Card>
