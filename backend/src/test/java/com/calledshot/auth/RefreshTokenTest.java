@@ -70,7 +70,7 @@ class RefreshTokenTest extends IntegrationTest {
 		mockMvc.perform(post("/api/auth/reissue").cookie(new Cookie(COOKIE, first)))
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.code").value("INVALID_REFRESH_TOKEN"))
-				.andExpect(jsonPath("$.message").value("다시 로그인해 주세요."));
+				.andExpect(jsonPath("$.message").value("다시 점등해 주세요."));
 	}
 
 	@Test

@@ -23,7 +23,7 @@ test('이메일·비밀번호로 로그인하면 토큰을 받고 뽑기 화면�
 
   await userEvent.type(screen.getByLabelText('이메일'), 'me@calledshot.test')
   await userEvent.type(screen.getByLabelText('비밀번호'), 'password1')
-  await userEvent.click(screen.getByRole('button', { name: '로그인' }))
+  await userEvent.click(screen.getByRole('button', { name: '점등' }))
 
   await waitFor(() => expect(tokenStore.get()).toBe('token-1'))
   expect(login).toHaveBeenCalledWith('me@calledshot.test', 'password1')
@@ -35,7 +35,7 @@ test('로그인에 실패하면 서버가 준 안내를 보여 준다', async ()
 
   await userEvent.type(screen.getByLabelText('이메일'), 'me@calledshot.test')
   await userEvent.type(screen.getByLabelText('비밀번호'), 'wrong1234')
-  await userEvent.click(screen.getByRole('button', { name: '로그인' }))
+  await userEvent.click(screen.getByRole('button', { name: '점등' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent('이메일 또는 비밀번호가 올바르지 않습니다.')
   expect(tokenStore.get()).toBeNull()

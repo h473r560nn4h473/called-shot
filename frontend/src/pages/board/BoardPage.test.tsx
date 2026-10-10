@@ -64,7 +64,7 @@ test('글쓰기는 로그인한 사람만 갈 수 있다', async () => {
   renderRoute('/board')
   await userEvent.click(await screen.findByRole('link', { name: '글쓰기' }))
 
-  expect(await screen.findByRole('link', { name: '로그인' })).toHaveAttribute('href', `/login?next=${encodeURIComponent('/board/new')}`)
+  expect((await screen.findAllByRole('link', { name: '점등' })).map((a) => a.getAttribute('href'))).toContain(`/login?next=${encodeURIComponent('/board/new')}`)
 })
 
 test('noticeBadgeAndWriteButton: 공지는 금색 배지로, 글쓰기는 이름표만 있는 둥근 단추로 보인다', async () => {

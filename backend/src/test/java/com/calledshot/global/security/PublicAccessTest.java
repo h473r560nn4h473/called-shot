@@ -33,7 +33,7 @@ class PublicAccessTest extends IntegrationTest {
 				.andExpect(status().isUnauthorized())
 				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
 				.andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
-				.andExpect(jsonPath("$.message").value("로그인이 필요합니다."));
+				.andExpect(jsonPath("$.message").value("점등이 필요합니다."));
 	}
 
 	@Test

@@ -77,6 +77,6 @@ test('내 댓글은 지울 수 있다', async () => {
 test('로그인하지 않았으면 쓰기 칸 대신 로그인 안내를 보여 준다', async () => {
   renderWithProviders(<CommentThread target={TARGET} />)
 
-  expect(await screen.findByRole('link', { name: /로그인/ })).toBeInTheDocument()
+  expect(await screen.findByRole('link', { name: /점등/ })).toBeInTheDocument()
   expect(screen.queryByLabelText('댓글 쓰기')).not.toBeInTheDocument()
 })

@@ -83,7 +83,7 @@ export default function CommentThread({ target }: { target: CommentTarget }) {
         />
       ) : (
         <Link to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} className="block rounded-md border border-dashed border-line py-2.5 text-center text-sm text-sky">
-          로그인하고 댓글 쓰기
+          점등하고 댓글 쓰기
         </Link>
       )}
       {reporting !== undefined && <ReportDialog targetType="COMMENT" targetId={reporting} onClose={() => setReporting(undefined)} />}

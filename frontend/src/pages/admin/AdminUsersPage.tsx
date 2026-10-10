@@ -109,7 +109,7 @@ function SuspendDialog({ user, onClose }: { user: AdminUser; onClose: () => void
         <option value="forever">무기한</option>
       </select>
       <TextArea className="mt-3" label="정지 사유" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />
-      <p className="mt-1 text-xs text-muted">정지되면 바로 로그아웃되고, 회원에게 알림이 가요.</p>
+      <p className="mt-1 text-xs text-muted">정지되면 바로 소등되고, 회원에게 알림이 가요.</p>
       {error && <div className="mt-2"><Alert>{error}</Alert></div>}
       <div className="mt-4 flex gap-2">
         <Button variant="sub" className="flex-1" onClick={onClose}>취소</Button>

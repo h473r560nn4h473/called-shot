@@ -98,7 +98,7 @@ test('로그인하지 않았으면 로그인으로 안내한다', async () => {
   tokenStore.set(null)
   renderRoute('/store-reports/new')
 
-  expect(await screen.findByRole('link', { name: /로그인/ })).toHaveAttribute('href', `/login?next=${encodeURIComponent('/store-reports/new')}`)
+  expect((await screen.findAllByRole('link', { name: '점등' })).map((a) => a.getAttribute('href'))).toContain(`/login?next=${encodeURIComponent('/store-reports/new')}`)
 })
 
 test('내 가게 제보에서 처리 전 제보를 취소할 수 있다', async () => {

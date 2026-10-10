@@ -12,7 +12,7 @@ test('labelsAreRevelationShopBoardMe', () => {
 
   const nav = screen.getByRole('navigation', { name: '주요 메뉴' })
   const names = within(nav).getAllByRole('link').map((a) => a.textContent?.replace(/[∞☰◔]/g, '').trim())
-  expect(names.filter((name) => name !== 'Called Shot')).toEqual(['계시', '교신', '성좌'])
+  expect(names.filter((name) => name !== 'Called Shot')).toEqual(['계시', '교신', '점등'])
   expect(nav).not.toHaveTextContent('뽑기')
 })
 

@@ -25,8 +25,8 @@ export default function OAuthCallbackPage() {
 
   return (
     <div className="py-24">
-      <Spinner label="로그인하는 중" />
-      <p className="text-center text-sm text-muted">로그인하는 중이에요</p>
+      <Spinner label="점등하는 중" />
+      <p className="text-center text-sm text-muted">점등하는 중이에요</p>
     </div>
   )
 }

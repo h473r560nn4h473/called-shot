@@ -51,7 +51,7 @@ test('별점과 영수증이 없으면 보내기 전에 알려 준다', async ()
 test('로그인하지 않았으면 로그인으로 안내한다', async () => {
   renderRoute('/restaurants/7/reviews/new')
 
-  expect(await screen.findByRole('link', { name: '로그인' })).toHaveAttribute('href', `/login?next=${encodeURIComponent('/restaurants/7/reviews/new')}`)
+  expect((await screen.findAllByRole('link', { name: '점등' })).map((a) => a.getAttribute('href'))).toContain(`/login?next=${encodeURIComponent('/restaurants/7/reviews/new')}`)
 })
 
 test('반려된 리뷰를 고쳐 다시 올린다(영수증은 바꿀 때만)', async () => {
