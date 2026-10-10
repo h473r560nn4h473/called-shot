@@ -12,8 +12,8 @@ import { SOCIAL_PROVIDERS } from '@/lib/validation'
 
 const SOCIAL_ERRORS: Record<string, string> = {
   suspended: '이용이 정지된 계정이에요.',
-  admin: '관리자 계정은 이메일로 로그인해 주세요.',
-  social: '소셜 로그인을 마치지 못했어요. 다시 시도해 주세요.',
+  admin: '관리자 계정은 이메일로 점등해 주세요.',
+  social: '소셜 점등을 마치지 못했어요. 다시 시도해 주세요.',
 }
 
 const SOCIAL_STYLE: Record<string, string> = {
@@ -30,8 +30,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
-  const notice = params.get('reset') ? '비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.'
-    : params.get('changed') ? '비밀번호가 바뀌어 다시 로그인해 주세요.' : undefined
+  const notice = params.get('reset') ? '비밀번호를 바꿨어요. 새 비밀번호로 점등해 주세요.'
+    : params.get('changed') ? '비밀번호가 바뀌어 다시 점등해 주세요.' : undefined
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -44,7 +44,7 @@ export default function LoginPage() {
       navigate(safeNext(params.get('next')), { replace: true })
     }
     catch (e) {
-      setError(getErrorMessage(e, '로그인하지 못했어요.'))
+      setError(getErrorMessage(e, '점등하지 못했어요.'))
     }
     finally {
       setBusy(false)
@@ -54,7 +54,7 @@ export default function LoginPage() {
   const socialError = SOCIAL_ERRORS[params.get('error') ?? '']
   return (
     <>
-      <PageHeader title="로그인" back />
+      <PageHeader title="점등" back />
       <div className="narrow space-y-4 px-4">
         {notice && <Alert tone="info">{notice}</Alert>}
         {socialError && <Alert>{socialError}</Alert>}
@@ -67,7 +67,7 @@ export default function LoginPage() {
             <Field label="이메일" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
             <Field label="비밀번호" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
             {error && <Alert>{error}</Alert>}
-            <Button type="submit" className="w-full" disabled={busy}>로그인</Button>
+            <Button type="submit" className="w-full" disabled={busy}>점등</Button>
           </form>
           <div className="mt-3 flex justify-between text-sm">
             <Link to="/signup" className="text-sky">회원가입</Link>

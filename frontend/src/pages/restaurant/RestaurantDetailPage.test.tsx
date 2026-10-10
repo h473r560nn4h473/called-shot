@@ -89,7 +89,7 @@ test('로그인하지 않고 추천을 누르면 로그인 화면으로 보낸�
   renderRoute('/restaurants/7')
   await userEvent.click(await screen.findByRole('button', { name: '추천 3' }))
 
-  expect(await screen.findByRole('heading', { name: '로그인' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: '점등' })).toBeInTheDocument()
   expect(voteReview).not.toHaveBeenCalled()
 })
 

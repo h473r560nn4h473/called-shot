@@ -70,7 +70,7 @@ export default function SignupPage() {
             </form>
           )}
         </Card>
-        <p className="text-center text-sm text-muted">이미 회원이에요 · <Link to="/login" className="text-sky">로그인</Link></p>
+        <p className="text-center text-sm text-muted">이미 회원이에요 · <Link to="/login" className="text-sky">점등</Link></p>
       </div>
     </>
   )

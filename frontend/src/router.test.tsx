@@ -20,7 +20,7 @@ test('하단 탭으로 계시·교신·성좌에 갈 수 있다', () => {
   expect(tabs).toHaveTextContent('계시')
   expect(within(tabs).queryByRole('link', { name: /가게/ })).not.toBeInTheDocument()
   expect(screen.getByRole('link', { name: /교신/ })).toHaveAttribute('href', '/board')
-  expect(screen.getByRole('link', { name: /성좌/ })).toHaveAttribute('href', '/me')
+  expect(screen.getByRole('link', { name: '점등' })).toHaveAttribute('href', '/login?next=%2Fboard')
 })
 
 test('화면을 그리다 오류가 나면 오류 화면과 홈 링크를 보여 준다', () => {

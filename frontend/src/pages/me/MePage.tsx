@@ -24,9 +24,9 @@ export function LoginPrompt({ next, title }: { next: string; title: string }) {
     <>
       <PageHeader title={title} />
       <div className="px-6 py-14 text-center">
-        <p className="font-sans text-xl text-text">로그인이 필요해요</p>
+        <p className="font-sans text-xl text-text">점등이 필요해요</p>
         <Link to={`/login?next=${encodeURIComponent(next)}`} className="mt-5 inline-block rounded-md bg-[linear-gradient(180deg,var(--color-violet),var(--color-violet-dark))] px-6 py-2.5 text-sm font-bold text-white shadow-[0_0_14px_rgba(130,100,255,.35)]">
-          로그인
+          점등
         </Link>
       </div>
     </>
@@ -165,7 +165,7 @@ export default function MePage() {
             </Link>
           ))}
           <button type="button" onClick={logout} className="flex w-full justify-between border-t border-line px-4 py-3.5 text-sm">
-            로그아웃<span className="text-muted">›</span>
+            소등<span className="text-muted">›</span>
           </button>
           <Link to="/me/withdraw" className="flex justify-between border-t border-line px-4 py-3.5 text-sm text-bad">
             회원 탈퇴<span className="text-muted">›</span>

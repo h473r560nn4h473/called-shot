@@ -37,7 +37,7 @@ test('로그인한 성좌에는 가게 검색 줄이 있고 누르면 검색 화
   expect(await screen.findByRole('heading', { name: '가게 검색' })).toBeInTheDocument()
   expect(screen.getByLabelText('가게 이름')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: '뒤로' }))
-  expect(await screen.findByText('별지기')).toBeInTheDocument()
+  expect(await screen.findAllByText('별지기')).toHaveLength(2)
 })
 
 test('로그인하지 않은 성좌에는 가게 검색 줄이 없다', () => {
@@ -49,7 +49,7 @@ test('로그인하지 않은 성좌에는 가게 검색 줄이 없다', () => {
 test('로그인하지 않았으면 검색 화면에서 로그인으로 안내한다', () => {
   renderRoute('/me/stores')
 
-  expect(screen.getByRole('link', { name: '로그인' })).toHaveAttribute('href', '/login?next=%2Fme%2Fstores')
+  expect(screen.getAllByRole('link', { name: '점등' }).map((a) => a.getAttribute('href'))).toContain('/login?next=%2Fme%2Fstores')
 })
 
 test('가게 이름으로 찾으면 내 위치에서 가까운 순으로 보여 주고 상세로 간다', async () => {
@@ -96,7 +96,7 @@ test('예전 가게 목록 주소는 검색 화면으로 넘어간다', async ()
 test('로그인하지 않았으면 예전 가게 목록 주소는 성좌로 넘어간다', () => {
   renderRoute('/restaurants')
 
-  expect(screen.getByRole('link', { name: '로그인' })).toHaveAttribute('href', '/login?next=%2Fme')
+  expect(screen.getAllByRole('link', { name: '점등' }).map((a) => a.getAttribute('href'))).toContain('/login?next=%2Fme')
 })
 
 test('위치 변경을 누르면 주소 찾기가 열린다', async () => {

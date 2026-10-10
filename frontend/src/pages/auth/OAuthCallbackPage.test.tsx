@@ -3,12 +3,12 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { reissue } from '@/api/client'
 import { listPosts } from '@/api/post'
 import { tokenStore } from '@/auth/token'
-import { page } from '@/test/fixtures'
+import { ME, page } from '@/test/fixtures'
 import { renderRoute } from '@/test/renderRoute'
 
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/client')>()), reissue: vi.fn() }))
 vi.mock('@/api/post')
-vi.mock('@/api/me', () => ({ fetchMe: vi.fn(() => new Promise(() => {})) }))
+vi.mock('@/api/me', () => ({ fetchMe: vi.fn(async () => ME) }))
 vi.mock('@/api/notification')
 
 beforeEach(() => {

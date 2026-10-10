@@ -126,7 +126,7 @@ export function PasswordChangePage() {
             <Field label="현재 비밀번호" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
             <Field label="새 비밀번호" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} hint={PASSWORD_RULE} />
             {error && <Alert>{error}</Alert>}
-            <p className="text-xs text-muted">바꾸면 모든 기기에서 로그아웃돼요.</p>
+            <p className="text-xs text-muted">바꾸면 모든 기기에서 소등돼요.</p>
             <Button type="submit" className="w-full">바꾸기</Button>
           </form>
         </Card>
@@ -164,7 +164,7 @@ export function SocialAccountsPage() {
     <>
       <PageHeader title="소셜 계정 연동" back />
       <div className="narrow space-y-3.5 px-3.5">
-        {isAdmin && <Alert tone="info">관리자 계정은 이메일로만 로그인해서 소셜 계정을 연동할 수 없어요.</Alert>}
+        {isAdmin && <Alert tone="info">관리자 계정은 이메일로만 점등해서 소셜 계정을 연동할 수 없어요.</Alert>}
         <Card>
           {SOCIAL_PROVIDERS.map((p) => {
             const isLinked = me.socialProviders.includes(p.id)

@@ -31,7 +31,7 @@ afterEach(() => tokenStore.set(null))
 test('로그인하지 않았으면 로그인으로 안내한다', () => {
   renderRoute('/me')
 
-  expect(screen.getByRole('link', { name: '로그인' })).toHaveAttribute('href', '/login?next=%2Fme')
+  expect(screen.getAllByRole('link', { name: '점등' }).map((a) => a.getAttribute('href'))).toContain('/login?next=%2Fme')
 })
 
 test('로그인하지 않아도 머리글은 성좌다', () => {
@@ -52,7 +52,7 @@ test('성좌와 내 리뷰의 상태(공개·대기·반려·숨김)를 보여 �
   vi.mocked(myPosts).mockResolvedValue(page([]))
   renderRoute('/me')
 
-  expect(await screen.findByText('별지기')).toBeInTheDocument()
+  expect(await screen.findAllByText('별지기')).toHaveLength(2)
   expect(screen.getByText('me@calledshot.test')).toBeInTheDocument()
   expect(screen.getByText('카카오 연동')).toBeInTheDocument()
   expect(await screen.findByText('공개')).toBeInTheDocument()
@@ -156,7 +156,7 @@ test('profileUsesMiniBallAndStatusBadges: 공 그림·활동 수·상태 배지�
   vi.mocked(myComments).mockResolvedValue(page([comment]))
   const { container } = renderRoute('/me')
 
-  expect(await screen.findByText('별지기')).toBeInTheDocument()
+  expect(await screen.findAllByText('별지기')).toHaveLength(2)
   expect(container.querySelector('img')).toBeNull()
   expect(container.querySelector('header span[aria-hidden="true"].rounded-full')).not.toBeNull()
   expect(screen.getByText('공개')).toHaveClass('text-ok')

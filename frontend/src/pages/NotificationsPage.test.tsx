@@ -57,5 +57,5 @@ test('로그인하지 않았으면 로그인으로 안내한다', async () => {
   tokenStore.set(null)
   renderRoute('/notifications')
 
-  expect(await screen.findByRole('link', { name: '로그인' })).toHaveAttribute('href', '/login?next=%2Fnotifications')
+  expect((await screen.findAllByRole('link', { name: '점등' })).map((a) => a.getAttribute('href'))).toContain('/login?next=%2Fnotifications')
 })
