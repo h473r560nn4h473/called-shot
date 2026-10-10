@@ -32,6 +32,7 @@ import com.calledshot.menu.submission.dto.MenuSubmissionResponse;
 import com.calledshot.notification.NotificationRequested;
 import com.calledshot.notification.NotificationTargetType;
 import com.calledshot.notification.NotificationType;
+import com.calledshot.restaurant.RestaurantRepository;
 import com.calledshot.user.User;
 import com.calledshot.user.UserRepository;
 
@@ -44,6 +45,7 @@ public class MenuSubmissionReviewService {
 
 	private final MenuSubmissionRepository submissionRepository;
 	private final MenuService menuService;
+	private final RestaurantRepository restaurantRepository;
 	private final ImageService imageService;
 	private final UserRepository userRepository;
 	private final ApplicationEventPublisher events;
@@ -63,6 +65,8 @@ public class MenuSubmissionReviewService {
 	/**
 	 * approvedItemIds 에 든 메뉴는 승인하고 나머지는 반려. 반려가 하나라도 있으면 사유가 필요하다.
 	 * 신청 행을 잠그고 처리하므로 같은 신청을 동시에 처리해도 한 번만 반영된다. 잠근 뒤 최신 상태를 읽도록 READ COMMITTED 로 둔다.
+	 * 가게 행도 잠가 같은 가게의 승인은 차례로 처리한다. 두 승인이 새 메뉴를 서로 다른 순서로 만들거나
+	 * 같은 옛 메뉴판 사진을 함께 정리하면 교착·충돌로 한쪽이 실패하기 때문이다.
 	 * 모두 반려하면 공개될 일이 없는 사진이므로 지운다.
 	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
@@ -73,6 +77,7 @@ public class MenuSubmissionReviewService {
 		if (!submission.isPending()) {
 			throw new BusinessException(ErrorCode.MENU_SUBMISSION_NOT_PENDING);
 		}
+		restaurantRepository.findByIdForUpdate(submission.getRestaurant().getId());
 		Map<Long, MenuSubmissionItem> items = submission.getItems().stream()
 				.collect(Collectors.toMap(MenuSubmissionItem::getId, Function.identity()));
 		Set<Long> approved = new HashSet<>(approvedItemIds);

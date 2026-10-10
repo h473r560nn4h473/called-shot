@@ -3,9 +3,13 @@ package com.calledshot.restaurant;
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
+
+import jakarta.persistence.LockModeType;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
@@ -41,5 +45,10 @@ public interface RestaurantRepository extends JpaRepository<Restaurant, Long>, J
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("UPDATE Restaurant r SET r.hidden = :hidden, r.hiddenReason = :reason WHERE r.id = :id")
 	int setHidden(Long id, boolean hidden, String reason);
+
+	/** 가게 행을 잠그고 읽는다. 같은 가게에 대한 메뉴 신청 승인을 차례로 처리하는 데 쓴다. */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT r FROM Restaurant r WHERE r.id = :id")
+	Optional<Restaurant> findByIdForUpdate(Long id);
 
 }
