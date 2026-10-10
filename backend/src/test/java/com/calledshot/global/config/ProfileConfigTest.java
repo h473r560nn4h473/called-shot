@@ -29,6 +29,14 @@ class ProfileConfigTest {
 	}
 
 	@Test
+	void prodProfileHidesApiDocs() throws IOException {
+		PropertySource<?> prod = load("application-prod.yml");
+
+		assertThat(prod.getProperty("springdoc.api-docs.enabled")).isEqualTo(false);
+		assertThat(prod.getProperty("springdoc.swagger-ui.enabled")).isEqualTo(false);
+	}
+
+	@Test
 	void localProfileNeverPointsAtExternalDatabase() throws IOException {
 		PropertySource<?> local = load("application-local.yml");
 
