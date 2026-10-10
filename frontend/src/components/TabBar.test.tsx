@@ -24,6 +24,13 @@ function forceWide() {
   return () => { window.matchMedia = original }
 }
 
+test('넓은 화면의 점등 자리는 메뉴 줄을 가득 채우지 않는다', () => {
+  renderRoute('/')
+
+  const lightUp = within(screen.getByRole('navigation', { name: '주요 메뉴' })).getByRole('link', { name: '점등' })
+  expect(lightUp.className).toMatch(/(^|\s)lg:w-auto(\s|$)/)
+})
+
 test('wideNavIsTopBarAndTransparentOnRevelation', () => {
   const restore = forceWide()
   logIn()

@@ -8,7 +8,7 @@ const AUTH_PAGES = ['/login', '/signup', '/password', '/oauth']
 
 /** 탭 글자 모양. 성좌 화면에 있으면 다른 탭이 선택됐을 때와 같은 모양을 쓴다. */
 function slotClass(active: boolean) {
-  return `relative flex w-full flex-col items-center gap-0.5 py-2 text-[11px] ${active ? 'font-bold text-[#c4b0ff]' : 'text-[#d8d4ff]/60'}
+  return `relative flex w-full flex-col items-center lg:w-auto gap-0.5 py-2 text-[11px] ${active ? 'font-bold text-[#c4b0ff]' : 'text-[#d8d4ff]/60'}
     lg:h-full lg:flex-row lg:gap-2 lg:py-0 lg:text-[15px]
     lg:after:absolute lg:after:inset-x-0 lg:after:bottom-3 lg:after:h-0.5 lg:after:rounded-[1px]
     ${active ? 'lg:text-white lg:after:bg-gold lg:after:shadow-[0_0_8px_rgba(255,215,122,.7)]' : 'lg:text-[#c9c3f0]'}`
