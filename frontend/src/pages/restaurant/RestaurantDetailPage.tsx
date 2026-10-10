@@ -53,7 +53,7 @@ export default function RestaurantDetailPage() {
           {r.foodGroup !== 'CONVENIENCE' && (
             <Link to={`/restaurants/${r.id}/menu-submission`}
                   className="mt-2.5 block rounded-md border-[1.5px] border-dashed border-[rgba(190,170,255,.45)] py-2.5 text-center text-[13px] font-bold text-sky">
-              + 메뉴 등록 신청 (메뉴판 사진 첨부)
+              + 품목 등록 신청 (메뉴판 사진 첨부)
             </Link>
           )}
         </div>

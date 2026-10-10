@@ -117,7 +117,7 @@ class SignupTest extends IntegrationTest {
 		signUpWithToken(token, "password1", "별지기")
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("DUPLICATE_EMAIL"))
-				.andExpect(jsonPath("$.message").value("이미 가입된 이메일입니다."));
+				.andExpect(jsonPath("$.message").value("이미 가입된 전자우편입니다."));
 	}
 
 	@Test
@@ -145,7 +145,7 @@ class SignupTest extends IntegrationTest {
 		signUpWithToken("token", "password1", "닉네임!")
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors[0].field").value("nickname"))
-				.andExpect(jsonPath("$.fieldErrors[0].message").value("닉네임은 2~12자의 한글, 영문, 숫자만 쓸 수 있습니다."));
+				.andExpect(jsonPath("$.fieldErrors[0].message").value("별명은 2~12자의 한글, 영문, 숫자만 쓸 수 있습니다."));
 	}
 
 	@Test

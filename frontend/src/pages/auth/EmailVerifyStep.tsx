@@ -58,7 +58,7 @@ export default function EmailVerifyStep({ purpose, onVerified }: {
   if (!sent) {
     return (
       <form onSubmit={send} className="space-y-4">
-        <Field label="이메일" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Field label="전자우편" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         {error && <Alert>{error}</Alert>}
         <Button type="submit" className="w-full" disabled={busy || !email.trim()}>인증코드 받기</Button>
       </form>
@@ -72,7 +72,7 @@ export default function EmailVerifyStep({ purpose, onVerified }: {
       {error && <Alert>{error}</Alert>}
       <Button type="submit" className="w-full" disabled={busy || code.length !== 6}>확인</Button>
       <div className="flex justify-between text-sm">
-        <button type="button" className="text-muted" onClick={() => { setSent(false); setCode('') }}>이메일 다시 쓰기</button>
+        <button type="button" className="text-muted" onClick={() => { setSent(false); setCode('') }}>전자우편 다시 쓰기</button>
         <button type="button" className="text-sky disabled:text-muted" disabled={wait > 0 || busy} onClick={() => send()}>
           {wait > 0 ? `${wait}초 뒤 다시 보내기` : '코드 다시 보내기'}
         </button>

@@ -22,7 +22,7 @@ export default function PostDetailPage() {
       <PageHeader title="교신" back />
       <div className="space-y-3 px-3.5 pb-6 lg:mx-auto lg:max-w-[900px] lg:px-0">
         {detail.isPending && <Spinner />}
-        {detail.isError && <Alert>{getErrorMessage(detail.error, '글을 찾을 수 없어요.')}</Alert>}
+        {detail.isError && <Alert>{getErrorMessage(detail.error, '서신을 찾을 수 없어요.')}</Alert>}
         {detail.data && <PostBody key={detail.data.id} post={detail.data} />}
       </div>
     </>
@@ -57,7 +57,7 @@ function PostBody({ post }: { post: PostDetail }) {
   }
 
   const remove = async () => {
-    if (!window.confirm('글을 지울까요?')) return
+    if (!window.confirm('서신을 지울까요?')) return
     try {
       await deletePost(post.id)
       await queryClient.invalidateQueries({ queryKey: ['posts'] })
@@ -65,13 +65,13 @@ function PostBody({ post }: { post: PostDetail }) {
       navigate('/board', { replace: true })
     }
     catch (e) {
-      setError(getErrorMessage(e, '글을 지우지 못했어요.'))
+      setError(getErrorMessage(e, '서신을 지우지 못했어요.'))
     }
   }
 
   return (
     <>
-      {post.hidden && <Alert>신고가 쌓여 숨겨진 글이에요. 지금은 나만 볼 수 있어요.</Alert>}
+      {post.hidden && <Alert>신고가 쌓여 숨겨진 서신이에요. 지금은 나만 볼 수 있어요.</Alert>}
       <Card className="p-4 lg:p-6">
         <div className="flex items-center gap-1.5">
           {post.type === 'NOTICE' && <Badge tone="notice">공지</Badge>}
@@ -93,7 +93,7 @@ function PostBody({ post }: { post: PostDetail }) {
                 <button type="button" onClick={() => void remove()}>지우기</button>
               </>
             ) : (
-              <button type="button" aria-label="글 신고" onClick={() => requireLogin() && setReporting(true)}>신고</button>
+              <button type="button" aria-label="서신 신고" onClick={() => requireLogin() && setReporting(true)}>신고</button>
             )}
           </span>
         </div>
@@ -102,7 +102,7 @@ function PostBody({ post }: { post: PostDetail }) {
       {/* 숨겨진 글의 댓글은 서버가 보여 주지 않는다 */}
       {!post.hidden && (
         <Card className="p-4">
-          <h2 className="mb-3 text-sm font-bold">댓글 {post.commentCount}</h2>
+          <h2 className="mb-3 text-sm font-bold">답신 {post.commentCount}</h2>
           <CommentThread target={{ kind: 'posts', id: post.id }} />
         </Card>
       )}

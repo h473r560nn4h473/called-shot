@@ -27,7 +27,7 @@ export default function SignupPage() {
     setBusy(true)
     try {
       if (await nicknameExists(nickname.trim())) {
-        setErrors({ nickname: '이미 쓰고 있는 닉네임이에요.' })
+        setErrors({ nickname: '이미 쓰고 있는 별명이에요.' })
         return
       }
       await signup({ verificationToken: verified.token, password, nickname: nickname.trim() })
@@ -51,9 +51,9 @@ export default function SignupPage() {
         {/* 끝낸 단계는 초록 체크이고 지금 단계는 보라 */}
         <ol className="flex gap-1.5 text-[11.5px] font-bold">
           <li className={`flex-1 rounded-md border py-1.5 text-center ${verified ? 'border-[rgba(60,190,140,.4)] text-ok' : 'border-[#8f7cf0] bg-violet/30 text-white'}`}>
-            1. 이메일 인증{verified && <> <span className="text-ok">✓</span></>}
+            1. 전자우편 인증{verified && <> <span className="text-ok">✓</span></>}
           </li>
-          <li className={`flex-1 rounded-md border py-1.5 text-center ${verified ? 'border-[#8f7cf0] bg-violet/30 text-white' : 'border-line text-muted'}`}>2. 비밀번호·닉네임</li>
+          <li className={`flex-1 rounded-md border py-1.5 text-center ${verified ? 'border-[#8f7cf0] bg-violet/30 text-white' : 'border-line text-muted'}`}>2. 비밀번호·별명</li>
         </ol>
         <Card className="p-4">
           {!verified ? (
@@ -63,7 +63,7 @@ export default function SignupPage() {
               <p className="text-sm text-muted"><b className="text-text">{verified.email}</b> 인증을 마쳤어요.</p>
               <Field label="비밀번호" type="password" autoComplete="new-password" value={password}
                      onChange={(e) => setPassword(e.target.value)} error={errors.password} hint={PASSWORD_RULE} />
-              <Field label="닉네임" autoComplete="nickname" value={nickname}
+              <Field label="별명" autoComplete="nickname" value={nickname}
                      onChange={(e) => setNickname(e.target.value)} error={errors.nickname} hint="2~12자의 한글, 영문, 숫자" />
               {errors.form && <Alert>{errors.form}</Alert>}
               <Button type="submit" className="w-full" disabled={busy}>가입하기</Button>

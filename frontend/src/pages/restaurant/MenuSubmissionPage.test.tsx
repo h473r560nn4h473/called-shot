@@ -34,7 +34,7 @@ test('메뉴판 사진과 메뉴 목록(가격은 비워도 됨)을 신청한다
   await userEvent.click(screen.getByRole('button', { name: '신청하기' }))
 
   expect(submitMenus).toHaveBeenCalledWith(7, photo, [{ name: '순대국밥', price: 9000 }, { name: '공깃밥', price: null }])
-  expect(await screen.findByRole('heading', { name: '메뉴 등록 신청' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: '품목 등록 신청' })).toBeInTheDocument()
 })
 
 test('사진이나 메뉴 이름이 없으면 보내기 전에 알려 준다', async () => {

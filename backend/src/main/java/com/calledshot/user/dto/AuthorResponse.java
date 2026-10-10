@@ -9,7 +9,7 @@ import com.calledshot.user.UserStatus;
  */
 public record AuthorResponse(Long id, String nickname, String profileImageUrl) {
 
-	public static final String WITHDRAWN_NICKNAME = "탈퇴한 회원";
+	public static final String WITHDRAWN_NICKNAME = "소멸한 회원";
 
 	public static AuthorResponse from(User user) {
 		if (user.getStatus() == UserStatus.WITHDRAWN) {

@@ -114,7 +114,7 @@ class CommentTest extends IntegrationTest {
 				.content("{\"password\": \"password1\"}"));
 
 		list()
-				.andExpect(jsonPath("$.content[0].author.nickname").value("탈퇴한 회원"))
+				.andExpect(jsonPath("$.content[0].author.nickname").value("소멸한 회원"))
 				.andExpect(jsonPath("$.content[0].author.id").doesNotExist());
 	}
 

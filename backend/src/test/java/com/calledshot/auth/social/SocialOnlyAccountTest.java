@@ -31,7 +31,7 @@ class SocialOnlyAccountTest extends IntegrationTest {
 
 	@Test
 	void withdrawWithConfirmationText() throws Exception {
-		withdraw("{\"confirmation\": \"탈퇴합니다\"}").andExpect(status().isNoContent());
+		withdraw("{\"confirmation\": \"소멸합니다\"}").andExpect(status().isNoContent());
 
 		assertThat(jdbc.queryForObject("SELECT status FROM users", String.class)).isEqualTo("WITHDRAWN");
 	}
@@ -48,7 +48,7 @@ class SocialOnlyAccountTest extends IntegrationTest {
 
 	@Test
 	void withdrawDeletesSocialAccounts() throws Exception {
-		withdraw("{\"confirmation\": \"탈퇴합니다\"}");
+		withdraw("{\"confirmation\": \"소멸합니다\"}");
 
 		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM social_account", Integer.class)).isZero();
 		// 같은 소셜 계정으로 다시 들어오면 새 회원이 된다.
@@ -63,7 +63,7 @@ class SocialOnlyAccountTest extends IntegrationTest {
 		signUp("me@calledshot.test", "별지기");
 		token = accessTokenFor("me@calledshot.test");
 
-		withdraw("{\"confirmation\": \"탈퇴합니다\"}")
+		withdraw("{\"confirmation\": \"소멸합니다\"}")
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("PASSWORD_MISMATCH"));
 	}

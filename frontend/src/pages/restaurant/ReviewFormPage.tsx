@@ -40,10 +40,10 @@ export default function ReviewFormPage() {
     enabled: isLoggedIn && restaurantId !== undefined,
   })
 
-  const title = reviewId === undefined ? '리뷰 쓰기' : '리뷰 고치기'
+  const title = reviewId === undefined ? '후기 쓰기' : '후기 고치기'
   if (!isLoggedIn) return <LoginPrompt next={location.pathname} title={title} />
   if (reviewId !== undefined && found.isError && !review) {
-    return <><PageHeader title={title} back /><div className="narrow px-4"><Alert>{getErrorMessage(found.error, '고칠 리뷰를 불러오지 못했어요.')}</Alert></div></>
+    return <><PageHeader title={title} back /><div className="narrow px-4"><Alert>{getErrorMessage(found.error, '고칠 후기를 불러오지 못했어요.')}</Alert></div></>
   }
   if (!restaurant.data || (reviewId !== undefined && !review)) {
     return <><PageHeader title={title} back />{restaurant.isError ? <div className="narrow px-4"><Alert>{getErrorMessage(restaurant.error)}</Alert></div> : <Spinner />}</>
@@ -102,12 +102,12 @@ function ReviewForm({ title, restaurant, review }: { title: string; restaurant: 
         // 공개된 리뷰의 별점을 고치면 가게 평균도 바뀐다
         queryClient.invalidateQueries({ queryKey: ['restaurant', restaurant.id] }),
       ])
-      const notice = !review ? '리뷰를 올렸어요. 영수증을 확인한 뒤 공개돼요(보통 하루 안에).'
-        : approved ? '리뷰를 고쳤어요.' : '고친 리뷰를 다시 올렸어요. 확인한 뒤 공개돼요.'
+      const notice = !review ? '후기를 올렸어요. 영수증을 확인한 뒤 공개돼요(보통 하루 안에).'
+        : approved ? '후기를 고쳤어요.' : '고친 후기를 다시 올렸어요. 확인한 뒤 공개돼요.'
       navigate(`/restaurants/${restaurant.id}`, { replace: true, state: { notice } })
     }
     catch (e) {
-      setErrors({ form: getErrorMessage(e, '리뷰를 올리지 못했어요.') })
+      setErrors({ form: getErrorMessage(e, '후기를 올리지 못했어요.') })
     }
     finally {
       setBusy(false)
@@ -187,10 +187,10 @@ function ReviewForm({ title, restaurant, review }: { title: string; restaurant: 
 
         {errors.form && <Alert>{errors.form}</Alert>}
         <Button type="submit" variant="main" className="w-full font-sans !text-[17px]" disabled={busy}>
-          {review ? '고쳐서 올리기' : '리뷰 올리기'}
+          {review ? '고쳐서 올리기' : '후기 올리기'}
         </Button>
         <p className="text-center text-xs text-muted">
-          {approved ? '공개된 리뷰는 고치면 바로 반영돼요.' : '영수증을 확인한 뒤 공개돼요(보통 하루 안에).'}
+          {approved ? '공개된 후기는 고치면 바로 반영돼요.' : '영수증을 확인한 뒤 공개돼요(보통 하루 안에).'}
         </p>
       </form>
     </>

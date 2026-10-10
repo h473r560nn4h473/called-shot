@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 
 public record PasswordResetRequest(
-		@NotBlank(message = "이메일 인증이 필요합니다.")
+		@NotBlank(message = "전자우편 인증이 필요합니다.")
 		String verificationToken,
 
 		@NotBlank(message = "새 비밀번호를 입력해 주세요.")
