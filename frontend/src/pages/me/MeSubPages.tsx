@@ -292,7 +292,7 @@ export function WithdrawPage() {
               ? <Field label="비밀번호" type="password" autoComplete="current-password" value={input} onChange={(e) => setInput(e.target.value)} />
               : <Field label={`확인을 위해 "${CONFIRM_TEXT}"라고 써 주세요`} value={input} onChange={(e) => setInput(e.target.value)} />}
             {error && <Alert>{error}</Alert>}
-            <Button type="submit" variant="main" className="w-full" disabled={!input}>소멸하기</Button>
+            <Button type="submit" variant="main" className="w-full" disabled={!input}>소멸</Button>
           </form>
         </Card>
       </div>
