@@ -21,6 +21,10 @@ public interface MenuSubmissionRepository extends JpaRepository<MenuSubmission, 
 	@Query("SELECT s FROM MenuSubmission s WHERE s.id = :id")
 	Optional<MenuSubmission> findByIdForUpdate(Long id);
 
+	/** 신청이 속한 가게 id 만 읽는다(엔티티를 올리지 않는다). 신청의 가게는 바뀌지 않는다. */
+	@Query("SELECT s.restaurant.id FROM MenuSubmission s WHERE s.id = :id")
+	Optional<Long> findRestaurantIdById(Long id);
+
 	long countByUserIdAndStatus(Long userId, ApprovalStatus status);
 
 	/** 사진이 남아 있는 처리된 신청을 최근 승인 순으로. 메뉴판 사진은 이 중 첫 번째만 공개하고 두 번째까지 보관한다. */

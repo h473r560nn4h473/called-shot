@@ -6,6 +6,7 @@ import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -17,8 +18,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.support.IntegrationTest;
@@ -26,7 +30,7 @@ import com.calledshot.support.IntegrationTest;
 /**
  * 같은 가게의 메뉴 신청이 동시에 승인될 때 어느 쪽도 교착이나 충돌로 실패하지 않아야 한다.
  * 같은 새 메뉴가 두 신청에 들어 있어도 메뉴는 하나만 생기고 새 메뉴를 서로 다른 순서로 담았거나
- * 같은 옛 메뉴판 사진을 함께 정리하게 되어도 두 승인이 모두 끝난다.
+ * 같은 옛 메뉴판 사진을 함께 정리하게 되어도 두 승인이 모두 끝난다. 관리자가 사진을 내리는 것과 승인이 겹쳐도 같다.
  * 사진 파일을 남기지 않도록 신청과 사진 행은 DB에 직접 넣는다.
  */
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -34,6 +38,9 @@ class MenuApprovalConcurrencyTest extends IntegrationTest {
 
 	@Autowired
 	MenuSubmissionReviewService reviewService;
+
+	@Autowired
+	PlatformTransactionManager transactionManager;
 
 	private long restaurantId;
 	private long userId;
@@ -133,19 +140,84 @@ class MenuApprovalConcurrencyTest extends IntegrationTest {
 				+ " AND status = 'APPROVED' AND image_id IS NOT NULL", Integer.class, restaurantId)).isEqualTo(2);
 	}
 
+	@Test
+	void adminRemovingAPhotoWhileAnApprovalPrunesItBothSucceed() throws Exception {
+		long[] oldest = submission("APPROVED", photo("oldest"), "예전 메뉴 1");
+		long[] older = submission("APPROVED", photo("older"), "예전 메뉴 2");
+		jdbc.update("UPDATE menu_submission SET reviewed_at = NOW(6) - INTERVAL 10 DAY WHERE id = ?", oldest[0]);
+		jdbc.update("UPDATE menu_submission SET reviewed_at = NOW(6) - INTERVAL 9 DAY WHERE id = ?", older[0]);
+		long oldestPhoto = jdbc.queryForObject("SELECT image_id FROM menu_submission WHERE id = ?", Long.class, oldest[0]);
+		long[] fresh = submission("PENDING", photo("fresh"), "새 메뉴");
+
+		// 새 승인은 가장 오래된 사진을 정리하고 관리자는 같은 사진을 내린다. 관리자 쪽은 금방 끝나서 겹치기 어려우므로
+		// 사진을 내린 뒤 커밋을 잠깐 늦춰 그사이 승인이 시작되게 한다.
+		TransactionTemplate adminTransaction = new TransactionTemplate(transactionManager);
+		adminTransaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+		CountDownLatch photoRemoved = new CountDownLatch(1);
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+		Future<?> removal = executor.submit(() -> adminTransaction.executeWithoutResult(status -> {
+			reviewService.removePhoto(userId, oldest[0]);
+			photoRemoved.countDown();
+			sleepQuietly(1000);
+		}));
+		photoRemoved.await();
+		Future<?> approval = executor.submit(() -> reviewService.review(userId, fresh[0], List.of(fresh[1]), null));
+		List<Throwable> failures = new ArrayList<>();
+		for (Future<?> result : List.of(removal, approval)) {
+			try {
+				result.get();
+			}
+			catch (ExecutionException e) {
+				failures.add(e.getCause());
+			}
+		}
+		executor.shutdown();
+
+		assertThat(failures).isEmpty();
+		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM menu WHERE restaurant_id = ?", Integer.class, restaurantId))
+				.isEqualTo(1);
+		assertThat(jdbc.queryForObject("SELECT image_id FROM menu_submission WHERE id = ?", Long.class, oldest[0]))
+				.isNull();
+		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM image WHERE id = ?", Integer.class, oldestPhoto)).isZero();
+		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM menu_submission WHERE restaurant_id = ?"
+				+ " AND status = 'APPROVED' AND image_id IS NOT NULL", Integer.class, restaurantId)).isEqualTo(2);
+	}
+
+	@Test
+	void removingAnAlreadyRemovedPhotoDoesNothing() {
+		long[] approved = submission("APPROVED", photo("once"), "예전 메뉴");
+
+		reviewService.removePhoto(userId, approved[0]);
+		reviewService.removePhoto(userId, approved[0]);
+
+		assertThat(jdbc.queryForObject("SELECT image_id FROM menu_submission WHERE id = ?", Long.class, approved[0]))
+				.isNull();
+		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM admin_action_log WHERE admin_id = ?"
+				+ " AND action = 'REMOVE_MENU_PHOTO'", Integer.class, userId)).isEqualTo(1);
+	}
+
 	/** 두 신청의 모든 메뉴를 동시에 승인하고 실패한 것의 예외를 모은다. */
 	private List<Throwable> approveAllItemsAtOnce(long[]... submissions) throws Exception {
-		CountDownLatch start = new CountDownLatch(1);
-		ExecutorService executor = Executors.newFixedThreadPool(submissions.length);
-		List<Future<?>> results = new ArrayList<>();
+		List<Callable<?>> tasks = new ArrayList<>();
 		for (long[] submission : submissions) {
 			List<Long> itemIds = new ArrayList<>();
 			for (int i = 1; i < submission.length; i++) {
 				itemIds.add(submission[i]);
 			}
+			tasks.add(() -> reviewService.review(userId, submission[0], itemIds, null));
+		}
+		return runAtOnce(tasks.toArray(Callable<?>[]::new));
+	}
+
+	/** 작업들을 동시에 출발시키고 실패한 것의 예외를 모은다. */
+	private List<Throwable> runAtOnce(Callable<?>... tasks) throws Exception {
+		CountDownLatch start = new CountDownLatch(1);
+		ExecutorService executor = Executors.newFixedThreadPool(tasks.length);
+		List<Future<?>> results = new ArrayList<>();
+		for (Callable<?> task : tasks) {
 			results.add(executor.submit(() -> {
 				start.await();
-				return reviewService.review(userId, submission[0], itemIds, null);
+				return task.call();
 			}));
 		}
 		start.countDown();
@@ -160,6 +232,15 @@ class MenuApprovalConcurrencyTest extends IntegrationTest {
 		}
 		executor.shutdown();
 		return failures;
+	}
+
+	private static void sleepQuietly(long millis) {
+		try {
+			Thread.sleep(millis);
+		}
+		catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
 	}
 
 	/** 메뉴판 사진 행(파일은 만들지 않는다). */

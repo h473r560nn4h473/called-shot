@@ -65,19 +65,16 @@ public class MenuSubmissionReviewService {
 	/**
 	 * approvedItemIds 에 든 메뉴는 승인하고 나머지는 반려. 반려가 하나라도 있으면 사유가 필요하다.
 	 * 신청 행을 잠그고 처리하므로 같은 신청을 동시에 처리해도 한 번만 반영된다. 잠근 뒤 최신 상태를 읽도록 READ COMMITTED 로 둔다.
-	 * 가게 행도 잠가 같은 가게의 승인은 차례로 처리한다. 두 승인이 새 메뉴를 서로 다른 순서로 만들거나
-	 * 같은 옛 메뉴판 사진을 함께 정리하면 교착·충돌로 한쪽이 실패하기 때문이다.
+	 * 같은 가게의 승인과 사진 내리기는 가게 행 잠금으로 차례로 처리한다(lockWithRestaurant).
 	 * 모두 반려하면 공개될 일이 없는 사진이므로 지운다.
 	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public MenuSubmissionResponse review(Long adminId, Long submissionId, List<Long> approvedItemIds,
 			String rejectReason) {
-		MenuSubmission submission = submissionRepository.findByIdForUpdate(submissionId)
-				.orElseThrow(() -> new BusinessException(ErrorCode.MENU_SUBMISSION_NOT_FOUND));
+		MenuSubmission submission = lockWithRestaurant(submissionId);
 		if (!submission.isPending()) {
 			throw new BusinessException(ErrorCode.MENU_SUBMISSION_NOT_PENDING);
 		}
-		restaurantRepository.findByIdForUpdate(submission.getRestaurant().getId());
 		Map<Long, MenuSubmissionItem> items = submission.getItems().stream()
 				.collect(Collectors.toMap(MenuSubmissionItem::getId, Function.identity()));
 		Set<Long> approved = new HashSet<>(approvedItemIds);
@@ -118,16 +115,32 @@ public class MenuSubmissionReviewService {
 	/**
 	 * 최신 메뉴판 사진에 문제가 있을 때 관리자가 내린다. 직전 사진이 다시 보이고 메뉴는 그대로 둔다.
 	 * 공개된 적 있는(승인된) 신청의 사진만 내린다. 처리 전 신청은 반려하면 된다.
+	 * 이미 내려졌거나 정리된 사진이면 아무것도 하지 않고 조치 기록도 남기지 않는다.
 	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void removePhoto(Long adminId, Long submissionId) {
-		MenuSubmission submission = submissionRepository.findByIdForUpdate(submissionId)
-				.orElseThrow(() -> new BusinessException(ErrorCode.MENU_SUBMISSION_NOT_FOUND));
+		MenuSubmission submission = lockWithRestaurant(submissionId);
 		if (submission.getStatus() != ApprovalStatus.APPROVED) {
 			throw new BusinessException(ErrorCode.MENU_SUBMISSION_NOT_APPROVED);
 		}
-		removePhoto(submission);
-		actionLogger.log(adminId, AdminAction.REMOVE_MENU_PHOTO, AdminTargetType.MENU_SUBMISSION, submissionId, null);
+		if (removePhoto(submission)) {
+			actionLogger.log(adminId, AdminAction.REMOVE_MENU_PHOTO, AdminTargetType.MENU_SUBMISSION, submissionId,
+					null);
+		}
+	}
+
+	/**
+	 * 가게 행을 먼저 잠그고 신청 행을 잠가 읽는다. 승인은 같은 가게의 옛 메뉴판 사진을 정리하므로 같은 가게의 승인·사진 내리기가
+	 * 겹치면 같은 사진을 두 번 지우거나 새 메뉴를 서로 다른 순서로 만들다 교착에 빠진다. 가게 행 잠금으로 이들을 차례로 처리하고
+	 * 모두 가게 → 신청 순서로 잠가 서로를 기다리는 고리가 생기지 않게 한다.
+	 * 가게 id 는 바뀌지 않으므로 잠그기 전에 읽어도 되고 신청 엔티티는 잠근 뒤에 처음 읽어 최신 상태를 본다.
+	 */
+	private MenuSubmission lockWithRestaurant(Long submissionId) {
+		Long restaurantId = submissionRepository.findRestaurantIdById(submissionId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.MENU_SUBMISSION_NOT_FOUND));
+		restaurantRepository.findByIdForUpdate(restaurantId);
+		return submissionRepository.findByIdForUpdate(submissionId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.MENU_SUBMISSION_NOT_FOUND));
 	}
 
 	/**
@@ -140,12 +153,15 @@ public class MenuSubmissionReviewService {
 				.forEach(this::removePhoto);
 	}
 
-	private void removePhoto(MenuSubmission submission) {
+	/** 사진을 떼고 지운다. 지운 사진이 있었으면 true. */
+	private boolean removePhoto(MenuSubmission submission) {
 		Image image = submission.getImage();
-		if (image != null) {
-			submission.detachImage();
-			imageService.delete(image);
+		if (image == null) {
+			return false;
 		}
+		submission.detachImage();
+		imageService.delete(image);
+		return true;
 	}
 
 }
