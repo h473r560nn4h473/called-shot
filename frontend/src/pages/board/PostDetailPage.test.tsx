@@ -33,13 +33,13 @@ test('머리글은 교신이다', async () => {
   expect(await screen.findByRole('heading', { name: '교신' })).toBeInTheDocument()
 })
 
-test('제목·글쓴이·본문과 댓글을 보여 준다', async () => {
+test('제목·발신인·본문과 답신을 보여 준다', async () => {
   renderRoute('/board/3')
 
   expect(await screen.findByRole('heading', { name: '비 오는 날 추천 메뉴' })).toBeInTheDocument()
   expect(screen.getByText('파도타기')).toBeInTheDocument()
   expect(screen.getByText('칼국수 어때요')).toBeInTheDocument()
-  expect(await screen.findByText('첫 댓글을 남겨 보세요.')).toBeInTheDocument()
+  expect(await screen.findByText('첫 답신을 남겨 보세요.')).toBeInTheDocument()
 })
 
 test('추천하면 바뀐 수를 보여 준다', async () => {
@@ -52,7 +52,7 @@ test('추천하면 바뀐 수를 보여 준다', async () => {
   expect(await screen.findByRole('button', { name: '추천 3' })).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('내 글은 고치거나 지울 수 있고, 지우면 목록으로 간다', async () => {
+test('내 서신은 고치거나 지울 수 있고, 지우면 목록으로 간다', async () => {
   logIn()
   vi.mocked(fetchPost).mockResolvedValue(detail({ author: { id: ME.id, nickname: ME.nickname, profileImageUrl: null } }))
   vi.mocked(deletePost).mockResolvedValue()
@@ -64,16 +64,16 @@ test('내 글은 고치거나 지울 수 있고, 지우면 목록으로 간다',
   expect(deletePost).toHaveBeenCalledWith(3)
 })
 
-test('신고로 숨겨진 내 글은 안내를 보여 주고 댓글은 부르지 않는다', async () => {
+test('신고로 숨겨진 내 서신은 안내를 보여 주고 답신은 부르지 않는다', async () => {
   logIn()
   vi.mocked(fetchPost).mockResolvedValue(detail({ hidden: true, author: { id: ME.id, nickname: ME.nickname, profileImageUrl: null } }))
   renderRoute('/board/3')
 
-  expect(await screen.findByText(/숨겨진 글이에요/)).toBeInTheDocument()
+  expect(await screen.findByText(/숨겨진 서신이에요/)).toBeInTheDocument()
   expect(fetchComments).not.toHaveBeenCalled()
 })
 
-test('새로고침 직후 비회원으로 받은 글도 세션이 돌아오면 내 표를 다시 보여 준다', async () => {
+test('새로고침 직후 비회원으로 받은 서신도 세션이 돌아오면 내 표를 다시 보여 준다', async () => {
   vi.mocked(fetchPost).mockResolvedValueOnce(detail()).mockResolvedValue(detail({ myVote: 'UP', upCount: 2 }))
   renderRoute('/board/3')
   expect(await screen.findByRole('button', { name: '추천 2' })).toHaveAttribute('aria-pressed', 'false')

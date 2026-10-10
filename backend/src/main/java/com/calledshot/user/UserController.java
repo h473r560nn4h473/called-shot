@@ -92,7 +92,7 @@ public class UserController {
 	 */
 	@GetMapping("/exists")
 	public ExistsResponse exists(
-			@RequestParam @NotBlank(message = "닉네임을 입력해 주세요.") String nickname) {
+			@RequestParam @NotBlank(message = "별명을 입력해 주세요.") String nickname) {
 		return new ExistsResponse(userService.nicknameExists(nickname));
 	}
 

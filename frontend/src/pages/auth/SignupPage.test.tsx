@@ -17,10 +17,10 @@ beforeEach(() => {
   vi.mocked(login).mockResolvedValue({ accessToken: 'token-1', expiresIn: 1800 })
 })
 
-test('이메일 → 인증코드 → 비밀번호·닉네임 순서로 가입하고 바로 로그인한다', async () => {
+test('전자우편 → 인증코드 → 비밀번호·별명 순서로 가입하고 바로 로그인한다', async () => {
   renderRoute('/signup')
 
-  await userEvent.type(screen.getByLabelText('이메일'), 'me@calledshot.test')
+  await userEvent.type(screen.getByLabelText('전자우편'), 'me@calledshot.test')
   await userEvent.click(screen.getByRole('button', { name: '인증코드 받기' }))
   expect(requestVerification).toHaveBeenCalledWith('me@calledshot.test', 'SIGNUP')
 
@@ -29,7 +29,7 @@ test('이메일 → 인증코드 → 비밀번호·닉네임 순서로 가입하
   expect(confirmVerification).toHaveBeenCalledWith('me@calledshot.test', 'SIGNUP', '123456')
 
   await userEvent.type(await screen.findByLabelText('비밀번호'), 'password1')
-  await userEvent.type(screen.getByLabelText('닉네임'), '별지기')
+  await userEvent.type(screen.getByLabelText('별명'), '별지기')
   await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
 
   await waitFor(() => expect(tokenStore.get()).toBe('token-1'))
@@ -39,32 +39,32 @@ test('이메일 → 인증코드 → 비밀번호·닉네임 순서로 가입하
 
 test('비밀번호 규칙에 맞지 않으면 보내기 전에 알려 준다', async () => {
   renderRoute('/signup')
-  await userEvent.type(screen.getByLabelText('이메일'), 'me@calledshot.test')
+  await userEvent.type(screen.getByLabelText('전자우편'), 'me@calledshot.test')
   await userEvent.click(screen.getByRole('button', { name: '인증코드 받기' }))
   await userEvent.type(await screen.findByLabelText('인증코드'), '123456')
   await userEvent.click(screen.getByRole('button', { name: '확인' }))
 
   await userEvent.type(await screen.findByLabelText('비밀번호'), 'short')
-  await userEvent.type(screen.getByLabelText('닉네임'), '별지기')
+  await userEvent.type(screen.getByLabelText('별명'), '별지기')
   await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
 
   expect(await screen.findByText(/영문과 숫자를 모두 포함/)).toBeInTheDocument()
   expect(signup).not.toHaveBeenCalled()
 })
 
-test('이미 쓰는 닉네임이면 알려 준다', async () => {
+test('이미 쓰는 별명이면 알려 준다', async () => {
   vi.mocked(nicknameExists).mockResolvedValue(true)
   renderRoute('/signup')
-  await userEvent.type(screen.getByLabelText('이메일'), 'me@calledshot.test')
+  await userEvent.type(screen.getByLabelText('전자우편'), 'me@calledshot.test')
   await userEvent.click(screen.getByRole('button', { name: '인증코드 받기' }))
   await userEvent.type(await screen.findByLabelText('인증코드'), '123456')
   await userEvent.click(screen.getByRole('button', { name: '확인' }))
 
   await userEvent.type(await screen.findByLabelText('비밀번호'), 'password1')
-  await userEvent.type(screen.getByLabelText('닉네임'), '별지기')
+  await userEvent.type(screen.getByLabelText('별명'), '별지기')
   await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
 
-  expect(await screen.findByText('이미 쓰고 있는 닉네임이에요.')).toBeInTheDocument()
+  expect(await screen.findByText('이미 쓰고 있는 별명이에요.')).toBeInTheDocument()
   expect(signup).not.toHaveBeenCalled()
 })
 
@@ -72,7 +72,7 @@ test('stepsShowDoneMark', async () => {
   renderRoute('/signup')
   expect(screen.queryByText('✓')).not.toBeInTheDocument()
 
-  await userEvent.type(screen.getByLabelText('이메일'), 'me@calledshot.test')
+  await userEvent.type(screen.getByLabelText('전자우편'), 'me@calledshot.test')
   await userEvent.click(screen.getByRole('button', { name: '인증코드 받기' }))
   await userEvent.type(await screen.findByLabelText('인증코드'), '123456')
   await userEvent.click(screen.getByRole('button', { name: '확인' }))

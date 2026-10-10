@@ -32,7 +32,7 @@ export default function ReviewSection({ restaurantId, count }: { restaurantId: n
   return (
     <Card>
       <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2">
-        <h2 className="text-sm font-bold">리뷰 {count}</h2>
+        <h2 className="text-sm font-bold">후기 {count}</h2>
         <div className="flex items-center gap-2">
           <div className="flex text-xs">
             {SORTS.map((s) => (
@@ -44,19 +44,19 @@ export default function ReviewSection({ restaurantId, count }: { restaurantId: n
           </div>
           <Link to={`/restaurants/${restaurantId}/reviews/new`}
                 className="rounded-md bg-[linear-gradient(180deg,var(--color-violet),var(--color-violet-dark))] px-3 py-1.5 text-sm font-bold text-white shadow-[0_0_14px_rgba(130,100,255,.35)]">
-            리뷰 쓰기
+            후기 쓰기
           </Link>
         </div>
       </div>
-      {list.isPending && <Spinner label="리뷰를 불러오는 중" />}
-      {list.isError && <div className="px-4 pb-4"><Alert>{getErrorMessage(list.error, '리뷰를 불러오지 못했어요.')}</Alert></div>}
-      {list.isSuccess && reviews.length === 0 && <p className="px-4 pb-4 text-sm text-muted">아직 공개된 리뷰가 없어요.</p>}
+      {list.isPending && <Spinner label="후기를 불러오는 중" />}
+      {list.isError && <div className="px-4 pb-4"><Alert>{getErrorMessage(list.error, '후기를 불러오지 못했어요.')}</Alert></div>}
+      {list.isSuccess && reviews.length === 0 && <p className="px-4 pb-4 text-sm text-muted">아직 공개된 후기가 없어요.</p>}
       <ul>
         {reviews.map((review) => <ReviewItem key={review.id} review={review} />)}
       </ul>
       {list.hasNextPage && (
         <button type="button" onClick={() => void list.fetchNextPage()} className="w-full border-t border-line py-3 text-sm text-sky">
-          리뷰 더 보기
+          후기 더 보기
         </button>
       )}
     </Card>
@@ -94,7 +94,7 @@ function ReviewItem({ review }: { review: Review }) {
   }
 
   const remove = async () => {
-    if (!window.confirm('리뷰를 지울까요?')) return
+    if (!window.confirm('후기를 지울까요?')) return
     try {
       await deleteReview(review.id)
       await Promise.all([
@@ -104,7 +104,7 @@ function ReviewItem({ review }: { review: Review }) {
       ])
     }
     catch (e) {
-      setError(getErrorMessage(e, '리뷰를 지우지 못했어요.'))
+      setError(getErrorMessage(e, '후기를 지우지 못했어요.'))
     }
   }
 
@@ -130,7 +130,7 @@ function ReviewItem({ review }: { review: Review }) {
         <div className="mt-2 flex gap-1.5 overflow-x-auto">
           {review.photos.map((p) => (
             <a key={p.id} href={p.url} target="_blank" rel="noreferrer" className="shrink-0">
-              <img src={p.url} alt="리뷰 사진" className="h-20 w-20 rounded-[4px] object-cover" />
+              <img src={p.url} alt="후기 사진" className="h-20 w-20 rounded-[4px] object-cover" />
             </a>
           ))}
         </div>
@@ -138,7 +138,7 @@ function ReviewItem({ review }: { review: Review }) {
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         <VoteButtons upCount={review.upCount} downCount={review.downCount} myVote={review.myVote} busy={voting} onVote={(type) => void vote(type)} />
         <button type="button" aria-expanded={showComments} onClick={() => setShowComments(!showComments)} className="text-xs text-muted">
-          댓글 {review.commentCount}
+          답신 {review.commentCount}
         </button>
         <span className="ml-auto flex gap-3 text-xs text-muted">
           {mine ? (
@@ -147,7 +147,7 @@ function ReviewItem({ review }: { review: Review }) {
               <button type="button" onClick={() => void remove()}>지우기</button>
             </>
           ) : (
-            <button type="button" aria-label="리뷰 신고" onClick={() => requireLogin() && setReporting(true)}>신고</button>
+            <button type="button" aria-label="후기 신고" onClick={() => requireLogin() && setReporting(true)}>신고</button>
           )}
         </span>
       </div>

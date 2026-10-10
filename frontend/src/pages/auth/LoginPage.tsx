@@ -12,8 +12,8 @@ import { SOCIAL_PROVIDERS } from '@/lib/validation'
 
 const SOCIAL_ERRORS: Record<string, string> = {
   suspended: '이용이 정지된 계정이에요.',
-  admin: '관리자 계정은 이메일로 점등해 주세요.',
-  social: '소셜 점등을 마치지 못했어요. 다시 시도해 주세요.',
+  admin: '관리자 계정은 전자우편으로 점등해 주세요.',
+  social: '외부 점등을 마치지 못했어요. 다시 시도해 주세요.',
 }
 
 const SOCIAL_STYLE: Record<string, string> = {
@@ -64,7 +64,7 @@ export default function LoginPage() {
         </div>
         <Card className="p-4">
           <form onSubmit={submit} className="space-y-4">
-            <Field label="이메일" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Field label="전자우편" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
             <Field label="비밀번호" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
             {error && <Alert>{error}</Alert>}
             <Button type="submit" className="w-full" disabled={busy}>점등</Button>

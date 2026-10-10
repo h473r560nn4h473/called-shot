@@ -150,7 +150,7 @@ public class CommentService {
 				.filter(Comment::isVisible)
 				.orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
 		if (!parent.belongsTo(targetType, targetId)) {
-			throw new BusinessException(ErrorCode.INVALID_INPUT, "이 글의 댓글이 아닙니다.");
+			throw new BusinessException(ErrorCode.INVALID_INPUT, "다른 곳의 답신에는 답신할 수 없습니다.");
 		}
 		if (parent.isRoot()) {
 			return Comment.reply(parent, null, author, content);

@@ -19,7 +19,7 @@ export default function PostFormPage() {
   const { isLoggedIn, isAdmin } = useAuth()
   const id = params.id ? Number(params.id) : undefined
   const existing = useQuery({ queryKey: ['posts', 'detail', id], queryFn: () => fetchPost(id!), enabled: isLoggedIn && id !== undefined })
-  const title = id === undefined ? '글쓰기' : '글 고치기'
+  const title = id === undefined ? '서신 쓰기' : '서신 고치기'
 
   if (!isLoggedIn) return <LoginPrompt next={location.pathname} title={title} />
   if (id !== undefined && !existing.data) {
@@ -80,7 +80,7 @@ function PostForm({ title, post, isAdmin }: { title: string; post?: PostDetail; 
       navigate(`/board/${saved.id}`, { replace: true })
     }
     catch (e) {
-      setErrors({ form: getErrorMessage(e, '글을 올리지 못했어요.') })
+      setErrors({ form: getErrorMessage(e, '서신을 올리지 못했어요.') })
     }
     finally {
       setBusy(false)

@@ -28,41 +28,41 @@ beforeEach(() => {
 
 afterEach(() => tokenStore.set(null))
 
-test('댓글과 답글, 지워진 댓글 자리를 보여 준다', async () => {
+test('답신과 답신, 지워진 답신 자리를 보여 준다', async () => {
   renderWithProviders(<CommentThread target={TARGET} />)
 
   expect(await screen.findByText('맛있어 보여요')).toBeInTheDocument()
   expect(screen.getByText('저도 가 봤어요')).toBeInTheDocument()
   expect(screen.getByText('@파도타기')).toBeInTheDocument()
-  expect(screen.getByText('지워진 댓글이에요.')).toBeInTheDocument()
+  expect(screen.getByText('지워진 답신이에요.')).toBeInTheDocument()
   expect(fetchComments).toHaveBeenCalledWith(TARGET, 0)
 })
 
-test('로그인하면 댓글을 쓸 수 있다', async () => {
+test('로그인하면 답신을 쓸 수 있다', async () => {
   logIn()
   vi.mocked(writeComment).mockResolvedValue(comment({ id: 13 }))
   renderWithProviders(<CommentThread target={TARGET} />)
 
-  await userEvent.type(await screen.findByLabelText('댓글 쓰기'), '저도요')
+  await userEvent.type(await screen.findByLabelText('답신 쓰기'), '저도요')
   await userEvent.click(screen.getByRole('button', { name: '등록' }))
 
   expect(writeComment).toHaveBeenCalledWith(TARGET, '저도요')
 })
 
-test('답글은 고른 댓글 아래에 단다', async () => {
+test('답신은 고른 답신 아래에 단다', async () => {
   logIn()
   vi.mocked(writeComment).mockResolvedValue(comment({ id: 14 }))
   renderWithProviders(<CommentThread target={TARGET} />)
 
   const root = (await screen.findByText('맛있어 보여요')).closest('li')!
-  await userEvent.click(within(root).getAllByRole('button', { name: '답글' })[0])
-  await userEvent.type(screen.getByLabelText('답글 쓰기'), '네')
-  await userEvent.click(screen.getByRole('button', { name: '답글 등록' }))
+  await userEvent.click(within(root).getAllByRole('button', { name: '답신' })[0])
+  await userEvent.type(screen.getByLabelText('답신에 답신 쓰기'), '네')
+  await userEvent.click(screen.getByRole('button', { name: '답신 등록' }))
 
   expect(writeComment).toHaveBeenCalledWith(TARGET, '네', 10)
 })
 
-test('내 댓글은 지울 수 있다', async () => {
+test('내 답신은 지울 수 있다', async () => {
   logIn()
   vi.mocked(deleteComment).mockResolvedValue()
   vi.spyOn(window, 'confirm').mockReturnValue(true)
@@ -78,5 +78,5 @@ test('로그인하지 않았으면 쓰기 칸 대신 로그인 안내를 보여 
   renderWithProviders(<CommentThread target={TARGET} />)
 
   expect(await screen.findByRole('link', { name: /점등/ })).toBeInTheDocument()
-  expect(screen.queryByLabelText('댓글 쓰기')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('답신 쓰기')).not.toBeInTheDocument()
 })

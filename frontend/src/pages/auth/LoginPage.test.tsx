@@ -17,11 +17,11 @@ function serverError(status: number, code: string, message: string) {
 beforeEach(() => tokenStore.set(null))
 afterEach(() => vi.mocked(login).mockReset())
 
-test('이메일·비밀번호로 로그인하면 토큰을 받고 뽑기 화면으로 간다', async () => {
+test('전자우편·비밀번호로 로그인하면 토큰을 받고 뽑기 화면으로 간다', async () => {
   vi.mocked(login).mockResolvedValue({ accessToken: 'token-1', expiresIn: 1800 })
   renderRoute('/login')
 
-  await userEvent.type(screen.getByLabelText('이메일'), 'me@calledshot.test')
+  await userEvent.type(screen.getByLabelText('전자우편'), 'me@calledshot.test')
   await userEvent.type(screen.getByLabelText('비밀번호'), 'password1')
   await userEvent.click(screen.getByRole('button', { name: '점등' }))
 
@@ -30,18 +30,18 @@ test('이메일·비밀번호로 로그인하면 토큰을 받고 뽑기 화면�
 })
 
 test('로그인에 실패하면 서버가 준 안내를 보여 준다', async () => {
-  vi.mocked(login).mockRejectedValue(serverError(401, 'INVALID_CREDENTIALS', '이메일 또는 비밀번호가 올바르지 않습니다.'))
+  vi.mocked(login).mockRejectedValue(serverError(401, 'INVALID_CREDENTIALS', '전자우편 또는 비밀번호가 올바르지 않습니다.'))
   renderRoute('/login')
 
-  await userEvent.type(screen.getByLabelText('이메일'), 'me@calledshot.test')
+  await userEvent.type(screen.getByLabelText('전자우편'), 'me@calledshot.test')
   await userEvent.type(screen.getByLabelText('비밀번호'), 'wrong1234')
   await userEvent.click(screen.getByRole('button', { name: '점등' }))
 
-  expect(await screen.findByRole('alert')).toHaveTextContent('이메일 또는 비밀번호가 올바르지 않습니다.')
+  expect(await screen.findByRole('alert')).toHaveTextContent('전자우편 또는 비밀번호가 올바르지 않습니다.')
   expect(tokenStore.get()).toBeNull()
 })
 
-test('소셜 로그인 버튼은 서버의 소셜 로그인 시작 주소로 간다', () => {
+test('외부 로그인 버튼은 서버의 외부 로그인 시작 주소로 간다', () => {
   renderRoute('/login')
 
   expect(screen.getByRole('link', { name: /카카오/ })).toHaveAttribute('href', '/api/oauth2/authorization/kakao')
@@ -49,7 +49,7 @@ test('소셜 로그인 버튼은 서버의 소셜 로그인 시작 주소로 간
   expect(screen.getByRole('link', { name: /구글/ })).toHaveAttribute('href', '/api/oauth2/authorization/google')
 })
 
-test('소셜 로그인이 정지 계정으로 실패해 돌아오면 이유를 알려 준다', () => {
+test('외부 로그인이 정지 계정으로 실패해 돌아오면 이유를 알려 준다', () => {
   renderRoute('/login?error=suspended')
 
   expect(screen.getByRole('alert')).toHaveTextContent('이용이 정지된 계정')

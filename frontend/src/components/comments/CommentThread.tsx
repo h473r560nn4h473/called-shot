@@ -37,8 +37,8 @@ export default function CommentThread({ target }: { target: CommentTarget }) {
 
   return (
     <div className="space-y-3">
-      {list.isError && <Alert>{getErrorMessage(list.error, '댓글을 불러오지 못했어요.')}</Alert>}
-      {list.isSuccess && roots.length === 0 && <p className="text-sm text-muted">첫 댓글을 남겨 보세요.</p>}
+      {list.isError && <Alert>{getErrorMessage(list.error, '답신을 불러오지 못했어요.')}</Alert>}
+      {list.isSuccess && roots.length === 0 && <p className="text-sm text-muted">첫 답신을 남겨 보세요.</p>}
       {roots.length > 0 && (
         <ul className="space-y-3">
           {roots.map((root) => (
@@ -54,8 +54,8 @@ export default function CommentThread({ target }: { target: CommentTarget }) {
               {replyTo !== undefined && replyOwner(root, replyTo) && (
                 <div className="mt-2 pl-3">
                   <CommentForm
-                    label="답글 쓰기"
-                    submitLabel="답글 등록"
+                    label="답신에 답신 쓰기"
+                    submitLabel="답신 등록"
                     onCancel={() => setReplyTo(undefined)}
                     onSubmit={async (content) => {
                       await writeComment(target, content, replyTo)
@@ -70,11 +70,11 @@ export default function CommentThread({ target }: { target: CommentTarget }) {
         </ul>
       )}
       {list.hasNextPage && (
-        <button type="button" onClick={() => void list.fetchNextPage()} className="text-sm text-sky">댓글 더 보기</button>
+        <button type="button" onClick={() => void list.fetchNextPage()} className="text-sm text-sky">답신 더 보기</button>
       )}
       {isLoggedIn ? (
         <CommentForm
-          label="댓글 쓰기"
+          label="답신 쓰기"
           submitLabel="등록"
           onSubmit={async (content) => {
             await writeComment(target, content)
@@ -83,7 +83,7 @@ export default function CommentThread({ target }: { target: CommentTarget }) {
         />
       ) : (
         <Link to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} className="block rounded-md border border-dashed border-line py-2.5 text-center text-sm text-sky">
-          점등하고 댓글 쓰기
+          점등하고 답신 쓰기
         </Link>
       )}
       {reporting !== undefined && <ReportDialog targetType="COMMENT" targetId={reporting} onClose={() => setReporting(undefined)} />}
@@ -112,17 +112,17 @@ function CommentRow({ comment, setReplyTo, setReporting, refresh }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState<string>()
 
-  if (comment.deleted) return <p className="text-sm text-muted">지워진 댓글이에요.</p>
+  if (comment.deleted) return <p className="text-sm text-muted">지워진 답신이에요.</p>
 
   const mine = me !== undefined && comment.author?.id === me.id
   const remove = async () => {
-    if (!window.confirm('댓글을 지울까요?')) return
+    if (!window.confirm('답신을 지울까요?')) return
     try {
       await deleteComment(comment.id)
       await refresh()
     }
     catch (e) {
-      setError(getErrorMessage(e, '댓글을 지우지 못했어요.'))
+      setError(getErrorMessage(e, '답신을 지우지 못했어요.'))
     }
   }
 
@@ -135,7 +135,7 @@ function CommentRow({ comment, setReplyTo, setReporting, refresh }: RowProps) {
       {editing ? (
         <div className="mt-1.5">
           <CommentForm
-            label="댓글 고치기"
+            label="답신 고치기"
             submitLabel="저장"
             initial={comment.content ?? ''}
             onCancel={() => setEditing(false)}
@@ -155,14 +155,14 @@ function CommentRow({ comment, setReplyTo, setReporting, refresh }: RowProps) {
       {error && <p className="mt-1 text-xs text-bad">{error}</p>}
       {!editing && (
         <div className="mt-1 flex gap-3 text-xs text-muted">
-          <button type="button" onClick={() => requireLogin() && setReplyTo(comment.id)}>답글</button>
+          <button type="button" onClick={() => requireLogin() && setReplyTo(comment.id)}>답신</button>
           {mine ? (
             <>
               <button type="button" onClick={() => setEditing(true)}>수정</button>
               <button type="button" onClick={() => void remove()}>삭제</button>
             </>
           ) : (
-            <button type="button" aria-label="댓글 신고" onClick={() => requireLogin() && setReporting(comment.id)}>신고</button>
+            <button type="button" aria-label="답신 신고" onClick={() => requireLogin() && setReporting(comment.id)}>신고</button>
           )}
         </div>
       )}
@@ -198,7 +198,7 @@ function CommentForm({ label, submitLabel, initial = '', onSubmit, onCancel }: F
       setContent('')
     }
     catch (e) {
-      setError(getErrorMessage(e, '댓글을 올리지 못했어요.'))
+      setError(getErrorMessage(e, '답신을 올리지 못했어요.'))
     }
     finally {
       setBusy(false)

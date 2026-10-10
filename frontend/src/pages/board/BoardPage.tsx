@@ -12,7 +12,7 @@ import type { PostSearchField, PostSummary } from '@/types/content'
 const FIELDS: { value: PostSearchField; label: string }[] = [
   { value: 'title_content', label: '제목+내용' },
   { value: 'title', label: '제목' },
-  { value: 'author', label: '글쓴이' },
+  { value: 'author', label: '발신인' },
 ]
 
 /** 교신 목록. 검색어·범위·쪽은 주소에 담아 뒤로 가기로 돌아와도 그대로다. */
@@ -41,7 +41,7 @@ export default function BoardPage() {
     <>
       <PageHeader title="교신" />
       {/* 글쓰기는 오른쪽 아래에 떠 있는 보라 동그라미 하나. 넓은 화면 전까지는 가운데 480px 칸의 오른쪽 아래이자 탭 위에 둔다. */}
-      <Link to="/board/new" aria-label="글쓰기"
+      <Link to="/board/new" aria-label="서신 쓰기"
             className="fixed right-[max(1rem,calc(50%-240px+1rem))] bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 grid h-[50px] w-[50px] place-items-center rounded-full bg-[linear-gradient(180deg,var(--color-violet),var(--color-violet-dark))] text-[22px] text-white shadow-[0_0_18px_rgba(130,100,255,.6),0_6px_14px_rgba(0,0,0,.5)] lg:right-8 lg:bottom-8">
         <span aria-hidden="true">✎</span>
       </Link>
@@ -49,7 +49,7 @@ export default function BoardPage() {
       <div className="space-y-3 px-3.5 pb-24 lg:mx-auto lg:pb-6 lg:max-w-[900px] lg:px-0">
         <SearchForm key={`${q}|${field}`} q={q ?? ''} field={field} onSearch={(nq, nf) => go({ q: nq || undefined, field: nf, page: 0 })} />
         {list.isPending && <Spinner />}
-        {list.isError && <Alert>{getErrorMessage(list.error, '글을 불러오지 못했어요.')}</Alert>}
+        {list.isError && <Alert>{getErrorMessage(list.error, '서신을 불러오지 못했어요.')}</Alert>}
         {list.data && (
           <Card className="overflow-hidden">
             <ul>
@@ -57,7 +57,7 @@ export default function BoardPage() {
               {posts?.content.map((p) => <PostRow key={p.id} post={p} />)}
             </ul>
             {list.data.pinned.length === 0 && posts?.content.length === 0 && (
-              <p className="p-6 text-center text-sm text-muted">{q ? '찾는 글이 없어요.' : '아직 글이 없어요. 첫 글을 써 보세요.'}</p>
+              <p className="p-6 text-center text-sm text-muted">{q ? '찾는 서신이 없어요.' : '아직 서신이 없어요. 첫 서신을 써 보세요.'}</p>
             )}
           </Card>
         )}
@@ -100,7 +100,7 @@ function PostRow({ post }: { post: PostSummary }) {
           {notice && <Badge tone="notice" className="shrink-0">공지</Badge>}
           <span className={`truncate ${notice ? 'font-bold' : ''}`}>{post.title}</span>
           {post.commentCount > 0 && (
-            <span aria-label={`댓글 ${post.commentCount}개`} className="shrink-0 text-xs font-bold text-pink">{post.commentCount}</span>
+            <span aria-label={`답신 ${post.commentCount}개`} className="shrink-0 text-xs font-bold text-pink">{post.commentCount}</span>
           )}
         </span>
         <span className="mt-1 flex gap-2 text-xs text-muted lg:contents">

@@ -24,7 +24,7 @@ beforeEach(() => {
 
 afterEach(() => tokenStore.set(null))
 
-test('가게 정보와 메뉴판, 별점, 공개 리뷰를 보여 준다', async () => {
+test('가게 정보와 메뉴판, 별점, 공개 후기를 보여 준다', async () => {
   renderRoute('/restaurants/7')
 
   expect(await screen.findByRole('heading', { name: '별 국밥' })).toBeInTheDocument()
@@ -34,7 +34,7 @@ test('가게 정보와 메뉴판, 별점, 공개 리뷰를 보여 준다', async
   expect(screen.getByText(/4\.3/)).toBeInTheDocument()
   expect(await screen.findByText('국물이 진해요')).toBeInTheDocument()
   expect(screen.getByText('영수증 인증')).toHaveClass('text-ok')
-  expect(screen.getByRole('link', { name: '리뷰 쓰기' })).toHaveAttribute('href', '/restaurants/7/reviews/new')
+  expect(screen.getByRole('link', { name: '후기 쓰기' })).toHaveAttribute('href', '/restaurants/7/reviews/new')
   expect(restaurantReviews).toHaveBeenCalledWith(7, 'latest', 0)
 })
 
@@ -47,25 +47,25 @@ test('카카오맵 길찾기, 가게 정보 출처, 제보하기 링크를 보�
   expect(screen.getByRole('link', { name: '정보가 다른가요? 제보하기' })).toHaveAttribute('href', '/restaurants/7/report')
   // 카카오맵은 보조이고 리뷰 쓰기가 주 단추다
   expect(screen.getByRole('link', { name: '카카오맵에서 길찾기' }).className).not.toContain('--color-violet')
-  expect(screen.getByRole('link', { name: '리뷰 쓰기' }).className).toContain('--color-violet')
+  expect(screen.getByRole('link', { name: '후기 쓰기' }).className).toContain('--color-violet')
 })
 
-test('편의점은 메뉴판에 흔한 상품 종류를 보여 주고 메뉴 등록 신청을 받지 않는다', async () => {
+test('편의점은 메뉴판에 흔한 상품 종류를 보여 주고 품목 등록 신청을 받지 않는다', async () => {
   vi.mocked(fetchRestaurant).mockResolvedValue(restaurant({ foodGroup: 'CONVENIENCE', category: '소매 › 종합 소매 › 편의점', menus: [] }))
   renderRoute('/restaurants/7')
 
   const board = await screen.findByRole('region', { name: '메뉴판' })
   expect(within(board).getAllByRole('listitem')).toHaveLength(7)
   expect(within(board).getByText('삼각김밥')).toBeInTheDocument()
-  expect(screen.queryByRole('link', { name: /메뉴 등록 신청/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /품목 등록 신청/ })).not.toBeInTheDocument()
 })
 
-test('메뉴가 없는 가게면 메뉴 등록 신청으로 안내한다', async () => {
+test('메뉴가 없는 가게면 품목 등록 신청으로 안내한다', async () => {
   vi.mocked(fetchRestaurant).mockResolvedValue(restaurant({ menus: [] }))
   renderRoute('/restaurants/7')
 
   expect(await screen.findByText('아직 등록된 메뉴가 없어요.')).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: /메뉴 등록 신청/ })).toHaveAttribute('href', '/restaurants/7/menu-submission')
+  expect(screen.getByRole('link', { name: /품목 등록 신청/ })).toHaveAttribute('href', '/restaurants/7/menu-submission')
 })
 
 test('추천순으로 바꾸면 다시 불러온다', async () => {
@@ -93,11 +93,11 @@ test('로그인하지 않고 추천을 누르면 로그인 화면으로 보낸�
   expect(voteReview).not.toHaveBeenCalled()
 })
 
-test('리뷰를 신고할 수 있다', async () => {
+test('후기를 신고할 수 있다', async () => {
   logIn()
   vi.mocked(report).mockResolvedValue()
   renderRoute('/restaurants/7')
-  await userEvent.click(await screen.findByRole('button', { name: '리뷰 신고' }))
+  await userEvent.click(await screen.findByRole('button', { name: '후기 신고' }))
 
   const dialog = await screen.findByRole('dialog', { name: '신고하기' })
   await userEvent.click(within(dialog).getByRole('radio', { name: '거짓 정보' }))
@@ -107,7 +107,7 @@ test('리뷰를 신고할 수 있다', async () => {
   expect(await screen.findByText('신고를 받았어요. 확인한 뒤 처리할게요.')).toBeInTheDocument()
 })
 
-test('내 리뷰에는 고치기·지우기가 있다', async () => {
+test('내 후기에는 고치기·지우기가 있다', async () => {
   logIn()
   vi.mocked(restaurantReviews).mockResolvedValue(page([review({ author: { id: ME.id, nickname: ME.nickname, profileImageUrl: null } })]))
   vi.mocked(deleteReview).mockResolvedValue()
@@ -115,7 +115,7 @@ test('내 리뷰에는 고치기·지우기가 있다', async () => {
   renderRoute('/restaurants/7')
 
   expect(await screen.findByRole('link', { name: '고치기' })).toHaveAttribute('href', '/reviews/1/edit')
-  expect(screen.queryByRole('button', { name: '리뷰 신고' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '후기 신고' })).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: '지우기' }))
   expect(deleteReview).toHaveBeenCalledWith(1)
 })

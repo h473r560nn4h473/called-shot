@@ -19,8 +19,8 @@ public record ReviewRequest(
 		@Max(value = 5, message = "별점은 1~5점입니다.")
 		Integer rating,
 
-		@NotBlank(message = "리뷰 내용을 입력해 주세요.")
-		@Size(max = 2000, message = "리뷰는 2000자 이하로 입력해 주세요.")
+		@NotBlank(message = "후기 내용을 입력해 주세요.")
+		@Size(max = 2000, message = "후기는 2000자 이하로 입력해 주세요.")
 		String content,
 
 		@NotNull(message = "방문일을 입력해 주세요.")

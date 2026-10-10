@@ -25,7 +25,7 @@ beforeEach(() => {
 
 afterEach(() => tokenStore.set(null))
 
-test('고정 공지와 글 목록(댓글 수·글쓴이)을 보여 주고, 제목의 태그는 글자 그대로 둔다', async () => {
+test('고정 공지와 서신 목록(답신 수·발신인)을 보여 주고, 제목의 태그는 글자 그대로 둔다', async () => {
   renderRoute('/board')
 
   const notice = await screen.findByRole('link', { name: /Called Shot 이용 안내/ })
@@ -33,7 +33,7 @@ test('고정 공지와 글 목록(댓글 수·글쓴이)을 보여 주고, 제�
   expect(within(notice).getByText('공지')).toBeInTheDocument()
   const first = screen.getByRole('link', { name: /회사 앞 국밥집 후기/ })
   expect(first).toHaveTextContent('파도타기')
-  expect(within(first).getByLabelText('댓글 8개')).toBeInTheDocument()
+  expect(within(first).getByLabelText('답신 8개')).toBeInTheDocument()
   expect(screen.getByText('<b>태그</b>는 글자 그대로')).toBeInTheDocument()
   expect(listPosts).toHaveBeenCalledWith({ q: undefined, field: 'title_content', page: 0 })
 })
@@ -60,22 +60,22 @@ test('다음 쪽으로 넘긴다', async () => {
   expect(listPosts).toHaveBeenLastCalledWith({ q: undefined, field: 'title_content', page: 1 })
 })
 
-test('글쓰기는 로그인한 사람만 갈 수 있다', async () => {
+test('서신 쓰기는 로그인한 사람만 갈 수 있다', async () => {
   renderRoute('/board')
-  await userEvent.click(await screen.findByRole('link', { name: '글쓰기' }))
+  await userEvent.click(await screen.findByRole('link', { name: '서신 쓰기' }))
 
   expect((await screen.findAllByRole('link', { name: '점등' })).map((a) => a.getAttribute('href'))).toContain(`/login?next=${encodeURIComponent('/board/new')}`)
 })
 
-test('noticeBadgeAndWriteButton: 공지는 금색 배지로, 글쓰기는 이름표만 있는 둥근 단추로 보인다', async () => {
+test('noticeBadgeAndWriteButton: 공지는 금색 배지로, 서신 쓰기는 이름표만 있는 둥근 단추로 보인다', async () => {
   renderRoute('/board')
 
   const notice = await screen.findByRole('link', { name: /Called Shot 이용 안내/ })
   expect(within(notice).getByText('공지')).toHaveClass('text-gold')
   expect(within(notice).getByText('공지').closest('li')).toHaveClass('bg-glass-strong')
-  expect(within(screen.getByRole('link', { name: /회사 앞 국밥집 후기/ })).getByLabelText('댓글 8개')).toHaveClass('text-pink')
-  const write = screen.getByRole('link', { name: '글쓰기' })
-  expect(write).toHaveAttribute('aria-label', '글쓰기')
+  expect(within(screen.getByRole('link', { name: /회사 앞 국밥집 후기/ })).getByLabelText('답신 8개')).toHaveClass('text-pink')
+  const write = screen.getByRole('link', { name: '서신 쓰기' })
+  expect(write).toHaveAttribute('aria-label', '서신 쓰기')
   expect(write).toHaveAttribute('href', '/board/new')
   expect(write).toHaveClass('rounded-full', 'fixed')
 })

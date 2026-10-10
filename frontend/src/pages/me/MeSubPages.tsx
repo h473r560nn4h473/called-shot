@@ -37,7 +37,7 @@ export function ProfileEditPage() {
       if (file) await changeProfileImage(file)
       else await removeProfileImage()
     },
-    onSuccess: () => { setDone('프로필 사진을 바꿨어요.'); setError(undefined); return refresh() },
+    onSuccess: () => { setDone('대표 사진을 바꿨어요.'); setError(undefined); return refresh() },
     onError: (e) => setError(getErrorMessage(e, '사진을 바꾸지 못했어요.')),
   })
   if (prompt || !me) return prompt
@@ -51,24 +51,24 @@ export function ProfileEditPage() {
     if (invalid) return setError(invalid)
     if (name === me.nickname) return
     try {
-      if (await nicknameExists(name)) return setError('이미 쓰고 있는 닉네임이에요.')
+      if (await nicknameExists(name)) return setError('이미 쓰고 있는 별명이에요.')
       await changeNickname(name)
       setError(undefined)
-      setDone('닉네임을 바꿨어요.')
+      setDone('별명을 바꿨어요.')
       await refresh()
     }
     catch (e) {
-      setError(getErrorMessage(e, '닉네임을 바꾸지 못했어요.'))
+      setError(getErrorMessage(e, '별명을 바꾸지 못했어요.'))
     }
   }
 
   return (
     <>
-      <PageHeader title="프로필" back />
+      <PageHeader title="별명·대표 사진" back />
       <div className="narrow space-y-3.5 px-3.5">
         <Card className="flex items-center gap-4 p-4">
           {me.profileImageUrl
-            ? <img src={me.profileImageUrl} alt="프로필 사진" className="h-18 w-18 rounded-full object-cover" />
+            ? <img src={me.profileImageUrl} alt="대표 사진" className="h-18 w-18 rounded-full object-cover" />
             : <MiniBall size={72} />}
           <div className="flex gap-2">
             <label className="cursor-pointer rounded-md bg-[linear-gradient(180deg,var(--color-violet),var(--color-violet-dark))] px-3 py-2 text-sm font-bold text-white shadow-[0_0_14px_rgba(130,100,255,.35)]">
@@ -81,7 +81,7 @@ export function ProfileEditPage() {
         </Card>
         <Card className="p-4">
           <form onSubmit={save} className="space-y-3" noValidate>
-            <Field label="닉네임" value={value} onChange={(e) => setNickname(e.target.value)} hint="2~12자의 한글, 영문, 숫자" />
+            <Field label="별명" value={value} onChange={(e) => setNickname(e.target.value)} hint="2~12자의 한글, 영문, 숫자" />
             <Button type="submit" className="w-full">저장</Button>
           </form>
         </Card>
@@ -136,7 +136,7 @@ export function PasswordChangePage() {
 }
 
 export function SocialAccountsPage() {
-  const { me, isAdmin, prompt } = useMeOrPrompt('/me/social', '소셜 계정 연동')
+  const { me, isAdmin, prompt } = useMeOrPrompt('/me/social', '외부 계정 연동')
   const queryClient = useQueryClient()
   const [error, setError] = useState<string>()
   if (prompt || !me) return prompt
@@ -162,9 +162,9 @@ export function SocialAccountsPage() {
 
   return (
     <>
-      <PageHeader title="소셜 계정 연동" back />
+      <PageHeader title="외부 계정 연동" back />
       <div className="narrow space-y-3.5 px-3.5">
-        {isAdmin && <Alert tone="info">관리자 계정은 이메일로만 점등해서 소셜 계정을 연동할 수 없어요.</Alert>}
+        {isAdmin && <Alert tone="info">관리자 계정은 전자우편으로만 점등해서 외부 계정을 연동할 수 없어요.</Alert>}
         <Card>
           {SOCIAL_PROVIDERS.map((p) => {
             const isLinked = me.socialProviders.includes(p.id)
@@ -185,12 +185,12 @@ export function SocialAccountsPage() {
 }
 
 export function MenuSubmissionsPage() {
-  const { isLoggedIn, prompt } = useMeOrPrompt('/me/menu-submissions', '메뉴 등록 신청')
+  const { isLoggedIn, prompt } = useMeOrPrompt('/me/menu-submissions', '품목 등록 신청')
   const list = useQuery({ queryKey: ['me', 'menu-submissions'], queryFn: () => myMenuSubmissions(), enabled: isLoggedIn })
   if (prompt) return prompt
   return (
     <>
-      <PageHeader title="메뉴 등록 신청" back />
+      <PageHeader title="품목 등록 신청" back />
       <div className="narrow space-y-3 px-3.5 pb-6">
         {list.isPending && <Spinner />}
         {list.data?.content.length === 0 && <p className="py-10 text-center text-sm text-muted">신청한 메뉴가 없어요.</p>}
@@ -257,10 +257,10 @@ export function StoreReportsPage() {
   )
 }
 
-const CONFIRM_TEXT = '탈퇴합니다'
+const CONFIRM_TEXT = '소멸합니다'
 
 export function WithdrawPage() {
-  const { me, prompt } = useMeOrPrompt('/me/withdraw', '회원 탈퇴')
+  const { me, prompt } = useMeOrPrompt('/me/withdraw', '소멸')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [input, setInput] = useState('')
@@ -277,22 +277,22 @@ export function WithdrawPage() {
       navigate('/', { replace: true })
     }
     catch (e) {
-      setError(getErrorMessage(e, '탈퇴하지 못했어요.'))
+      setError(getErrorMessage(e, '소멸하지 못했어요.'))
     }
   }
 
   return (
     <>
-      <PageHeader title="회원 탈퇴" back />
+      <PageHeader title="소멸" back />
       <div className="narrow space-y-3.5 px-3.5">
-        <Alert>탈퇴하면 되돌릴 수 없어요. 공개된 리뷰와 글은 "탈퇴한 회원"의 글로 남고, 승인 전 리뷰는 지워져요.</Alert>
+        <Alert>소멸하면 되돌릴 수 없어요. 공개된 후기와 서신은 "소멸한 회원"이 쓴 것으로 남고, 승인 전 후기는 지워져요.</Alert>
         <Card className="p-4">
           <form onSubmit={submit} className="space-y-4">
             {me.hasPassword
               ? <Field label="비밀번호" type="password" autoComplete="current-password" value={input} onChange={(e) => setInput(e.target.value)} />
               : <Field label={`확인을 위해 "${CONFIRM_TEXT}"라고 써 주세요`} value={input} onChange={(e) => setInput(e.target.value)} />}
             {error && <Alert>{error}</Alert>}
-            <Button type="submit" variant="main" className="w-full" disabled={!input}>탈퇴하기</Button>
+            <Button type="submit" variant="main" className="w-full" disabled={!input}>소멸하기</Button>
           </form>
         </Card>
       </div>

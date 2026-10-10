@@ -47,7 +47,7 @@ class LoginTest extends IntegrationTest {
 		login("me@calledshot.test", "wrong1234")
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"))
-				.andExpect(jsonPath("$.message").value("이메일 또는 비밀번호가 올바르지 않습니다."));
+				.andExpect(jsonPath("$.message").value("전자우편 또는 비밀번호가 올바르지 않습니다."));
 	}
 
 	@Test

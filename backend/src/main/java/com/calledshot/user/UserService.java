@@ -35,7 +35,7 @@ public class UserService {
 	static final int PROFILE_IMAGE_MAX_EDGE = 400;
 
 	/** 소셜 전용 계정이 탈퇴할 때 입력하는 확인 문구 */
-	static final String WITHDRAW_CONFIRMATION = "탈퇴합니다";
+	static final String WITHDRAW_CONFIRMATION = "소멸합니다";
 
 	private final UserRepository userRepository;
 	private final PasswordEncoder passwordEncoder;

@@ -12,9 +12,9 @@ import { providerLabel } from '@/lib/validation'
 import { formatDay } from '@/lib/format'
 
 const LINK_ERRORS: Record<string, string> = {
-  'in-use': '이미 다른 회원에게 연결된 소셜 계정이에요.',
+  'in-use': '이미 다른 회원에게 연결된 외부 계정이에요.',
   'already-linked': '이미 연동된 서비스예요. 해제한 뒤 다시 연동해 주세요.',
-  admin: '관리자 계정은 소셜 계정을 연동할 수 없어요.',
+  admin: '관리자 계정은 외부 계정을 연동할 수 없어요.',
   unavailable: '연동을 마치지 못했어요. 다시 시도해 주세요.',
 }
 
@@ -69,7 +69,7 @@ export default function MePage() {
             <p className="text-lg font-bold">{me.nickname}</p>
             {me.email && <p className="text-xs text-muted">{me.email}</p>}
             <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {me.hasPassword && <span className="rounded-[4px] border border-line bg-glass-strong px-2 py-0.5 text-[11px] text-muted">이메일</span>}
+              {me.hasPassword && <span className="rounded-[4px] border border-line bg-glass-strong px-2 py-0.5 text-[11px] text-muted">전자우편</span>}
               {me.socialProviders.map((p) => <span key={p} className="rounded-[4px] border border-line bg-glass-strong px-2 py-0.5 text-[11px] text-muted">{providerLabel(p)} 연동</span>)}
               {isAdmin && <Badge tone="notice">관리자</Badge>}
             </div>
@@ -84,17 +84,17 @@ export default function MePage() {
 
         <Card className="py-3">
           <ul aria-label="활동" className="grid grid-cols-3 text-center">
-            <li><b className="block text-base text-text">{reviews.data?.totalElements ?? '-'}</b><span className="text-[11.5px] text-muted">리뷰</span></li>
+            <li><b className="block text-base text-text">{reviews.data?.totalElements ?? '-'}</b><span className="text-[11.5px] text-muted">후기</span></li>
             <li><b className="block text-base text-text">{menuSubmissions.data?.totalElements ?? '-'}</b><span className="text-[11.5px] text-muted">메뉴 제보</span></li>
             <li><b className="block text-base text-text">{storeReports.data?.totalElements ?? '-'}</b><span className="text-[11.5px] text-muted">가게 제보</span></li>
           </ul>
         </Card>
 
         <Card>
-          <h2 className="px-4 pt-3.5 pb-1.5 text-sm font-bold">내 리뷰</h2>
-          {reviews.isPending && <Spinner label="내 리뷰를 불러오는 중" />}
-          {reviews.isError && <div className="px-4 pb-4"><Alert>{getErrorMessage(reviews.error, '내 리뷰를 불러오지 못했어요.')}</Alert></div>}
-          {reviews.data?.content.length === 0 && <p className="px-4 pb-4 text-sm text-muted">아직 쓴 리뷰가 없어요.</p>}
+          <h2 className="px-4 pt-3.5 pb-1.5 text-sm font-bold">내 후기</h2>
+          {reviews.isPending && <Spinner label="내 후기를 불러오는 중" />}
+          {reviews.isError && <div className="px-4 pb-4"><Alert>{getErrorMessage(reviews.error, '내 후기를 불러오지 못했어요.')}</Alert></div>}
+          {reviews.data?.content.length === 0 && <p className="px-4 pb-4 text-sm text-muted">아직 쓴 후기가 없어요.</p>}
           {reviews.data?.content.map((r) => (
             <div key={r.id} className="border-t border-line px-4 py-3 first-of-type:border-t-0">
               <div className="flex items-center justify-between gap-2 text-sm">
@@ -116,10 +116,10 @@ export default function MePage() {
         </Card>
 
         <Card>
-          <h2 className="px-4 pt-3.5 pb-1.5 text-sm font-bold">내 글</h2>
-          {posts.isPending && <Spinner label="내 글을 불러오는 중" />}
-          {posts.isError && <div className="px-4 pb-4"><Alert>{getErrorMessage(posts.error, '내 글을 불러오지 못했어요.')}</Alert></div>}
-          {posts.data?.content.length === 0 && <p className="px-4 pb-4 text-sm text-muted">아직 쓴 글이 없어요.</p>}
+          <h2 className="px-4 pt-3.5 pb-1.5 text-sm font-bold">내 서신</h2>
+          {posts.isPending && <Spinner label="내 서신을 불러오는 중" />}
+          {posts.isError && <div className="px-4 pb-4"><Alert>{getErrorMessage(posts.error, '내 서신을 불러오지 못했어요.')}</Alert></div>}
+          {posts.data?.content.length === 0 && <p className="px-4 pb-4 text-sm text-muted">아직 쓴 서신이 없어요.</p>}
           {posts.data?.content.map((p) => (
             <Link key={p.id} to={`/board/${p.id}`} className="flex items-center justify-between border-t border-line px-4 py-3 text-sm first-of-type:border-t-0">
               <span className="truncate">{p.title}</span>
@@ -130,17 +130,17 @@ export default function MePage() {
         </Card>
 
         <Card>
-          <h2 className="px-4 pt-3.5 pb-1.5 text-sm font-bold">내 댓글</h2>
-          {comments.isPending && <Spinner label="내 댓글을 불러오는 중" />}
-          {comments.isError && <div className="px-4 pb-4"><Alert>{getErrorMessage(comments.error, '내 댓글을 불러오지 못했어요.')}</Alert></div>}
-          {comments.data?.content.length === 0 && <p className="px-4 pb-4 text-sm text-muted">아직 쓴 댓글이 없어요.</p>}
+          <h2 className="px-4 pt-3.5 pb-1.5 text-sm font-bold">내 답신</h2>
+          {comments.isPending && <Spinner label="내 답신을 불러오는 중" />}
+          {comments.isError && <div className="px-4 pb-4"><Alert>{getErrorMessage(comments.error, '내 답신을 불러오지 못했어요.')}</Alert></div>}
+          {comments.data?.content.length === 0 && <p className="px-4 pb-4 text-sm text-muted">아직 쓴 답신이 없어요.</p>}
           {comments.data?.content.map((comment) => (
             <div key={comment.id} className="border-t border-line px-4 py-3 text-sm first-of-type:border-t-0">
               <p className="whitespace-pre-wrap break-words">{comment.content}</p>
               <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-muted">
                 {comment.targetLabel !== null
                   ? <Link to={comment.targetType === 'POST' ? `/board/${comment.targetId}` : `/restaurants/${comment.restaurantId}`} className="truncate text-sky">
-                      {comment.targetLabel}{comment.targetType === 'REVIEW' ? ' 리뷰' : ''}
+                      {comment.targetLabel}{comment.targetType === 'REVIEW' ? ' 후기' : ''}
                     </Link>
                   : <span>원문을 볼 수 없어요.</span>}
                 <span className="shrink-0">{formatDay(comment.createdAt)}{comment.hidden && ' · 숨김'}</span>
@@ -152,11 +152,11 @@ export default function MePage() {
 
         <Card className="lg:col-start-1! lg:row-span-7 lg:row-start-1">
           {[
-            ['/me/profile', '닉네임·프로필 사진 바꾸기'],
+            ['/me/profile', '별명·대표 사진 바꾸기'],
             ...(me.hasPassword ? [['/me/password', '비밀번호 바꾸기']] : []),
-            ['/me/social', '소셜 계정 연동'],
+            ['/me/social', '외부 계정 연동'],
             ['/me/stores', '가게 검색'],
-            ['/me/menu-submissions', '메뉴 등록 신청 내역'],
+            ['/me/menu-submissions', '품목 등록 신청 내역'],
             ['/me/store-reports', '내 가게 제보'],
             ...(isAdmin ? [['/admin', '관리자 화면']] : []),
           ].map(([to, label]) => (
@@ -168,7 +168,7 @@ export default function MePage() {
             소등<span className="text-muted">›</span>
           </button>
           <Link to="/me/withdraw" className="flex justify-between border-t border-line px-4 py-3.5 text-sm text-bad">
-            회원 탈퇴<span className="text-muted">›</span>
+            소멸<span className="text-muted">›</span>
           </Link>
         </Card>
       </div>

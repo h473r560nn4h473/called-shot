@@ -91,7 +91,7 @@ class NotificationTest extends IntegrationTest {
 				.andExpect(jsonPath("$.content[0].targetType").value("POST"))
 				.andExpect(jsonPath("$.content[0].targetId").value(postId))
 				.andExpect(jsonPath("$.content[0].actor.nickname").value("앨리스"))
-				.andExpect(jsonPath("$.content[0].message").value("앨리스님이 회원님의 글에 댓글을 남겼어요."))
+				.andExpect(jsonPath("$.content[0].message").value("앨리스님이 회원님의 서신에 답신을 남겼어요."))
 				.andExpect(jsonPath("$.content[0].destination.type").value("POST"))
 				.andExpect(jsonPath("$.content[0].destination.id").value(postId))
 				.andExpect(jsonPath("$.content[0].read").value(false));
@@ -114,13 +114,13 @@ class NotificationTest extends IntegrationTest {
 				.andExpect(jsonPath("$.content.length()").value(2))
 				.andExpect(jsonPath("$.content[0].type").value("REPLY"))
 				.andExpect(jsonPath("$.content[0].actor.nickname").value("별지기"))
-				.andExpect(jsonPath("$.content[0].message").value("별지기님이 회원님의 댓글에 답글을 남겼어요."))
+				.andExpect(jsonPath("$.content[0].message").value("별지기님이 회원님의 답신에 답신을 남겼어요."))
 				.andExpect(jsonPath("$.content[1].type").value("REPLY"));
 		// 밥: 주인이 밥의 답글에 답해 언급됨
 		notificationsOf(bobToken)
 				.andExpect(jsonPath("$.content.length()").value(1))
 				.andExpect(jsonPath("$.content[0].type").value("MENTION"))
-				.andExpect(jsonPath("$.content[0].message").value("별지기님이 댓글에서 회원님을 언급했어요."));
+				.andExpect(jsonPath("$.content[0].message").value("별지기님이 답신에서 회원님을 언급했어요."));
 	}
 
 	@Test
@@ -273,12 +273,12 @@ class NotificationTest extends IntegrationTest {
 				.andExpect(jsonPath("$.content.length()").value(2))
 				.andExpect(jsonPath("$.content[0].type").value("REPORT_REJECTED"))
 				.andExpect(jsonPath("$.content[0].targetType").value("COMMENT"))
-				.andExpect(jsonPath("$.content[0].message").value("신고하신 댓글 검토 결과: 규정 위반이 아니었어요."))
+				.andExpect(jsonPath("$.content[0].message").value("신고하신 답신 검토 결과: 규정 위반이 아니었어요."))
 				// 댓글은 따로 보는 화면이 없어 댓글이 달린 글로 간다
 				.andExpect(jsonPath("$.content[0].destination.type").value("POST"))
 				.andExpect(jsonPath("$.content[0].destination.id").value(postId))
 				.andExpect(jsonPath("$.content[1].type").value("REPORT_RESOLVED"))
-				.andExpect(jsonPath("$.content[1].message").value("신고하신 글 검토 결과: 숨김 처리했어요."))
+				.andExpect(jsonPath("$.content[1].message").value("신고하신 서신 검토 결과: 숨김 처리했어요."))
 				// 숨긴 글은 신고한 사람이 볼 수 없으니 갈 곳이 없다
 				.andExpect(jsonPath("$.content[1].destination").doesNotExist());
 		notificationsOf(bobToken)

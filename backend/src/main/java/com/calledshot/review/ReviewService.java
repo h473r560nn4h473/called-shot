@@ -129,14 +129,14 @@ public class ReviewService {
 				.collect(Collectors.toMap(Image::getId, Function.identity()));
 		Set<Long> keepIds = new LinkedHashSet<>(request.keepPhotoIds());
 		if (!current.keySet().containsAll(keepIds)) {
-			throw new BusinessException(ErrorCode.INVALID_INPUT, "이 리뷰의 사진이 아닙니다.");
+			throw new BusinessException(ErrorCode.INVALID_INPUT, "이 후기의 사진이 아닙니다.");
 		}
 		List<MultipartFile> newPhotos = nonEmpty(photos);
 		checkPhotoCount(keepIds.size() + newPhotos.size());
 
 		boolean newReceipt = receipt != null && !receipt.isEmpty();
 		if (newReceipt && review.isApproved()) {
-			throw new BusinessException(ErrorCode.INVALID_INPUT, "승인된 리뷰의 영수증은 바꿀 수 없습니다.");
+			throw new BusinessException(ErrorCode.INVALID_INPUT, "승인된 후기의 영수증은 바꿀 수 없습니다.");
 		}
 		if (review.isRejected() && !newReceipt && review.getReceipt() == null) {
 			throw new BusinessException(ErrorCode.RECEIPT_REQUIRED);
