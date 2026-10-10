@@ -46,7 +46,7 @@ public interface RestaurantRepository extends JpaRepository<Restaurant, Long>, J
 	@Query("UPDATE Restaurant r SET r.hidden = :hidden, r.hiddenReason = :reason WHERE r.id = :id")
 	int setHidden(Long id, boolean hidden, String reason);
 
-	/** 가게 행을 잠그고 읽는다. 같은 가게에 대한 메뉴 신청 승인을 차례로 처리하는 데 쓴다. */
+	/** 가게 행을 잠그고 읽는다. 같은 가게에 대한 메뉴 신청 승인과 메뉴판 사진 내리기를 차례로 처리하는 데 쓴다. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT r FROM Restaurant r WHERE r.id = :id")
 	Optional<Restaurant> findByIdForUpdate(Long id);
