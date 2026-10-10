@@ -28,6 +28,25 @@ function UnlitDipper() {
   )
 }
 
+/** 성좌: 금색 네 갈래 별 */
+function SparkleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="#ffd77a" aria-hidden="true">
+      <path d="M12 2c.5 4.6 2.4 6.5 7 7-4.6.5-6.5 2.4-7 7-.5-4.6-2.4-6.5-7-7 4.6-.5 6.5-2.4 7-7Z" />
+      <circle cx="19" cy="18.5" r="1.3" opacity=".7" />
+    </svg>
+  )
+}
+
+/** 소등: 초승달 */
+function MoonIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0 text-[#b9b2e8]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />
+    </svg>
+  )
+}
+
 /**
  * 탭 줄의 성좌 자리. 점등하지 않았으면 꺼진 별자리를 눌러 점등 화면으로 가고
  * 점등했으면 프로필 사진·닉네임을 눌러 성좌·소등 메뉴를 연다(휴대폰은 위로 열리고 넓은 화면은 아래로 열린다).
@@ -67,7 +86,7 @@ export default function AccountMenu() {
     )
   }
 
-  const item = 'block w-full px-4 py-2.5 text-left text-sm text-text hover:bg-glass-strong focus-visible:bg-glass-strong'
+  const item = 'flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-text hover:bg-glass-strong focus-visible:bg-glass-strong'
   return (
     <div ref={box} className="relative flex lg:h-full">
       <button ref={trigger} type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}
@@ -81,8 +100,10 @@ export default function AccountMenu() {
         <div role="menu" aria-label="내 메뉴"
              className="absolute right-2 bottom-full mb-2 w-36 overflow-hidden rounded-md border border-line bg-[#0e0b20] py-1 shadow-[0_8px_24px_rgba(0,0,0,.5)]
                         lg:top-full lg:right-0 lg:bottom-auto lg:mt-1 lg:mb-0">
-          <Link role="menuitem" to="/me" onClick={() => setOpen(false)} className={item}>성좌</Link>
-          <button role="menuitem" type="button" onClick={() => { setOpen(false); void logout() }} className={item}>소등</button>
+          <Link role="menuitem" to="/me" onClick={() => setOpen(false)} className={item}><SparkleIcon />성좌</Link>
+          <button role="menuitem" type="button" onClick={() => { setOpen(false); void logout() }} className={item}>
+            <MoonIcon />소등
+          </button>
         </div>
       )}
     </div>
