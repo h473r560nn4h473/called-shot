@@ -200,7 +200,7 @@ export function MenuSubmissionsPage() {
       <PageHeader title="품목 등록 신청" back />
       <div className="narrow space-y-3 px-3.5 pb-6">
         {list.isPending && <Spinner />}
-        {list.data?.content.length === 0 && <p className="py-10 text-center text-sm text-muted">신청한 메뉴가 없어요.</p>}
+        {list.data?.content.length === 0 && <p className="py-10 text-center text-sm text-muted">신청한 품목이 없어요.</p>}
         {list.data?.content.map((s) => (
           <Card key={s.id} className="p-4">
             <div className="flex items-center justify-between text-sm font-bold">{s.restaurantName}<StatusPill status={s.status} /></div>

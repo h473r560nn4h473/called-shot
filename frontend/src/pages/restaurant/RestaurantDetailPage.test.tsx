@@ -28,7 +28,7 @@ test('가게 정보와 메뉴판, 별점, 공개 후기를 보여 준다', async
   renderRoute('/restaurants/7')
 
   expect(await screen.findByRole('heading', { name: '별 국밥' })).toBeInTheDocument()
-  const board = screen.getByRole('region', { name: '메뉴판' })
+  const board = screen.getByRole('region', { name: '차림표' })
   expect(within(board).getByText('순대국밥')).toBeInTheDocument()
   expect(within(board).getByText('9,000')).toBeInTheDocument()
   expect(screen.getByText(/4\.3/)).toBeInTheDocument()
@@ -54,7 +54,7 @@ test('편의점은 메뉴판에 흔한 상품 종류를 보여 주고 품목 등
   vi.mocked(fetchRestaurant).mockResolvedValue(restaurant({ foodGroup: 'CONVENIENCE', category: '소매 › 종합 소매 › 편의점', menus: [] }))
   renderRoute('/restaurants/7')
 
-  const board = await screen.findByRole('region', { name: '메뉴판' })
+  const board = await screen.findByRole('region', { name: '차림표' })
   expect(within(board).getAllByRole('listitem')).toHaveLength(7)
   expect(within(board).getByText('삼각김밥')).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: /품목 등록 신청/ })).not.toBeInTheDocument()
@@ -64,7 +64,7 @@ test('메뉴가 없는 가게면 품목 등록 신청으로 안내한다', async
   vi.mocked(fetchRestaurant).mockResolvedValue(restaurant({ menus: [] }))
   renderRoute('/restaurants/7')
 
-  expect(await screen.findByText('아직 등록된 메뉴가 없어요.')).toBeInTheDocument()
+  expect(await screen.findByText('아직 등록된 품목이 없어요.')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /품목 등록 신청/ })).toHaveAttribute('href', '/restaurants/7/menu-submission')
 })
 
@@ -141,7 +141,7 @@ test('넓은 화면에서도 목록 칸 없이 가게 상세 한 칸만 보여 �
 test('메뉴 행마다 ✦ 가 있고 대표 메뉴만 밝으며 가격은 금색이다', async () => {
   renderRoute('/restaurants/7')
 
-  const board = await screen.findByRole('region', { name: '메뉴판' })
+  const board = await screen.findByRole('region', { name: '차림표' })
   const stars = within(board).getAllByText('✦')
   expect(stars).toHaveLength(2)
   expect(stars[0]).not.toHaveClass('text-[#8c84c4]')

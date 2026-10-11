@@ -26,7 +26,7 @@ public record ReviewRequest(
 		@NotNull(message = "방문일을 입력해 주세요.")
 		LocalDate visitDate,
 
-		@Size(max = 10, message = "먹은 메뉴는 10개까지 고를 수 있습니다.")
+		@Size(max = 10, message = "먹은 품목은 10개까지 고를 수 있습니다.")
 		List<@NotNull Long> menuIds,
 
 		@Size(max = 5, message = "사진은 5장까지 올릴 수 있습니다.")
