@@ -13,7 +13,7 @@ import { SOCIAL_PROVIDERS } from '@/lib/validation'
 const SOCIAL_ERRORS: Record<string, string> = {
   suspended: '이용이 정지된 계정이에요.',
   admin: '관리자 계정은 전자우편으로 점등해 주세요.',
-  social: '외부 점등을 마치지 못했어요. 다시 시도해 주세요.',
+  social: '외부 점등을 마치지 못했어요. 광고 차단 확장을 쓰고 있다면 끄고 다시 시도해 주세요.',
 }
 
 const SOCIAL_STYLE: Record<string, string> = {
