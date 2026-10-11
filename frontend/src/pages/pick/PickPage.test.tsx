@@ -326,7 +326,7 @@ test('priceRulesUnchanged', async () => {
       restaurant: { ...SOUP.restaurant, name: '별빛 편의점', foodGroup: 'CONVENIENCE', category: '소매 › 종합 소매 › 편의점' },
       menu: { id: null, name: '삼각김밥', price: null, isDefault: true },
     })
-    .mockResolvedValueOnce({ ...SOUP, menu: { id: null, name: '물', price: null, isDefault: true } })
+    .mockResolvedValueOnce({ ...SOUP, menu: null })
     .mockResolvedValueOnce({ ...SOUP, menu: { id: 4, name: '공깃밥', price: null, isDefault: false } })
   fakeClock()
   renderRoute('/')
@@ -338,9 +338,10 @@ test('priceRulesUnchanged', async () => {
   await wait(CLOSE_MS)
 
   await roll()
-  expect(screen.getByText('물')).toBeInTheDocument()
-  expect(screen.getByText('0원')).toBeInTheDocument()
-  expect(revelation()).toHaveTextContent('별 국밥, 물 0원')
+  // 메뉴가 없는 가게: 가게 이름을 크게 띄우고 별자리에 품목 제보 단추가 더해진다
+  expect(screen.getByText('품목 미등록')).toBeInTheDocument()
+  expect(revelation()).toHaveTextContent('별 국밥, 품목 미등록')
+  expect(screen.getByRole('link', { name: '품목 제보' })).toHaveAttribute('href', `/restaurants/${SOUP.restaurant.id}/menu-submission`)
   fireEvent.keyDown(document.body, { key: 'Escape' })
   await wait(CLOSE_MS)
 

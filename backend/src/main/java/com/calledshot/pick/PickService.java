@@ -33,7 +33,7 @@ public class PickService {
 	private final PickLogRepository pickLogRepository;
 	private final RandomGenerator randomGenerator;
 
-	/** 메뉴가 없는 가게면 "물"을 메뉴로 주고 편의점이면 흔한 상품 종류 하나를 준다. */
+	/** 편의점이면 흔한 상품 종류 하나를 메뉴로 주고 메뉴가 등록되지 않은 가게면 메뉴 없이(null) 준다. */
 	@Transactional
 	public PickResponse pick(PickRequest request, Long userId) {
 		GeoPoint user = new GeoPoint(request.lat(), request.lng());
@@ -54,7 +54,7 @@ public class PickService {
 			List<Menu> menus = menuRepository.findByRestaurantIdAndHiddenFalseAndDeletedAtIsNullOrderByIdAsc(
 					chosen.getId());
 			Menu chosenMenu = menus.isEmpty() ? null : menus.get(randomGenerator.nextInt(menus.size()));
-			menu = chosenMenu == null ? PickResponse.MenuItem.water() : PickResponse.MenuItem.from(chosenMenu);
+			menu = chosenMenu == null ? null : PickResponse.MenuItem.from(chosenMenu);
 			menuId = chosenMenu == null ? null : chosenMenu.getId();
 		}
 		pickLogRepository.save(PickLog.of(chosen.getId(), menuId, userId, radius));

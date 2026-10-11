@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.lessThanOrEqualTo;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -65,15 +66,13 @@ class PickControllerTest extends IntegrationTest {
 	}
 
 	@Test
-	void menuIsWaterWhenNoMenus() throws Exception {
+	void menuIsEmptyWhenNoMenus() throws Exception {
 		insertRestaurant("3002", "메뉴 없는 집", "음식 › 한식 › 백반/한정식", 37.5665, USER_LNG);
 
 		pick("500")
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.menu.name").value("물"))
-				.andExpect(jsonPath("$.menu.id").isEmpty())
-				.andExpect(jsonPath("$.menu.price").isEmpty())
-				.andExpect(jsonPath("$.menu.isDefault").value(true));
+				.andExpect(jsonPath("$.restaurant.name").value("메뉴 없는 집"))
+				.andExpect(jsonPath("$.menu").value(nullValue()));
 	}
 
 	@Test

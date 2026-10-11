@@ -39,10 +39,13 @@ const NIGHT_SKY = [
   'var(--color-night)',
 ].join(', ')
 
-/** 편의점은 상품 종류만 알려 주므로 가격을 비워 둔다. 메뉴가 없는 가게의 물은 0원이다. */
+/** 메뉴가 등록되지 않은 가게는 메뉴 자리에 가게 이름을 크게 띄우고 별자리에 품목 제보 별을 더한다. */
+const NO_MENU = '품목 미등록'
+
+/** 편의점은 상품 종류만 알려 주므로 가격을 비워 둔다. */
 function priceText({ restaurant, menu }: PickResult) {
+  if (!menu) return NO_MENU
   if (restaurant.foodGroup === 'CONVENIENCE') return '-'
-  if (menu.isDefault) return '0원'
   return menu.price === null ? '가격 모름' : formatPrice(menu.price)
 }
 
@@ -136,7 +139,9 @@ export default function PickPage() {
   const placeLabel = place.status === 'ready' ? place.place.label : place.status === 'locating' ? '위치 확인 중…' : '아직 정하지 않았어요'
   const price = result && priceText(result)
   // 편의점처럼 가격이 "-"면 읽지 않는다
-  const srText = result ? `${result.restaurant.name}, ${result.menu.name}${price === '-' ? '' : ` ${price}`}` : ''
+  const srText = !result ? ''
+    : !result.menu ? `${result.restaurant.name}, ${NO_MENU}`
+    : `${result.restaurant.name}, ${result.menu.name}${price === '-' ? '' : ` ${price}`}`
 
   return (
     // 넓은 화면에서는 투명한 위쪽 메뉴 줄 아래까지 밤하늘을 끌어올린다.
@@ -173,7 +178,8 @@ export default function PickPage() {
           inHole={empty && !reducedMotion && <HoleGlitch ballSize={ballSize} />}
         >
           {result && (
-            <HoleAnswer holeRadius={(ballSize / 2) * CAP_RATIO} menu={result.menu.name} price={price ?? ''} store={result.restaurant.name} srText={srText} />
+            <HoleAnswer holeRadius={(ballSize / 2) * CAP_RATIO} menu={result.menu?.name ?? result.restaurant.name} price={price ?? ''}
+                        store={result.menu ? result.restaurant.name : ''} srText={srText} />
           )}
           {rare && <HoleScramble frozen={reducedMotion} />}
         </OracleBall>
@@ -192,6 +198,7 @@ export default function PickPage() {
             <ResultConstellation
               show={result !== undefined}
               storeHref={result ? `/restaurants/${result.restaurant.id}` : '#'}
+              reportHref={result && !result.menu ? `/restaurants/${result.restaurant.id}/menu-submission` : undefined}
               kakaoHref={result ? kakaoMapLink(result.restaurant.name, result.restaurant.lat, result.restaurant.lng) : 'https://map.kakao.com'}
               ballSize={ballSize}
               reducedMotion={reducedMotion}
@@ -200,8 +207,9 @@ export default function PickPage() {
         </div>
       </div>
 
-      {/* 범위 요약 줄 자리: 오류 문구도 여기에 둔다. 굴리기가 끝나 문이 움직이기 시작하면 문이 다시 다 닫힐 때까지 요약 줄을 숨긴다. */}
-      <div className="relative z-10 px-4 text-center">
+      {/* 범위 요약 줄 자리: 오류 문구도 여기에 둔다. 굴리기가 끝나 문이 움직이기 시작하면 문이 다시 다 닫힐 때까지 요약 줄을 숨긴다.
+          줄의 빈 자리가 아래 별자리(품목 제보 별)를 가리지 않게 단추만 눌리게 한다. */}
+      <div className="pointer-events-none relative z-10 px-4 text-center">
         {error && <p role="alert" className="mx-auto mb-2.5 max-w-[300px] text-sm text-bad">{error}</p>}
         <button
           type="button"
@@ -210,7 +218,7 @@ export default function PickPage() {
             setSheetOpen(true)
             setPicking(place.status === 'needAddress')
           }}
-          className="mx-auto block w-fit max-w-full rounded-md border-[1.5px] border-[rgba(200,190,255,.4)] bg-white/[.06] px-3.5 py-2 text-[13px] whitespace-nowrap text-[#e7e3ff]"
+          className="pointer-events-auto mx-auto block w-fit max-w-full rounded-md border-[1.5px] border-[rgba(200,190,255,.4)] bg-white/[.06] px-3.5 py-2 text-[13px] whitespace-nowrap text-[#e7e3ff]"
           style={{ transition: 'opacity .3s, visibility .3s', ...(ball !== 'idle' && !doorShut ? { opacity: 0, visibility: 'hidden' } : {}) }}
         >
           {/* 기준 위치는 범위 창 맨 위에서만 보이고 바꾼다 */}

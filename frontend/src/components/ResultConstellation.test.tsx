@@ -35,9 +35,9 @@ describe('ResultConstellation', () => {
   it('ballSizeShiftsDown', () => {
     const { rerender } = render(<ResultConstellation show storeHref="/a" kakaoHref="/b" />)
     const box = screen.getByTestId('result-constellation')
-    expect(box.style.marginTop).toBe('0px')
+    expect(box.style.marginTop).toBe('14px')
     rerender(<ResultConstellation show storeHref="/a" kakaoHref="/b" ballSize={340} />)
-    expect(box.style.marginTop).toBe('51px')
+    expect(box.style.marginTop).toBe('65px')
   })
 
   it('delaysOnlyWhenShownAndHidesAtOnce', () => {
