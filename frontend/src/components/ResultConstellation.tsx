@@ -6,6 +6,8 @@ interface Props {
   show: boolean
   storeHref: string
   kakaoHref: string
+  /** 있으면(메뉴가 등록되지 않은 가게) 북극성에서 두 번째 별이 "품목 제보" 단추가 된다 */
+  reportHref?: string
   /** 공 지름. 넓은 화면(340)이면 공이 커진 만큼 판을 아래로 내려 간격을 지킨다 */
   ballSize?: 238 | 340
   /** 움직임 줄이기 설정이면 선·별·링크를 움직임 없이 한꺼번에 보인다 */
@@ -13,6 +15,7 @@ interface Props {
 }
 
 const { stars, path, main, kakao } = LITTLE_DIPPER
+const REPORT = 'e'
 
 // 선을 긋기 시작하는 때와 선 사이 간격(초)
 const START = 0.45
@@ -32,10 +35,10 @@ function starDelay(key: string) {
 }
 
 /**
- * 공 아래 작은곰자리. 폭 320px·높이 300px 판이며 판은 공(화면) 가운데에 가로로 맞추고 위쪽은 공 중심 높이에 둔다.
- * 북극성이 "가게 보기"(같은 탭에서 가게 화면으로)이고 코카브가 "카카오맵"(새 탭).
+ * 공 아래 작은곰자리. 폭 320px·높이 300px 판이며 판은 공(화면) 가운데에 가로로 맞추고 위쪽은 공 중심보다 14px 아래에 둔다.
+ * 북극성이 "가게 보기"(같은 탭에서 가게 화면으로)이고 코카브가 "카카오맵"(새 탭)이다. 메뉴가 없으면 북극성에서 두 번째 별이 "품목 제보".
  */
-export default function ResultConstellation({ show, storeHref, kakaoHref, ballSize = 238, reducedMotion = false }: Props) {
+export default function ResultConstellation({ show, storeHref, kakaoHref, reportHref, ballSize = 238, reducedMotion = false }: Props) {
   // 움직임 없이 바로 보일지
   const still = show && reducedMotion
   const lines = path.map((p, i) => {
@@ -52,7 +55,7 @@ export default function ResultConstellation({ show, storeHref, kakaoHref, ballSi
 
   return (
     <div data-testid="result-constellation" className="pointer-events-none absolute left-[calc(50%-160px)] top-1/2 z-[5] h-[300px] w-[320px]"
-      style={{ marginTop: ballSize / 2 - 119 }}
+      style={{ marginTop: ballSize / 2 - 105 }}
     >
       <svg viewBox="0 0 320 300" aria-hidden="true" className="absolute left-0 top-0 h-[300px] w-[320px] overflow-visible">
         {lines.map((l) => (
@@ -76,6 +79,7 @@ export default function ResultConstellation({ show, storeHref, kakaoHref, ballSi
         {order.map((k) => {
           const [x, y, size] = stars[k]
           const big = k === main || k === kakao
+          const report = k === REPORT && reportHref !== undefined
           const style = {
             opacity: still ? 1 : 0,
             transformBox: 'fill-box',
@@ -90,6 +94,13 @@ export default function ResultConstellation({ show, storeHref, kakaoHref, ballSi
                   <circle cx={x} cy={y} r={k === main ? 13 : 9} fill={k === main ? 'rgba(255,215,122,.16)' : 'rgba(200,190,255,.14)'} />
                   <g transform={`translate(${x} ${y}) scale(${k === main ? 1.15 : 0.7})`}>
                     <path d={SPIKE} fill={k === main ? '#ffe39a' : '#e6e0ff'} />
+                  </g>
+                </>
+              ) : report ? (
+                <>
+                  <circle cx={x} cy={y} r={8} fill="rgba(140,210,255,.16)" />
+                  <g transform={`translate(${x} ${y}) scale(.6)`}>
+                    <path d={SPIKE} fill="#bfe6ff" />
                   </g>
                 </>
               ) : (
@@ -117,6 +128,17 @@ export default function ResultConstellation({ show, storeHref, kakaoHref, ballSi
       >
         카카오맵
       </a>
+      {reportHref !== undefined && (
+        // 아래 여백을 별 아래까지 늘려 별을 눌러도 이 링크가 눌리게 한다(글자 자리는 그대로)
+        <Link
+          to={reportHref}
+          inert={!show}
+          className={`${linkBase} ${linkState} -translate-x-1/2 -translate-y-full text-[12px] font-normal !text-[#bfe6ff] active:!text-[#ffe39a]`}
+          style={{ left: stars[REPORT][0], top: stars[REPORT][1] + 10, padding: '8px 10px 22px', ...linkDelay('0.80s') }}
+        >
+          품목 제보
+        </Link>
+      )}
     </div>
   )
 }

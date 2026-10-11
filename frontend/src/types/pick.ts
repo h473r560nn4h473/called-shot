@@ -8,8 +8,8 @@ export type FoodGroup =
 
 export type PickResult = {
   restaurant: { id: number; name: string; foodGroup: FoodGroup; category: string; lat: number; lng: number }
-  /** 메뉴가 없는 가게면 기본 메뉴(물)가 오고 편의점이면 흔한 상품 종류가 온다(둘 다 가격 없음이며 isDefault=true). */
-  menu: { id: number | null; name: string; price: number | null; isDefault: boolean }
+  /** 편의점이면 흔한 상품 종류(가격 없음이며 isDefault=true)이고 메뉴가 등록되지 않은 가게면 null 이다. */
+  menu: { id: number | null; name: string; price: number | null; isDefault: boolean } | null
   distanceM: number
 }
 
