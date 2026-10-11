@@ -97,3 +97,41 @@ test('비밀번호 확인이 다르면 보내기 전에 알려 준다', async ()
   expect(await screen.findByText('비밀번호가 서로 달라요.')).toBeInTheDocument()
   expect(signup).not.toHaveBeenCalled()
 })
+
+test('비밀번호 확인은 칸을 벗어날 때 처음 알려 주고, 고치면 바로 사라진다', async () => {
+  renderRoute('/signup')
+  await userEvent.type(screen.getByLabelText('전자우편'), 'me@calledshot.test')
+  await userEvent.click(screen.getByRole('button', { name: '인증코드 받기' }))
+  await userEvent.type(await screen.findByLabelText('인증코드'), '123456')
+  await userEvent.click(screen.getByRole('button', { name: '확인' }))
+
+  await userEvent.type(await screen.findByLabelText('비밀번호'), 'password1')
+  const confirm = screen.getByLabelText('비밀번호 확인')
+  await userEvent.type(confirm, 'password')
+  // 치는 동안에는 조용하다
+  expect(screen.queryByText('비밀번호가 서로 달라요.')).not.toBeInTheDocument()
+
+  await userEvent.tab()
+  expect(screen.getByText('비밀번호가 서로 달라요.')).toBeInTheDocument()
+
+  await userEvent.type(confirm, '1')
+  expect(screen.queryByText('비밀번호가 서로 달라요.')).not.toBeInTheDocument()
+  expect(signup).not.toHaveBeenCalled()
+})
+
+test('비밀번호 규칙도 칸을 벗어날 때 알려 주고, 빈 칸을 지나치기만 하면 알리지 않는다', async () => {
+  renderRoute('/signup')
+  await userEvent.type(screen.getByLabelText('전자우편'), 'me@calledshot.test')
+  await userEvent.click(screen.getByRole('button', { name: '인증코드 받기' }))
+  await userEvent.type(await screen.findByLabelText('인증코드'), '123456')
+  await userEvent.click(screen.getByRole('button', { name: '확인' }))
+
+  const password = await screen.findByLabelText('비밀번호')
+  await userEvent.click(password)
+  await userEvent.tab()
+  expect(password).not.toHaveAttribute('aria-invalid')
+
+  await userEvent.type(password, 'short')
+  await userEvent.tab()
+  expect(password).toHaveAttribute('aria-invalid', 'true')
+})
