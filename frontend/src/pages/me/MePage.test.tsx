@@ -83,7 +83,7 @@ test('내 후기와 내 서신을 각각 다음 쪽으로 넘기고 이전 후�
     ...page([review({ id: number ? 51 : 60, restaurantName: number ? '예전 후기 가게' : '최근 후기 가게', status: 'REJECTED' })]),
     page: number, size: 5, totalElements: 6, totalPages: 2,
   }))
-  const post: PostSummary = { id: 1, type: 'GENERAL', pinned: false, title: '최근 서신', author: { id: 1, nickname: '별지기', profileImageUrl: null }, viewCount: 0, upCount: 0, downCount: 0, commentCount: 0, hidden: false, createdAt: '2026-10-02T12:00:00' }
+  const post: PostSummary = { id: 1, type: 'GENERAL', pinned: false, title: '최근 서신', author: { id: 1, nickname: '별지기', profileImageUrl: null }, viewCount: 0, upCount: 0, downCount: 0, commentCount: 0, hidden: false, hasImage: false, createdAt: '2026-10-02T12:00:00' }
   vi.mocked(myPosts).mockImplementation(async (number = 0) => ({
     ...page([{ ...post, id: number ? 2 : 1, title: number ? '예전 서신' : '최근 서신' }]),
     page: number, size: 5, totalElements: 6, totalPages: 2,

@@ -3,6 +3,7 @@ package com.calledshot.post;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -89,6 +90,17 @@ class PostImageTest extends IntegrationTest {
 				.andExpect(jsonPath("$.url").value(startsWith("/uploads/post/")));
 
 		assertThat(jdbc.queryForObject("SELECT target_id FROM image WHERE purpose = 'POST'", Long.class)).isNull();
+	}
+
+	@Test
+	void listTellsWhichPostsHaveImages() throws Exception {
+		written(meToken, html(upload(meToken)));
+		written(meToken, html());
+
+		mockMvc.perform(get("/api/posts"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.posts.content[0].hasImage").value(false))
+				.andExpect(jsonPath("$.posts.content[1].hasImage").value(true));
 	}
 
 	@Test

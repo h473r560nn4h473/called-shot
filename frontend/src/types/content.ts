@@ -44,6 +44,8 @@ export type PostSummary = {
   downCount: number
   commentCount: number
   hidden: boolean
+  /** 본문에 사진이 있는지 */
+  hasImage: boolean
   createdAt: string
 }
 
