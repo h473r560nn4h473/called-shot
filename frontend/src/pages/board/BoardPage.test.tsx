@@ -13,7 +13,7 @@ vi.mock('@/api/notification')
 
 const post = (over: Partial<PostSummary>): PostSummary => ({
   id: 1, type: 'GENERAL', pinned: false, title: '회사 앞 국밥집 후기', author: { id: 2, nickname: '파도타기', profileImageUrl: null },
-  viewCount: 10, upCount: 5, downCount: 0, commentCount: 8, hidden: false, createdAt: '2026-10-03T12:00:00', ...over,
+  viewCount: 10, upCount: 5, downCount: 0, commentCount: 8, hidden: false, hasImage: false, createdAt: '2026-10-03T12:00:00', ...over,
 })
 
 beforeEach(() => {
@@ -78,4 +78,17 @@ test('noticeBadgeAndWriteButton: 공지는 금색 배지로, 서신 쓰기는 �
   expect(write).toHaveAttribute('aria-label', '서신 쓰기')
   expect(write).toHaveAttribute('href', '/board/new')
   expect(write).toHaveClass('rounded-full', 'fixed')
+})
+
+test('본문에 사진이 있는 서신만 사진 표시에 불이 켜진다', async () => {
+  vi.mocked(listPosts).mockResolvedValue({
+    pinned: [],
+    posts: page([post({ id: 1, title: '사진 있는 서신', hasImage: true }), post({ id: 2, title: '글만 있는 서신' })]),
+  })
+  renderRoute('/board')
+
+  const withImage = await screen.findByRole('link', { name: /사진 있는 서신/ })
+  expect(within(withImage).getByRole('img', { name: '사진 있음' })).toBeInTheDocument()
+  const textOnly = screen.getByRole('link', { name: /글만 있는 서신/ })
+  expect(within(textOnly).queryByRole('img', { name: '사진 있음' })).not.toBeInTheDocument()
 })

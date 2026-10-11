@@ -6,6 +6,7 @@ import { listPosts } from '@/api/post'
 import PageHeader from '@/components/PageHeader'
 import Pager from '@/components/Pager'
 import { Alert, Badge, Button, Card, Spinner } from '@/components/ui'
+import { VoteStar } from '@/components/VoteButtons'
 import { formatDay } from '@/lib/format'
 import type { PostSearchField, PostSummary } from '@/types/content'
 
@@ -89,6 +90,19 @@ function SearchForm({ q, field, onSearch }: { q: string; field: PostSearchField;
   )
 }
 
+/** 본문에 사진이 있으면 불이 켜지고(하늘색 빛) 없으면 어둡게 자리만 지킨다 */
+function ImageMark({ lit }: { lit: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" role={lit ? 'img' : undefined} aria-label={lit ? '사진 있음' : undefined} aria-hidden={lit ? undefined : true}
+         className={`h-4 w-4 shrink-0 ${lit ? 'text-[#bfe6ff] drop-shadow-[0_0_4px_rgba(140,210,255,.8)]' : 'text-white/15'}`}
+         fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+      <rect x="3.5" y="5" width="17" height="14" rx="2" />
+      <path d="M3.5 16l5-4.5 4 3.5 3-2.5 5 4" />
+      <circle cx="15.5" cy="9.5" r="1.4" />
+    </svg>
+  )
+}
+
 /** 글 한 줄. 휴대폰 폭에서는 두 줄로 놓고 넓은 화면에서는 제목·글쓴이·추천·날짜 열로 놓는다. */
 function PostRow({ post }: { post: PostSummary }) {
   const notice = post.type === 'NOTICE'
@@ -97,6 +111,7 @@ function PostRow({ post }: { post: PostSummary }) {
       <Link to={`/board/${post.id}`}
             className="block px-4 py-3 text-sm text-text lg:grid lg:grid-cols-[1fr_110px_70px_80px] lg:items-center lg:gap-2">
         <span className="flex min-w-0 items-center gap-1.5">
+          <ImageMark lit={post.hasImage} />
           {notice && <Badge tone="notice" className="shrink-0">공지</Badge>}
           <span className={`truncate ${notice ? 'font-bold' : ''}`}>{post.title}</span>
           {post.commentCount > 0 && (
@@ -105,7 +120,7 @@ function PostRow({ post }: { post: PostSummary }) {
         </span>
         <span className="mt-1 flex gap-2 text-xs text-muted lg:contents">
           <span className="truncate lg:text-right">{post.author.nickname}</span>
-          <span className="lg:text-right"><span aria-hidden="true">👍 </span>{post.upCount}</span>
+          <span className="flex items-center gap-1 lg:justify-end"><VoteStar bright className="h-3 w-3" />{post.upCount}</span>
           <span className="lg:text-right">{formatDay(post.createdAt)}</span>
         </span>
       </Link>
