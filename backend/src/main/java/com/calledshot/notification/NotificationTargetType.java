@@ -5,7 +5,7 @@ public enum NotificationTargetType {
 	REVIEW("후기"),
 	POST("서신"),
 	COMMENT("답신"),
-	MENU("메뉴"),
+	MENU("품목"),
 	MENU_SUBMISSION("품목 등록 신청"),
 	STORE_REPORT("가게 제보"),
 	ACCOUNT("계정");

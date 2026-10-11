@@ -137,7 +137,7 @@ function ReviewForm({ title, restaurant, review }: { title: string; restaurant: 
 
         {restaurant.menus.length > 0 && (
           <Card className="p-3.5">
-            <p className="mb-1.5 text-xs font-bold text-muted">먹은 메뉴 (최대 {MAX_MENUS}개)</p>
+            <p className="mb-1.5 text-xs font-bold text-muted">먹은 품목 (최대 {MAX_MENUS}개)</p>
             <div className="flex flex-wrap gap-1.5">
               {restaurant.menus.map((m) => (
                 <button key={m.id} type="button" aria-pressed={menuIds.includes(m.id)} onClick={() => toggleMenu(m.id)}

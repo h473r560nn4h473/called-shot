@@ -53,7 +53,7 @@ export default function RestaurantDetailPage() {
           {r.foodGroup !== 'CONVENIENCE' && (
             <Link to={`/restaurants/${r.id}/menu-submission`}
                   className="mt-2.5 block rounded-md border-[1.5px] border-dashed border-[rgba(190,170,255,.45)] py-2.5 text-center text-[13px] font-bold text-sky">
-              + 품목 등록 신청 (메뉴판 사진 첨부)
+              + 품목 등록 신청 (차림표 사진 첨부)
             </Link>
           )}
         </div>
@@ -120,9 +120,9 @@ function PlaceCard({ r, from }: { r: RestaurantDetail; from: Place | null }) {
 /** 메뉴판. 가격은 점선으로 잇는다. 편의점은 흔한 상품 종류만 적는다. */
 function MenuBoard({ r }: { r: RestaurantDetail }) {
   return (
-    <section aria-label="메뉴판">
+    <section aria-label="차림표">
       <h2 className="mb-2 ml-0.5 flex items-baseline gap-1.5 text-sm font-bold">
-        메뉴판 <span aria-hidden="true" className="font-logo text-[11px] tracking-[1.5px] text-muted">MENU</span>
+        차림표 <span aria-hidden="true" className="font-logo text-[11px] tracking-[1.5px] text-muted">MENU</span>
       </h2>
       <div className="rounded-md border border-line bg-glass px-3.5 py-2">
         {r.foodGroup === 'CONVENIENCE' ? (
@@ -132,7 +132,7 @@ function MenuBoard({ r }: { r: RestaurantDetail }) {
             ))}
           </ul>
         ) : r.menus.length === 0 ? (
-          <p className="py-2 text-center text-sm text-muted">아직 등록된 메뉴가 없어요.</p>
+          <p className="py-2 text-center text-sm text-muted">아직 등록된 품목이 없어요.</p>
         ) : (
           <ul>
             {r.menus.map((m, i) => (
@@ -148,7 +148,7 @@ function MenuBoard({ r }: { r: RestaurantDetail }) {
         )}
         {r.menuBoardPhotoUrl && (
           <div className="mt-1.5 flex justify-end border-t border-dashed border-line pt-2 text-xs">
-            <a href={r.menuBoardPhotoUrl} target="_blank" rel="noreferrer" className="font-bold text-sky">메뉴판 사진 보기 ›</a>
+            <a href={r.menuBoardPhotoUrl} target="_blank" rel="noreferrer" className="font-bold text-sky">차림표 사진 보기 ›</a>
           </div>
         )}
       </div>

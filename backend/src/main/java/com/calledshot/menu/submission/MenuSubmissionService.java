@@ -115,7 +115,7 @@ public class MenuSubmissionService {
 				.toList();
 		for (MenuDraft draft : drafts) {
 			if (!keys.add(MenuNames.key(draft.name()))) {
-				throw new BusinessException(ErrorCode.INVALID_INPUT, "같은 메뉴가 두 번 들어 있습니다: " + draft.name());
+				throw new BusinessException(ErrorCode.INVALID_INPUT, "같은 품목이 두 번 들어 있습니다: " + draft.name());
 			}
 		}
 		return drafts;

@@ -26,11 +26,11 @@ test('메뉴판 사진과 메뉴 목록(가격은 비워도 됨)을 신청한다
   vi.mocked(submitMenus).mockResolvedValue({ id: 1, restaurantId: 7, restaurantName: '별 국밥', photoUrl: null, status: 'PENDING', rejectReason: null, items: [], createdAt: '' })
   renderRoute('/restaurants/7/menu-submission')
 
-  await userEvent.upload(await screen.findByLabelText('메뉴판 사진'), photo)
-  await userEvent.type(screen.getByLabelText('메뉴 이름 1'), '순대국밥')
+  await userEvent.upload(await screen.findByLabelText('차림표 사진'), photo)
+  await userEvent.type(screen.getByLabelText('품목 이름 1'), '순대국밥')
   await userEvent.type(screen.getByLabelText('가격 1'), '9000')
-  await userEvent.click(screen.getByRole('button', { name: '메뉴 추가' }))
-  await userEvent.type(screen.getByLabelText('메뉴 이름 2'), '공깃밥')
+  await userEvent.click(screen.getByRole('button', { name: '품목 추가' }))
+  await userEvent.type(screen.getByLabelText('품목 이름 2'), '공깃밥')
   await userEvent.click(screen.getByRole('button', { name: '신청하기' }))
 
   expect(submitMenus).toHaveBeenCalledWith(7, photo, [{ name: '순대국밥', price: 9000 }, { name: '공깃밥', price: null }])
@@ -41,7 +41,7 @@ test('사진이나 메뉴 이름이 없으면 보내기 전에 알려 준다', a
   renderRoute('/restaurants/7/menu-submission')
   await userEvent.click(await screen.findByRole('button', { name: '신청하기' }))
 
-  expect(screen.getByText('메뉴판 사진을 올려 주세요.')).toBeInTheDocument()
-  expect(screen.getByText('메뉴 이름을 적어 주세요.')).toBeInTheDocument()
+  expect(screen.getByText('차림표 사진을 올려 주세요.')).toBeInTheDocument()
+  expect(screen.getByText('품목 이름을 적어 주세요.')).toBeInTheDocument()
   expect(submitMenus).not.toHaveBeenCalled()
 })

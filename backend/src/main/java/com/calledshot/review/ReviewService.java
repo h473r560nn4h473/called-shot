@@ -265,7 +265,7 @@ public class ReviewService {
 				.sorted(Comparator.comparing(Menu::getId))
 				.toList();
 		if (menus.size() != distinctIds.size()) {
-			throw new BusinessException(ErrorCode.INVALID_INPUT, "이 가게의 메뉴가 아닙니다.");
+			throw new BusinessException(ErrorCode.INVALID_INPUT, "이 가게의 품목이 아닙니다.");
 		}
 		return menus;
 	}
