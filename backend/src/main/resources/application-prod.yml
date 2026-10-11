@@ -17,6 +17,16 @@ spring:
 jwt:
   secret: ${JWT_SECRET}
 
+# Nginx 가 넘겨준 실제 접속 IP(X-Forwarded-For)를 요청 주소로 쓴다. 내부망 프록시가 보낸 값만 믿는다.
+server:
+  forward-headers-strategy: native
+
+# 상태 확인(/api/actuator/health)이 부를 때마다 Gmail 에 로그인하지 않게 메일 점검은 뺀다.
+management:
+  health:
+    mail:
+      enabled: false
+
 # API 문서(Swagger)는 개발할 때만 연다. 운영에서는 API 목록을 밖에 내보이지 않는다.
 springdoc:
   api-docs:

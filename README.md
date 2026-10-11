@@ -80,6 +80,23 @@ npm.cmd run dev
 VITE_KAKAO_JS_KEY=발급받은_JavaScript_키
 ```
 
+## 운영 배포
+
+서버 한 대에서 Docker Compose로 MariaDB, 백엔드, Nginx(화면 + `/api` 프록시)를 띄운다. 밖에서는 Tailscale Funnel이 HTTPS를 맡아 `127.0.0.1:8080`(Nginx)으로 넘긴다. DB와 백엔드는 포트를 열지 않는다.
+
+```bash
+cp deploy/.env.example deploy/.env   # 값 채우기
+docker compose -f deploy/compose.prod.yml up -d --build
+sudo tailscale funnel --bg 8080
+```
+
+- Nginx는 로그인, 가입, 인증코드, 토큰 재발급 요청을 IP당 횟수로 제한한다. 실제 접속 IP는 compose 망 게이트웨이(Funnel 쪽)가 보낸 `X-Forwarded-For`에서만 읽는다.
+- 가게 데이터 가져오기(한 번, 끝나면 컨테이너가 멈춘다):
+
+```bash
+docker compose -f deploy/compose.prod.yml run --rm backend --calledshot.import-stores=all
+```
+
 ## 테스트
 
 ```bash

@@ -1,0 +1,6 @@
+.gradle
+build
+uploads
+uploads-private
+.env
+*.env
