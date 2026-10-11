@@ -6,6 +6,7 @@ import { getErrorMessage } from '@/api/client'
 import { tokenStore } from '@/auth/token'
 import PageHeader from '@/components/PageHeader'
 import { Alert, Button, Card, Field } from '@/components/ui'
+import { useBlurCheck } from '@/lib/useBlurCheck'
 import { confirmError, nicknameError, PASSWORD_RULE, passwordError } from '@/lib/validation'
 import EmailVerifyStep from '@/pages/auth/EmailVerifyStep'
 
@@ -16,19 +17,24 @@ export default function SignupPage() {
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [nickname, setNickname] = useState('')
-  const [errors, setErrors] = useState<{ password?: string; confirm?: string; nickname?: string; form?: string }>({})
+  const passwordCheck = useBlurCheck(password, passwordError)
+  const confirmCheck = useBlurCheck(confirm, (value) => confirmError(password, value))
+  const nicknameCheck = useBlurCheck(nickname, (value) => nicknameError(value.trim()))
+  // 별명 중복은 서버에 물어봐야 해서 보낼 때만 안다
+  const [nicknameTaken, setNicknameTaken] = useState<string>()
+  const [formError, setFormError] = useState<string>()
   const [busy, setBusy] = useState(false)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (!verified) return
-    const next = { password: passwordError(password), confirm: confirmError(password, confirm), nickname: nicknameError(nickname.trim()) }
-    setErrors(next)
-    if (next.password || next.confirm || next.nickname) return
+    const invalid = [passwordCheck.check(), confirmCheck.check(), nicknameCheck.check()].some(Boolean)
+    setFormError(undefined)
+    if (invalid) return
     setBusy(true)
     try {
       if (await nicknameExists(nickname.trim())) {
-        setErrors({ nickname: '이미 쓰고 있는 별명이에요.' })
+        setNicknameTaken('이미 쓰고 있는 별명이에요.')
         return
       }
       await signup({ verificationToken: verified.token, password, nickname: nickname.trim() })
@@ -38,7 +44,7 @@ export default function SignupPage() {
       navigate('/', { replace: true })
     }
     catch (e) {
-      setErrors({ form: getErrorMessage(e, '가입하지 못했어요.') })
+      setFormError(getErrorMessage(e, '가입하지 못했어요.'))
     }
     finally {
       setBusy(false)
@@ -63,12 +69,13 @@ export default function SignupPage() {
             <form onSubmit={submit} className="space-y-4" noValidate>
               <p className="text-sm text-muted"><b className="text-text">{verified.email}</b> 인증을 마쳤어요.</p>
               <Field label="비밀번호" type="password" autoComplete="new-password" value={password}
-                     onChange={(e) => setPassword(e.target.value)} error={errors.password} hint={PASSWORD_RULE} />
+                     onChange={(e) => setPassword(e.target.value)} onBlur={passwordCheck.onBlur} error={passwordCheck.error} hint={PASSWORD_RULE} />
               <Field label="비밀번호 확인" type="password" autoComplete="new-password" value={confirm}
-                     onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} />
+                     onChange={(e) => setConfirm(e.target.value)} onBlur={confirmCheck.onBlur} error={confirmCheck.error} />
               <Field label="별명" autoComplete="nickname" value={nickname}
-                     onChange={(e) => setNickname(e.target.value)} error={errors.nickname} hint="2~12자의 한글, 영문, 숫자" />
-              {errors.form && <Alert>{errors.form}</Alert>}
+                     onChange={(e) => { setNickname(e.target.value); setNicknameTaken(undefined) }} onBlur={nicknameCheck.onBlur}
+                     error={nicknameCheck.error ?? nicknameTaken} hint="2~12자의 한글, 영문, 숫자" />
+              {formError && <Alert>{formError}</Alert>}
               <Button type="submit" className="w-full" disabled={busy}>가입하기</Button>
             </form>
           )}

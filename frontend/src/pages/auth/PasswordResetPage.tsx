@@ -4,6 +4,7 @@ import { resetPassword } from '@/api/auth'
 import { getErrorMessage } from '@/api/client'
 import PageHeader from '@/components/PageHeader'
 import { Alert, Button, Card, Field } from '@/components/ui'
+import { useBlurCheck } from '@/lib/useBlurCheck'
 import { confirmError, PASSWORD_RULE, passwordError } from '@/lib/validation'
 import EmailVerifyStep from '@/pages/auth/EmailVerifyStep'
 
@@ -12,19 +13,15 @@ export default function PasswordResetPage() {
   const [token, setToken] = useState<string>()
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
-  const [error, setError] = useState<string>()
-  const [confirmMismatch, setConfirmMismatch] = useState<string>()
+  const passwordCheck = useBlurCheck(password, passwordError)
+  const confirmCheck = useBlurCheck(confirm, (value) => confirmError(password, value))
   const [formError, setFormError] = useState<string>()
   const [busy, setBusy] = useState(false)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (!token) return
-    const invalid = passwordError(password)
-    const mismatch = confirmError(password, confirm)
-    setError(invalid)
-    setConfirmMismatch(mismatch)
-    if (invalid || mismatch) return
+    if ([passwordCheck.check(), confirmCheck.check()].some(Boolean)) return
     setBusy(true)
     try {
       await resetPassword({ verificationToken: token, newPassword: password })
@@ -48,9 +45,9 @@ export default function PasswordResetPage() {
           ) : (
             <form onSubmit={submit} className="space-y-4" noValidate>
               <Field label="새 비밀번호" type="password" autoComplete="new-password" value={password}
-                     onChange={(e) => setPassword(e.target.value)} error={error} hint={PASSWORD_RULE} />
+                     onChange={(e) => setPassword(e.target.value)} onBlur={passwordCheck.onBlur} error={passwordCheck.error} hint={PASSWORD_RULE} />
               <Field label="새 비밀번호 확인" type="password" autoComplete="new-password" value={confirm}
-                     onChange={(e) => setConfirm(e.target.value)} error={confirmMismatch} />
+                     onChange={(e) => setConfirm(e.target.value)} onBlur={confirmCheck.onBlur} error={confirmCheck.error} />
               {formError && <Alert>{formError}</Alert>}
               <Button type="submit" className="w-full" disabled={busy}>비밀번호 바꾸기</Button>
             </form>
