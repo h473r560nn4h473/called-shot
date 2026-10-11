@@ -15,7 +15,7 @@ import PageHeader from '@/components/PageHeader'
 import { Alert, Button, Card, Field, Spinner, StatusPill } from '@/components/ui'
 import { foodGroupLabel } from '@/lib/foodGroups'
 import { STORE_REPORT_TYPES } from '@/lib/storeReport'
-import { nicknameError, PASSWORD_RULE, passwordError, SOCIAL_PROVIDERS } from '@/lib/validation'
+import { confirmError, nicknameError, PASSWORD_RULE, passwordError, SOCIAL_PROVIDERS } from '@/lib/validation'
 import { LoginPrompt } from '@/pages/me/MePage'
 
 function useMeOrPrompt(path: string, title: string) {
@@ -98,12 +98,13 @@ export function PasswordChangePage() {
   const queryClient = useQueryClient()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
+  const [confirm, setConfirm] = useState('')
   const [error, setError] = useState<string>()
   if (prompt) return prompt
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    const invalid = passwordError(next)
+    const invalid = passwordError(next) ?? confirmError(next, confirm)
     if (invalid) return setError(invalid)
     try {
       await changePassword(current, next)
@@ -125,6 +126,7 @@ export function PasswordChangePage() {
           <form onSubmit={submit} className="space-y-4" noValidate>
             <Field label="현재 비밀번호" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
             <Field label="새 비밀번호" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} hint={PASSWORD_RULE} />
+            <Field label="새 비밀번호 확인" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
             {error && <Alert>{error}</Alert>}
             <p className="text-xs text-muted">바꾸면 모든 기기에서 소등돼요.</p>
             <Button type="submit" className="w-full">바꾸기</Button>

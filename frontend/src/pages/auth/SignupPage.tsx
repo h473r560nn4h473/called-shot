@@ -6,7 +6,7 @@ import { getErrorMessage } from '@/api/client'
 import { tokenStore } from '@/auth/token'
 import PageHeader from '@/components/PageHeader'
 import { Alert, Button, Card, Field } from '@/components/ui'
-import { nicknameError, PASSWORD_RULE, passwordError } from '@/lib/validation'
+import { confirmError, nicknameError, PASSWORD_RULE, passwordError } from '@/lib/validation'
 import EmailVerifyStep from '@/pages/auth/EmailVerifyStep'
 
 export default function SignupPage() {
@@ -14,16 +14,17 @@ export default function SignupPage() {
   const queryClient = useQueryClient()
   const [verified, setVerified] = useState<{ email: string; token: string }>()
   const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
   const [nickname, setNickname] = useState('')
-  const [errors, setErrors] = useState<{ password?: string; nickname?: string; form?: string }>({})
+  const [errors, setErrors] = useState<{ password?: string; confirm?: string; nickname?: string; form?: string }>({})
   const [busy, setBusy] = useState(false)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (!verified) return
-    const next = { password: passwordError(password), nickname: nicknameError(nickname.trim()) }
+    const next = { password: passwordError(password), confirm: confirmError(password, confirm), nickname: nicknameError(nickname.trim()) }
     setErrors(next)
-    if (next.password || next.nickname) return
+    if (next.password || next.confirm || next.nickname) return
     setBusy(true)
     try {
       if (await nicknameExists(nickname.trim())) {
@@ -63,6 +64,8 @@ export default function SignupPage() {
               <p className="text-sm text-muted"><b className="text-text">{verified.email}</b> 인증을 마쳤어요.</p>
               <Field label="비밀번호" type="password" autoComplete="new-password" value={password}
                      onChange={(e) => setPassword(e.target.value)} error={errors.password} hint={PASSWORD_RULE} />
+              <Field label="비밀번호 확인" type="password" autoComplete="new-password" value={confirm}
+                     onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} />
               <Field label="별명" autoComplete="nickname" value={nickname}
                      onChange={(e) => setNickname(e.target.value)} error={errors.nickname} hint="2~12자의 한글, 영문, 숫자" />
               {errors.form && <Alert>{errors.form}</Alert>}

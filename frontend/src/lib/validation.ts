@@ -9,6 +9,11 @@ export function passwordError(password: string): string | undefined {
   return PASSWORD_PATTERN.test(password) ? undefined : PASSWORD_RULE
 }
 
+/** 새 비밀번호를 한 번 더 받아 오타로 잘못 정하지 않게 한다(서버로는 보내지 않는다). */
+export function confirmError(password: string, confirm: string): string | undefined {
+  return password === confirm ? undefined : '비밀번호가 서로 달라요.'
+}
+
 export function nicknameError(nickname: string): string | undefined {
   return NICKNAME_PATTERN.test(nickname) ? undefined : NICKNAME_RULE
 }
