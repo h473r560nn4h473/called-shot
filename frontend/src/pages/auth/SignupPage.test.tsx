@@ -29,6 +29,7 @@ test('전자우편 → 인증코드 → 비밀번호·별명 순서로 가입하
   expect(confirmVerification).toHaveBeenCalledWith('me@calledshot.test', 'SIGNUP', '123456')
 
   await userEvent.type(await screen.findByLabelText('비밀번호'), 'password1')
+  await userEvent.type(screen.getByLabelText('비밀번호 확인'), 'password1')
   await userEvent.type(screen.getByLabelText('별명'), '별지기')
   await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
 
@@ -61,6 +62,7 @@ test('이미 쓰는 별명이면 알려 준다', async () => {
   await userEvent.click(screen.getByRole('button', { name: '확인' }))
 
   await userEvent.type(await screen.findByLabelText('비밀번호'), 'password1')
+  await userEvent.type(screen.getByLabelText('비밀번호 확인'), 'password1')
   await userEvent.type(screen.getByLabelText('별명'), '별지기')
   await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
 
@@ -78,4 +80,20 @@ test('stepsShowDoneMark', async () => {
   await userEvent.click(screen.getByRole('button', { name: '확인' }))
 
   expect(await screen.findByText('✓')).toBeInTheDocument()
+})
+
+test('비밀번호 확인이 다르면 보내기 전에 알려 준다', async () => {
+  renderRoute('/signup')
+  await userEvent.type(screen.getByLabelText('전자우편'), 'me@calledshot.test')
+  await userEvent.click(screen.getByRole('button', { name: '인증코드 받기' }))
+  await userEvent.type(await screen.findByLabelText('인증코드'), '123456')
+  await userEvent.click(screen.getByRole('button', { name: '확인' }))
+
+  await userEvent.type(await screen.findByLabelText('비밀번호'), 'password1')
+  await userEvent.type(screen.getByLabelText('비밀번호 확인'), 'password2')
+  await userEvent.type(screen.getByLabelText('별명'), '별지기')
+  await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
+
+  expect(await screen.findByText('비밀번호가 서로 달라요.')).toBeInTheDocument()
+  expect(signup).not.toHaveBeenCalled()
 })
