@@ -152,27 +152,51 @@ export default function MePage() {
 
         <Card className="lg:col-start-1! lg:row-span-7 lg:row-start-1">
           {[
-            ['/me/profile', '별명·대표 사진 바꾸기'],
-            ...(me.hasPassword ? [['/me/password', '비밀번호 바꾸기']] : []),
-            ['/me/social', '외부 계정 연동'],
-            ['/me/stores', '가게 검색'],
-            ['/me/menu-submissions', '품목 등록 신청 내역'],
-            ['/me/store-reports', '내 가게 제보'],
-            ...(isAdmin ? [['/admin', '관리자 화면']] : []),
-          ].map(([to, label]) => (
-            <Link key={to} to={to} className="flex justify-between border-t border-line px-4 py-3.5 text-sm first:border-t-0">
-              {label}<span className="text-muted">›</span>
+            ['/me/profile', '별명·대표 사진 바꾸기', ICONS.profile],
+            ...(me.hasPassword ? [['/me/password', '비밀번호 바꾸기', ICONS.password]] : []),
+            ['/me/social', '외부 계정 연동', ICONS.link],
+            ['/me/stores', '가게 검색', ICONS.search],
+            ['/me/menu-submissions', '품목 등록 신청 내역', ICONS.list],
+            ['/me/store-reports', '내 가게 제보', ICONS.pin],
+            ...(isAdmin ? [['/admin', '관리자 화면', ICONS.shield]] : []),
+          ].map(([to, label, icon]) => (
+            <Link key={to} to={to} className={`${ROW} first:border-t-0`}>
+              <RowIcon d={icon} />{label}<span className="ml-auto text-muted">›</span>
             </Link>
           ))}
-          <button type="button" onClick={logout} className="flex w-full justify-between border-t border-line px-4 py-3.5 text-sm">
-            소등<span className="text-muted">›</span>
+          <button type="button" onClick={logout} className={`${ROW} w-full`}>
+            <RowIcon d={ICONS.moon} />소등<span className="ml-auto text-muted">›</span>
           </button>
-          <Link to="/me/withdraw" className="flex justify-between border-t border-line px-4 py-3.5 text-sm text-bad">
-            소멸<span className="text-muted">›</span>
+          <Link to="/me/withdraw" className={`${ROW} text-bad`}>
+            <RowIcon d={ICONS.fade} dashed className="text-bad" />소멸<span className="ml-auto text-muted">›</span>
           </Link>
         </Card>
       </div>
     </>
+  )
+}
+
+const ROW = 'flex items-center gap-3 border-t border-line px-4 py-3.5 text-sm'
+
+/** 성좌 목록 줄마다 무엇을 하는 곳인지 짐작하게 하는 선 그림(24칸 기준) */
+const ICONS = {
+  profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM5 20a7 7 0 0 1 14 0',
+  password: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5ZM12 14.5v2.5',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM16 16l4 4',
+  list: 'M9 4h6v3H9ZM7 5.5H5V21h14V5.5h-2M9 11h6M9 15h6',
+  pin: 'M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11ZM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
+  shield: 'M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6Z',
+  moon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z',
+  fade: 'M12 3c.6 4.8 2.6 6.8 7.5 7.5-4.9.7-6.9 2.7-7.5 7.5-.6-4.8-2.6-6.8-7.5-7.5C9.4 9.8 11.4 7.8 12 3Z',
+}
+
+function RowIcon({ d, dashed = false, className = 'text-[#b9b2e8]' }: { d: string; dashed?: boolean; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={`h-[18px] w-[18px] shrink-0 ${className}`} fill="none" stroke="currentColor"
+         strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} strokeDasharray={dashed ? '2 2.6' : undefined} />
+    </svg>
   )
 }
 
