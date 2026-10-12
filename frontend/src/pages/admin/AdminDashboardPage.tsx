@@ -29,8 +29,8 @@ export default function AdminDashboardPage() {
         ))}
       </div>
       <div className="grid gap-3.5 lg:grid-cols-2">
-        <DailyBars title="날마다 새로 가입한 회원" unit="명" rows={d.dailySignups} />
-        <DailyBars title="날마다 나온 횟수" unit="번" rows={d.dailyPicks} />
+        <DailyBars title="일별 신규 가입" unit="명" rows={d.dailySignups} />
+        <DailyBars title="일별 추천 횟수" unit="번" rows={d.dailyPicks} />
       </div>
 
       <div className="grid gap-3.5 lg:grid-cols-2">
@@ -85,10 +85,13 @@ function DailyBars({ title, unit, rows }: { title: string; unit: string; rows: D
         <span>{rows[0] && day(rows[0].date)}</span>
         <span>{rows.length > 0 && day(rows[rows.length - 1].date)}</span>
       </div>
-      <table className="sr-only">
-        <caption>{title}</caption>
-        <tbody>{rows.map((r) => <tr key={r.date}><th>{r.date}</th><td>{r.count}{unit}</td></tr>)}</tbody>
-      </table>
+      {/* 표 제목(caption)은 표 상자 밖에 그려져 표에 건 숨김을 빠져나오므로 감싼 상자를 숨긴다 */}
+      <div className="sr-only">
+        <table>
+          <caption>{title}</caption>
+          <tbody>{rows.map((r) => <tr key={r.date}><th>{r.date}</th><td>{r.count}{unit}</td></tr>)}</tbody>
+        </table>
+      </div>
     </Card>
   )
 }
