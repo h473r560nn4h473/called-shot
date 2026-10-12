@@ -254,6 +254,8 @@ test('dashboardUsesPlainWords: 관리자 화면은 쉬운 말로 많이 나온 �
   expect(await screen.findByText(/많이 나온 가게/)).toBeInTheDocument()
   expect(screen.getByText(/많이 나온 메뉴/)).toBeInTheDocument()
   expect(screen.getAllByText(/나온 횟수/).length).toBeGreaterThan(0)
+  expect(screen.getByRole('heading', { name: '일별 신규 가입' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: '일별 추천 횟수' })).toBeInTheDocument()
   expect(screen.queryByText(/뽑힌/)).not.toBeInTheDocument()
   expect(screen.queryByText(/뽑기 수/)).not.toBeInTheDocument()
 })
