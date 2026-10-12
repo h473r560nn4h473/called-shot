@@ -272,16 +272,32 @@ export function WithdrawPage() {
   const queryClient = useQueryClient()
   const [input, setInput] = useState('')
   const [error, setError] = useState<string>()
+  const [done, setDone] = useState(false)
+  // 소멸하면 점등 정보가 사라져 아래 점등 안내로 바뀌므로 그보다 먼저 끝났다는 화면을 보여 준다
+  if (done) {
+    return (
+      <>
+        <PageHeader title="소멸" />
+        <div className="narrow space-y-3.5 px-3.5">
+          <Card className="space-y-4 p-5 text-center">
+            <p className="text-base font-bold">당신의 성좌가 소멸했습니다.</p>
+            <p className="text-sm text-muted">모든 교신을 종료합니다.</p>
+            <Button type="button" className="w-full" onClick={() => navigate('/', { replace: true })}>확인</Button>
+          </Card>
+        </div>
+      </>
+    )
+  }
   if (prompt || !me) return prompt
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     try {
       await withdraw(me.hasPassword ? { password: input } : { confirmation: input })
+      setDone(true)
       tokenStore.set(null)
       broadcastLogout()
       queryClient.clear()
-      navigate('/', { replace: true })
     }
     catch (e) {
       setError(getErrorMessage(e, '소멸하지 못했어요.'))
