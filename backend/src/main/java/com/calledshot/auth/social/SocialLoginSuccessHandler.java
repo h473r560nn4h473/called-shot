@@ -43,11 +43,12 @@ public class SocialLoginSuccessHandler implements AuthenticationSuccessHandler {
 				token.getPrincipal().getAttributes());
 		Long linkUserId = SignedCookieAuthorizationRequestRepository.linkUserIdOf(request);
 		if (linkUserId != null) {
-			link(response, linkUserId, profile);
+			link(response, linkUserId, profile, DiscardingAuthorizedClientRepository.refreshTokenOf(request));
 			return;
 		}
 		try {
-			String refreshToken = authService.socialLogin(profile, request.getHeader(HttpHeaders.USER_AGENT));
+			String refreshToken = authService.socialLogin(profile, DiscardingAuthorizedClientRepository.refreshTokenOf(request),
+					request.getHeader(HttpHeaders.USER_AGENT));
 			response.addHeader(HttpHeaders.SET_COOKIE, refreshTokenCookie.create(refreshToken).toString());
 			response.sendRedirect(CALLBACK_PATH);
 		}
@@ -62,9 +63,10 @@ public class SocialLoginSuccessHandler implements AuthenticationSuccessHandler {
 	}
 
 	/** 마이페이지에서 시작한 연동. 이미 로그인한 상태이므로 새 토큰은 주지 않고 결과만 마이페이지로 알린다. */
-	private void link(HttpServletResponse response, Long userId, SocialProfile profile) throws IOException {
+	private void link(HttpServletResponse response, Long userId, SocialProfile profile, String providerRefreshToken)
+			throws IOException {
 		try {
-			socialAccountService.link(userId, profile);
+			socialAccountService.link(userId, profile, providerRefreshToken);
 			response.sendRedirect(MY_PAGE_PATH + "?linked=" + profile.provider().registrationId());
 		}
 		catch (BusinessException e) {

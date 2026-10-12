@@ -41,16 +41,28 @@ public class SocialAccount {
 	@Column(name = "provider_user_id", nullable = false, length = 100)
 	private String providerUserId;
 
+	/** 제공자 쪽 연결을 끊을 때 쓰는 Refresh 토큰(ProviderTokenCipher 로 암호화한 값). 없으면 null. */
+	@Column(name = "refresh_token_enc", length = 2048)
+	private String refreshTokenEnc;
+
 	@CreatedDate
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private LocalDateTime createdAt;
 
-	public static SocialAccount link(Long userId, SocialProfile profile) {
+	public static SocialAccount link(Long userId, SocialProfile profile, String refreshTokenEnc) {
 		SocialAccount account = new SocialAccount();
 		account.userId = userId;
 		account.provider = profile.provider();
 		account.providerUserId = profile.providerUserId();
+		account.refreshTokenEnc = refreshTokenEnc;
 		return account;
+	}
+
+	/** 점등할 때 새 토큰을 받았으면 바꿔 둔다. 구글은 처음 동의할 때만 주므로 받지 못했으면 있던 것을 둔다. */
+	public void keepRefreshToken(String refreshTokenEnc) {
+		if (refreshTokenEnc != null) {
+			this.refreshTokenEnc = refreshTokenEnc;
+		}
 	}
 
 }

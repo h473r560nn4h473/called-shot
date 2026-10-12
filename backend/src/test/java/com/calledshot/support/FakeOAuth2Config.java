@@ -20,19 +20,26 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
 /**
  * 테스트용 가짜 소셜 로그인 제공자. 실제 구글·네이버·카카오 서버를 부르지 않는다.
  * 콜백의 code 값을 그대로 그 제공자의 회원 ID로 쓴다(code=fail 이면 사용자 정보 조회 실패).
+ * code 가 rt- 로 시작하면 Refresh 토큰(refresh-코드)도 준다. 그 밖에는 주지 않아 제공자 연결 끊기도 부르지 않는다.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class FakeOAuth2Config {
 
 	public static final String FAILING_CODE = "fail";
+	public static final String REFRESH_CODE_PREFIX = "rt-";
 
 	@Bean
 	OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> fakeAccessTokenResponseClient() {
-		return grantRequest -> OAuth2AccessTokenResponse
-				.withToken(grantRequest.getAuthorizationExchange().getAuthorizationResponse().getCode())
-				.tokenType(OAuth2AccessToken.TokenType.BEARER)
-				.expiresIn(3600)
-				.build();
+		return grantRequest -> {
+			String code = grantRequest.getAuthorizationExchange().getAuthorizationResponse().getCode();
+			OAuth2AccessTokenResponse.Builder response = OAuth2AccessTokenResponse.withToken(code)
+					.tokenType(OAuth2AccessToken.TokenType.BEARER)
+					.expiresIn(3600);
+			if (code.startsWith(REFRESH_CODE_PREFIX)) {
+				response.refreshToken("refresh-" + code);
+			}
+			return response.build();
+		};
 	}
 
 	@Bean

@@ -85,6 +85,8 @@ kakao:
   base-url: https://dapi.kakao.com
   # 비어 있으면 주소 찾기(주소·장소 이름 → 좌표)를 끈다.
   rest-api-key: ${KAKAO_REST_API_KEY:}
+  # 탈퇴·연동 해제 때 카카오 쪽 연결을 끊는 데만 쓰는 Admin 키. 비어 있으면 카카오 쪽은 끊지 않는다.
+  admin-key: ${KAKAO_ADMIN_KEY:}
 
 server:
   tomcat:

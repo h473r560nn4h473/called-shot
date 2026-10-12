@@ -8,11 +8,13 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 import com.calledshot.auth.social.DiscardingAuthorizedClientRepository;
 import com.calledshot.auth.social.SignedCookieAuthorizationRequestRepository;
+import com.calledshot.auth.social.SocialAuthorizationRequests;
 import com.calledshot.auth.social.SocialLoginFailureHandler;
 import com.calledshot.auth.social.SocialLoginSuccessHandler;
 import com.calledshot.user.UserAccessCache;
@@ -33,6 +35,7 @@ public class SecurityConfig {
 	private final JwtProvider jwtProvider;
 	private final UserAccessCache userAccessCache;
 	private final SignedCookieAuthorizationRequestRepository authorizationRequestRepository;
+	private final ClientRegistrationRepository clientRegistrationRepository;
 	private final SocialLoginSuccessHandler socialLoginSuccessHandler;
 	private final SocialLoginFailureHandler socialLoginFailureHandler;
 
@@ -54,7 +57,7 @@ public class SecurityConfig {
 				.oauth2Login(oauth2 -> oauth2
 						.loginPage("/login")
 						.authorizationEndpoint(endpoint -> endpoint
-								.baseUri("/api/oauth2/authorization")
+								.authorizationRequestResolver(SocialAuthorizationRequests.resolver(clientRegistrationRepository))
 								.authorizationRequestRepository(authorizationRequestRepository))
 						.redirectionEndpoint(endpoint -> endpoint.baseUri("/api/login/oauth2/code/*"))
 						.authorizedClientRepository(new DiscardingAuthorizedClientRepository())
