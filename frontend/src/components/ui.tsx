@@ -75,7 +75,7 @@ export function Button({ variant = 'main', className = '', ...rest }: ButtonHTML
 }
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-md border border-line bg-glass backdrop-blur-[2px] ${className}`}>{children}</section>
+  return <section className={`rounded-md border border-line bg-glass ${className}`}>{children}</section>
 }
 
 /** 선택할 수 있는 작은 칸(거리·분류 고르기). 선택되면 보라. */
