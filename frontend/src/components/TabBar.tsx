@@ -29,7 +29,7 @@ export default function TabBar() {
         lg:top-0 lg:bottom-auto lg:flex lg:h-[60px] lg:max-w-none lg:items-stretch lg:gap-8 lg:border-0 lg:px-10 lg:pb-0
         ${onReveal
           ? 'lg:bg-transparent'
-          : `lg:bg-[rgba(6,5,14,.86)] lg:backdrop-blur-md
+          : `lg:bg-[rgba(6,5,14,.94)]
              lg:after:pointer-events-none lg:after:absolute lg:after:inset-x-8 lg:after:bottom-0 lg:after:h-px
              lg:after:bg-[linear-gradient(90deg,transparent,rgba(190,170,255,.5),transparent)]`}`}
     >
