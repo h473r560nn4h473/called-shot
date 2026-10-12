@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { fetchComments } from '@/api/comment'
@@ -77,4 +77,23 @@ test('내 글을 고치면 저장된 본문과 사진을 채워 둔다', async (
   await userEvent.click(screen.getByRole('button', { name: '고쳐서 올리기' }))
 
   expect(editPost).toHaveBeenCalledWith(5, { title: '점심 추천(수정)', contentHtml: '<p>국밥</p><p><img src="/uploads/post/a.jpg"></p>', pinned: false })
+})
+
+test('본문 중간의 커서 자리에 사진을 넣는다', async () => {
+  vi.mocked(uploadPostImage).mockResolvedValue({ id: 1, url: '/uploads/post/b.jpg' })
+  vi.mocked(writePost).mockResolvedValue(saved({ id: 6 }))
+  vi.mocked(fetchPost).mockResolvedValue(saved({ id: 6 }))
+  renderRoute('/board/new')
+
+  await userEvent.type(await screen.findByLabelText('제목'), '사진 사이')
+  const body = screen.getByLabelText('본문') as HTMLTextAreaElement
+  await userEvent.type(body, '첫 문단{enter}{enter}둘째 문단')
+  body.setSelectionRange(4, 4)
+  fireEvent.keyUp(body)
+  await userEvent.upload(screen.getByLabelText('사진 넣기'), new File(['p'], 'p.jpg', { type: 'image/jpeg' }))
+  expect(await screen.findByRole('img', { name: '넣은 사진 1' })).toBeInTheDocument()
+  expect(screen.getByLabelText('본문 이어 쓰기 2')).toHaveValue('둘째 문단')
+  await userEvent.click(screen.getByRole('button', { name: '올리기' }))
+
+  expect(writePost).toHaveBeenCalledWith({ type: 'GENERAL', title: '사진 사이', contentHtml: '<p>첫 문단</p><p><img src="/uploads/post/b.jpg"></p><p>둘째 문단</p>', pinned: false })
 })

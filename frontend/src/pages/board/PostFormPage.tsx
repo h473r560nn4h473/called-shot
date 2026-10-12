@@ -1,16 +1,24 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type FormEvent, type SyntheticEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { getErrorMessage } from '@/api/client'
 import { editPost, fetchPost, uploadPostImage, writePost } from '@/api/post'
 import { useAuth } from '@/auth/useAuth'
 import PageHeader from '@/components/PageHeader'
-import { Alert, Card, Field, Spinner, TextArea } from '@/components/ui'
-import { composeHtml, splitHtml } from '@/lib/postContent'
+import { Alert, Card, Field, Spinner } from '@/components/ui'
+import {
+  composeHtml, emptyBlocks, imageCount, insertImages, isEmpty, moveImage, parseHtml, removeImage, type Block,
+} from '@/lib/postContent'
 import { LoginPrompt } from '@/pages/me/MePage'
 import type { PostDetail } from '@/types/content'
 
 const MAX_IMAGES = 10
+
+/** 글 칸 높이를 글 길이에 맞춰 늘려서 칸 안에 따로 스크롤이 생기지 않게 한다 */
+function growToFit(el: HTMLTextAreaElement) {
+  el.style.height = 'auto'
+  el.style.height = `${el.scrollHeight + 2}px`
+}
 
 /** 글쓰기(/board/new)와 고치기(/board/:id/edit). */
 export default function PostFormPage() {
@@ -31,30 +39,44 @@ export default function PostFormPage() {
 function PostForm({ title, post, isAdmin }: { title: string; post?: PostDetail; isAdmin: boolean }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const initial = post ? splitHtml(post.contentHtml) : { text: '', images: [] }
   const [heading, setHeading] = useState(post?.title ?? '')
-  const [text, setText] = useState(initial.text)
-  const [images, setImages] = useState<string[]>(initial.images)
+  const [blocks, setBlocks] = useState<Block[]>(() => (post ? parseHtml(post.contentHtml) : emptyBlocks()))
   const [notice, setNotice] = useState(post?.type === 'NOTICE')
   const [pinned, setPinned] = useState(post?.pinned ?? false)
   const [errors, setErrors] = useState<{ title?: string; body?: string; image?: string; form?: string }>({})
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState(false)
+  // 사진 넣기 단추를 누르면 글 칸의 포커스가 빠지므로 마지막 커서 자리를 기억해 두었다가 그 자리에 넣는다
+  const caret = useRef<{ key: string; pos: number } | undefined>(undefined)
+  const photos = imageCount(blocks)
+  const blocksBox = useRef<HTMLDivElement>(null)
+  // 사진을 넣어 글이 나뉘거나 합쳐져도 모든 칸의 높이를 글에 맞춘다
+  useLayoutEffect(() => {
+    blocksBox.current?.querySelectorAll('textarea').forEach(growToFit)
+  }, [blocks])
+
+  const remember = (blockKey: string) => (e: SyntheticEvent<HTMLTextAreaElement>) => {
+    caret.current = { key: blockKey, pos: e.currentTarget.selectionStart }
+  }
 
   const addImages = async (files: FileList | null) => {
     if (!files) return
     setUploading(true)
     setErrors((e) => ({ ...e, image: undefined }))
+    const urls: string[] = []
     try {
-      for (const file of Array.from(files).slice(0, MAX_IMAGES - images.length)) {
-        const uploaded = await uploadPostImage(file)
-        setImages((prev) => [...prev, uploaded.url])
+      for (const file of Array.from(files).slice(0, MAX_IMAGES - photos)) {
+        urls.push((await uploadPostImage(file)).url)
       }
     }
     catch (e) {
       setErrors((prev) => ({ ...prev, image: getErrorMessage(e, '사진을 올리지 못했어요.') }))
     }
     finally {
+      // 자리를 먼저 꺼내 둔다(setBlocks 의 함수는 나중에 불리므로 그때는 이미 지워져 있다)
+      const at = caret.current
+      caret.current = undefined
+      if (urls.length) setBlocks((prev) => insertImages(prev, urls, at))
       setUploading(false)
     }
   }
@@ -63,11 +85,11 @@ function PostForm({ title, post, isAdmin }: { title: string; post?: PostDetail; 
     event.preventDefault()
     const found = {
       title: heading.trim() === '' ? '제목을 적어 주세요.' : undefined,
-      body: text.trim() === '' && images.length === 0 ? '본문을 적어 주세요.' : undefined,
+      body: isEmpty(blocks) ? '본문을 적어 주세요.' : undefined,
     }
     setErrors(found)
     if (found.title || found.body) return
-    const contentHtml = composeHtml(text, images)
+    const contentHtml = composeHtml(blocks)
     // 고정은 공지에만 할 수 있다
     const pin = notice && pinned
     setBusy(true)
@@ -87,6 +109,9 @@ function PostForm({ title, post, isAdmin }: { title: string; post?: PostDetail; 
     }
   }
 
+  let textIndex = 0
+  let imageIndex = 0
+  const iconButton = 'grid h-7 w-7 place-items-center rounded-full bg-black/65 text-xs text-white disabled:opacity-35'
   return (
     <>
       <PageHeader title={title} back right={(
@@ -108,31 +133,61 @@ function PostForm({ title, post, isAdmin }: { title: string; post?: PostDetail; 
         )}
         <Card className="space-y-3.5 p-3.5">
           <Field label="제목" value={heading} maxLength={100} onChange={(e) => setHeading(e.target.value)} error={errors.title} />
-          <TextArea label="본문" rows={10} value={text} onChange={(e) => setText(e.target.value)} error={errors.body}
-                    hint="빈 줄을 넣으면 문단이 나뉘어요." />
-        </Card>
-        <Card className="p-3.5">
-          <p className="mb-1.5 text-xs font-bold text-muted">사진 (본문 아래에 붙어요, 최대 {MAX_IMAGES}장)</p>
-          <div className="flex flex-wrap gap-2">
-            {images.map((src, i) => (
-              <div key={src} className="relative h-20 w-20 overflow-hidden rounded-md bg-glass-strong">
-                <img src={src} alt={`넣은 사진 ${i + 1}`} className="h-full w-full object-cover" />
-                <button type="button" aria-label={`사진 ${i + 1} 빼기`} onClick={() => setImages(images.filter((x) => x !== src))}
-                        className="absolute top-0.5 right-0.5 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-xs text-white">✕</button>
-              </div>
-            ))}
-            {images.length < MAX_IMAGES && (
-              <label className="grid h-20 w-24 cursor-pointer place-items-center text-center rounded-md border-[1.5px] border-dashed border-[#8f7cf0] text-[#c4b0ff]">
-                {uploading ? <span className="text-xs">올리는 중</span> : <span aria-hidden="true" className="text-xs leading-tight"><span className="block text-xl">＋</span>사진 더하기</span>}
-                <input type="file" accept="image/jpeg,image/png,image/webp" multiple aria-label="사진 넣기" className="sr-only" disabled={uploading}
-                       onChange={(e) => {
-                         void addImages(e.target.files)
-                         e.target.value = ''
-                       }} />
-              </label>
-            )}
+          <div>
+            <p className="mb-1.5 text-xs font-bold text-muted">본문</p>
+            <div ref={blocksBox} className="space-y-2">
+              {blocks.map((block) => {
+                if (block.kind === 'text') {
+                  const n = ++textIndex
+                  return (
+                    <textarea
+                      key={block.key}
+                      aria-label={n === 1 ? '본문' : `본문 이어 쓰기 ${n}`}
+                      aria-invalid={errors.body ? true : undefined}
+                      value={block.text}
+                      placeholder={n === 1 ? undefined : '여기에 이어 쓰기'}
+                      rows={n === 1 && blocks.length === 1 ? 8 : 2}
+                      onChange={(e) => {
+                        const text = e.target.value
+                        setBlocks((prev) => prev.map((b) => (b.key === block.key ? { ...b, text } : b)))
+                        remember(block.key)(e)
+                      }}
+                      onSelect={remember(block.key)}
+                      onClick={remember(block.key)}
+                      onKeyUp={remember(block.key)}
+                      className={`w-full resize-none break-keep rounded-md border bg-white/5 px-3 py-2.5 text-[15px] leading-relaxed text-text outline-none placeholder:text-muted/60 focus:border-[#8f7cf0] focus:shadow-[0_0_0_3px_rgba(122,98,230,.25)] ${errors.body ? 'border-bad' : 'border-line'}`}
+                    />
+                  )
+                }
+                const n = ++imageIndex
+                return (
+                  <figure key={block.key} className="relative overflow-hidden rounded-md bg-glass-strong">
+                    <img src={block.src} alt={`넣은 사진 ${n}`} className="mx-auto max-h-64 w-full object-contain" />
+                    <div className="absolute top-1.5 right-1.5 flex gap-1">
+                      <button type="button" aria-label={`사진 ${n} 앞으로`} disabled={n === 1}
+                              onClick={() => setBlocks((prev) => moveImage(prev, block.key, -1))} className={iconButton}>↑</button>
+                      <button type="button" aria-label={`사진 ${n} 뒤로`} disabled={n === photos}
+                              onClick={() => setBlocks((prev) => moveImage(prev, block.key, 1))} className={iconButton}>↓</button>
+                      <button type="button" aria-label={`사진 ${n} 빼기`}
+                              onClick={() => setBlocks((prev) => removeImage(prev, block.key))} className={iconButton}>✕</button>
+                    </div>
+                  </figure>
+                )
+              })}
+            </div>
+            {errors.body && <p className="mt-1 text-xs text-bad">{errors.body}</p>}
           </div>
-          {errors.image && <p className="mt-1 text-xs text-bad">{errors.image}</p>}
+          {photos < MAX_IMAGES && (
+            <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-md border-[1.5px] border-dashed border-[#8f7cf0] py-2.5 text-sm text-[#c4b0ff]">
+              {uploading ? '올리는 중' : <><span aria-hidden="true">＋</span>사진 넣기 <span className="text-xs text-muted">({photos}/{MAX_IMAGES})</span></>}
+              <input type="file" accept="image/jpeg,image/png,image/webp" multiple aria-label="사진 넣기" className="sr-only" disabled={uploading}
+                     onChange={(e) => {
+                       void addImages(e.target.files)
+                       e.target.value = ''
+                     }} />
+            </label>
+          )}
+          {errors.image && <p className="text-xs text-bad">{errors.image}</p>}
         </Card>
         {errors.form && <Alert>{errors.form}</Alert>}
       </form>
