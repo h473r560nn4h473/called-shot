@@ -19,7 +19,7 @@ class SocialAccountServiceTest extends IntegrationTest {
 
 	@Test
 	void tempNicknameUsesStarPrefix() {
-		User user = socialAccountService.findOrRegister(KAKAO_USER);
+		User user = socialAccountService.findOrRegister(KAKAO_USER, null);
 		clearPersistenceContext();
 
 		Map<String, Object> row = jdbc.queryForMap(
@@ -35,8 +35,8 @@ class SocialAccountServiceTest extends IntegrationTest {
 
 	@Test
 	void secondLoginReturnsSameUser() {
-		User first = socialAccountService.findOrRegister(KAKAO_USER);
-		User second = socialAccountService.findOrRegister(KAKAO_USER);
+		User first = socialAccountService.findOrRegister(KAKAO_USER, null);
+		User second = socialAccountService.findOrRegister(KAKAO_USER, null);
 
 		assertThat(second.getId()).isEqualTo(first.getId());
 		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM users", Integer.class)).isEqualTo(1);
@@ -44,8 +44,8 @@ class SocialAccountServiceTest extends IntegrationTest {
 
 	@Test
 	void sameIdOnOtherProviderIsDifferentUser() {
-		User kakao = socialAccountService.findOrRegister(KAKAO_USER);
-		User naver = socialAccountService.findOrRegister(new SocialProfile(SocialProvider.NAVER, "4242"));
+		User kakao = socialAccountService.findOrRegister(KAKAO_USER, null);
+		User naver = socialAccountService.findOrRegister(new SocialProfile(SocialProvider.NAVER, "4242"), null);
 
 		assertThat(naver.getId()).isNotEqualTo(kakao.getId());
 	}
@@ -53,11 +53,11 @@ class SocialAccountServiceTest extends IntegrationTest {
 	@Test
 	void accountLeftOnWithdrawnUserStartsOver() {
 		// 탈퇴와 연동이 동시에 일어나 탈퇴한 회원에 연결이 남은 경우에도 그 소셜 계정이 영영 못 쓰이게 되면 안 된다.
-		User first = socialAccountService.findOrRegister(KAKAO_USER);
+		User first = socialAccountService.findOrRegister(KAKAO_USER, null);
 		jdbc.update("UPDATE users SET status = 'WITHDRAWN' WHERE id = ?", first.getId());
 		clearPersistenceContext();
 
-		User again = socialAccountService.findOrRegister(KAKAO_USER);
+		User again = socialAccountService.findOrRegister(KAKAO_USER, null);
 		clearPersistenceContext();
 
 		assertThat(again.getId()).isNotEqualTo(first.getId());

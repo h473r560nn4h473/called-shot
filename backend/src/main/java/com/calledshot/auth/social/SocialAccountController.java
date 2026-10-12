@@ -6,7 +6,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
-import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,15 +31,14 @@ public class SocialAccountController {
 
 	private final SocialAccountService socialAccountService;
 	private final SignedCookieAuthorizationRequestRepository authorizationRequestRepository;
-	private final DefaultOAuth2AuthorizationRequestResolver authorizationRequestResolver;
+	private final OAuth2AuthorizationRequestResolver authorizationRequestResolver;
 
 	public SocialAccountController(SocialAccountService socialAccountService,
 			SignedCookieAuthorizationRequestRepository authorizationRequestRepository,
 			ClientRegistrationRepository clientRegistrationRepository) {
 		this.socialAccountService = socialAccountService;
 		this.authorizationRequestRepository = authorizationRequestRepository;
-		this.authorizationRequestResolver = new DefaultOAuth2AuthorizationRequestResolver(
-				clientRegistrationRepository, "/api/oauth2/authorization");
+		this.authorizationRequestResolver = SocialAuthorizationRequests.resolver(clientRegistrationRepository);
 	}
 
 	@PostMapping("/{provider}/link")

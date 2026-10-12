@@ -79,8 +79,8 @@ public class AuthService {
 	 * 프론트는 Refresh 쿠키로 재발급을 불러 Access 토큰을 받는다.
 	 */
 	@Transactional
-	public String socialLogin(SocialProfile profile, String userAgent) {
-		User user = socialAccountService.findOrRegister(profile);
+	public String socialLogin(SocialProfile profile, String providerRefreshToken, String userAgent) {
+		User user = socialAccountService.findOrRegister(profile, providerRefreshToken);
 		if (user.getRole() == Role.ADMIN) {
 			throw new BusinessException(ErrorCode.ADMIN_SOCIAL_NOT_ALLOWED);
 		}

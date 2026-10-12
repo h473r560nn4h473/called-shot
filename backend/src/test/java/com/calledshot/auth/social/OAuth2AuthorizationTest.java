@@ -41,6 +41,17 @@ class OAuth2AuthorizationTest extends IntegrationTest {
 	}
 
 	@Test
+	void onlyGoogleAsksForOfflineAccessToGetARefreshToken() throws Exception {
+		String google = mockMvc.perform(get("/api/oauth2/authorization/google"))
+				.andReturn().getResponse().getHeader(HttpHeaders.LOCATION);
+		String naver = mockMvc.perform(get("/api/oauth2/authorization/naver"))
+				.andReturn().getResponse().getHeader(HttpHeaders.LOCATION);
+
+		assertThat(google).contains("access_type=offline");
+		assertThat(naver).doesNotContain("access_type");
+	}
+
+	@Test
 	void unknownProviderIsNotRedirected() throws Exception {
 		MockHttpServletResponse response = mockMvc.perform(get("/api/oauth2/authorization/facebook"))
 				.andReturn().getResponse();
