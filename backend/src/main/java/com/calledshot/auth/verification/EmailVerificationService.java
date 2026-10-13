@@ -15,6 +15,7 @@ import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
 import com.calledshot.global.security.SecureTokens;
 import com.calledshot.mail.MailDispatcher;
+import com.calledshot.user.Role;
 import com.calledshot.user.User;
 import com.calledshot.user.UserRepository;
 import com.calledshot.user.UserService;
@@ -73,8 +74,8 @@ public class EmailVerificationService {
 				}
 			}
 			case PASSWORD_RESET -> {
-				// 비밀번호로 가입한 회원에게만 보낸다. 없는 주소에는 아무것도 보내지 않는다.
-				if (user.isPresent() && user.get().getPasswordHash() != null) {
+				// 비밀번호로 가입한 회원에게만 보낸다. 없는 주소와 관리자 주소(비밀번호는 서버 명령으로만 바꿈)에는 아무것도 보내지 않는다.
+				if (user.isPresent() && user.get().getPasswordHash() != null && user.get().getRole() != Role.ADMIN) {
 					sendCode(email, code, "비밀번호 재설정 인증코드");
 				}
 			}

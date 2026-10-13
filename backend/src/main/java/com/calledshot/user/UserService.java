@@ -39,7 +39,6 @@ public class UserService {
 
 	private final UserRepository userRepository;
 	private final PasswordEncoder passwordEncoder;
-	private final AdminEmails adminEmails;
 	private final UserAccessCache userAccessCache;
 	private final RefreshTokenService refreshTokenService;
 	private final EmailVerificationService emailVerificationService;
@@ -59,6 +58,7 @@ public class UserService {
 	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public SignupResponse signUp(SignupRequest request) {
+		checkNotReserved(request.nickname());
 		if (userRepository.existsByNickname(request.nickname())) {
 			throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME);
 		}
@@ -67,7 +67,7 @@ public class UserService {
 			throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
 		}
 		User user = User.signUp(email, LocalDateTime.now(clock), passwordEncoder.encode(request.password()),
-				request.nickname(), roleFor(email));
+				request.nickname(), Role.USER);
 		try {
 			return SignupResponse.from(userRepository.saveAndFlush(user));
 		}
@@ -91,6 +91,7 @@ public class UserService {
 	public MeResponse changeNickname(Long userId, String nickname) {
 		User user = activeUser(userId);
 		if (!user.getNickname().equals(nickname)) {
+			checkNotReserved(nickname);
 			if (userRepository.existsByNickname(nickname)) {
 				throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME);
 			}
@@ -139,7 +140,9 @@ public class UserService {
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void resetPassword(String verificationToken, String newPassword) {
 		String email = emailVerificationService.consume(verificationToken, VerificationPurpose.PASSWORD_RESET);
+		// 관리자 비밀번호는 서버 명령으로만 바꾼다
 		User user = userRepository.findByEmail(email)
+				.filter(found -> found.getRole() != Role.ADMIN)
 				.orElseThrow(() -> new BusinessException(ErrorCode.INVALID_VERIFICATION_TOKEN));
 		user.changePassword(passwordEncoder.encode(newPassword));
 		refreshTokenService.revokeAll(user.getId());
@@ -201,9 +204,11 @@ public class UserService {
 		return userRepository.existsByNickname(nickname);
 	}
 
-	/** 관리자 명단의 이메일은 인증을 마쳐야 가입할 수 있으므로 주소의 실제 주인만 관리자 권한을 받는다. */
-	private Role roleFor(String email) {
-		return adminEmails.contains(email) ? Role.ADMIN : Role.USER;
+	/** 관리자 별명(조율자 α 등)을 일반 회원이 흉내 내지 못하게 한다. */
+	private static void checkNotReserved(String nickname) {
+		if (nickname.contains(AdminCommand.NICKNAME_PREFIX.strip())) {
+			throw new BusinessException(ErrorCode.RESERVED_NICKNAME);
+		}
 	}
 
 }

@@ -32,7 +32,7 @@ class MenuApprovalTest extends IntegrationTest {
 		restaurantId = insertRestaurant("place-1", "별식당", "음식 › 한식 › 백반/한정식", 37.5, 127.0);
 		memberId = signUp("me@calledshot.test", "별지기");
 		memberToken = accessTokenFor("me@calledshot.test");
-		signUp("admin@calledshot.test", "관리자");
+		signUpAdmin("admin@calledshot.test", "관리자");
 		adminToken = accessTokenFor("admin@calledshot.test");
 	}
 

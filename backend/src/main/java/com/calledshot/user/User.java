@@ -114,12 +114,17 @@ public class User extends BaseTimeEntity {
 	 * 작성한 글은 남기므로 행 자체는 지우지 않는다. 닉네임의 '#'은 가입 규칙상 쓸 수 없는 문자라 다른 회원과 겹치지 않는다.
 	 */
 	public void withdraw(LocalDateTime now) {
+		retireAdmin(now);
+		this.nickname = "탈퇴회원#" + id;
+	}
+
+	/** 관리자를 뺄 때. 탈퇴와 같지만 그 관리자가 쓴 공지가 같은 이름으로 보이도록 별명은 남긴다. */
+	public void retireAdmin(LocalDateTime now) {
 		this.status = UserStatus.WITHDRAWN;
 		this.email = null;
 		this.emailVerifiedAt = null;
 		this.passwordHash = null;
 		this.profileImage = null;
-		this.nickname = "탈퇴회원#" + id;
 		this.deletedAt = now;
 	}
 

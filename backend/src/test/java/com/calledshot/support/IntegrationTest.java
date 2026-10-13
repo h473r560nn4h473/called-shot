@@ -42,6 +42,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import com.calledshot.TestcontainersConfiguration;
@@ -65,7 +66,6 @@ import com.jayway.jsonpath.JsonPath;
 @TestPropertySource(properties = {
 		"kakao.rest-api-key=",
 		"public-data.service-key=",
-		"app.admin-emails=admin@calledshot.test,boss@calledshot.test",
 		"jwt.secret=Y2FsbGVkLXNob3QtdGVzdC1zZWNyZXQta2V5LTMyLWJ5dGVzISE=",
 		"app.upload.dir=build/test-uploads",
 		"app.upload.private-dir=build/test-uploads-private",
@@ -131,6 +131,18 @@ public abstract class IntegrationTest {
 								.formatted(token, nickname)))
 				.andReturn().getResponse().getContentAsString();
 		return ((Number) JsonPath.read(body, "$.id")).longValue();
+	}
+
+	/** 관리자는 서버 명령으로만 만든다. 테스트에서는 가입시킨 뒤 권한만 바꾼다. */
+	protected long signUpAdmin(String email, String nickname) throws Exception {
+		long id = signUp(email, nickname);
+		jdbc.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", id);
+		// 트랜잭션 없이 도는 테스트는 기억해 둔 엔티티가 없다
+		if (TransactionSynchronizationManager.isActualTransactionActive()) {
+			clearPersistenceContext();
+		}
+		userAccessCache.clear();
+		return id;
 	}
 
 	protected ResultActions login(String email, String password) throws Exception {

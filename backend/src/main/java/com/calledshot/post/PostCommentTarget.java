@@ -33,7 +33,7 @@ public class PostCommentTarget implements CommentTarget {
 	public CommentedContent lock(Long targetId, boolean openOnly) {
 		return postRepository.findByIdForUpdate(targetId)
 				.filter(post -> !openOnly || post.isPublic())
-				.map(post -> new CommentedContent(post.getAuthor().getId(), post.isPublic()))
+				.map(post -> new CommentedContent(post.getAuthor().getId(), post.isPublic(), post.getType() == PostType.NOTICE))
 				.orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
 	}
 

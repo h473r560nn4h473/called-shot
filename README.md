@@ -97,6 +97,15 @@ sudo tailscale funnel --bg 8080
 docker compose -f deploy/compose.prod.yml run --rm backend --calledshot.import-stores=all
 ```
 
+- 관리자 계정은 웹에서 만들거나 바꿀 수 없고, 서버에서 명령으로만 다룬다. 비밀번호는 화면에 보이지 않게 두 번 묻는다. 별명은 조율자 α, β, γ … 차례로 붙는다.
+
+```bash
+./deploy/admin.sh create admin@example.com    # 만들기
+./deploy/admin.sh password admin@example.com  # 비밀번호 바꾸기(모든 기기에서 소등)
+./deploy/admin.sh remove admin@example.com    # 빼기(쓴 공지는 같은 이름으로 남는다)
+./deploy/admin.sh list
+```
+
 ## 테스트
 
 ```bash

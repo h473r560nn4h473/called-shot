@@ -21,7 +21,7 @@ class RestaurantManagementTest extends IntegrationTest {
 
 	@BeforeEach
 	void setUp() throws Exception {
-		signUp("admin@calledshot.test", "관리자");
+		signUpAdmin("admin@calledshot.test", "관리자");
 		adminToken = accessTokenFor("admin@calledshot.test");
 		restaurantId = insertRestaurant("1001", "별식당", "음식 › 한식 › 백반/한정식", 37.5665, 126.9780);
 		insertRestaurant("1002", "고둥분식", "음식 › 기타 간이 › 김밥/만두/분식", 37.5665, 126.9781);
