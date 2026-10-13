@@ -24,6 +24,7 @@ import com.calledshot.global.web.PageResponse;
 import com.calledshot.notification.NotificationRequested;
 import com.calledshot.notification.NotificationTargetType;
 import com.calledshot.notification.NotificationType;
+import com.calledshot.user.Role;
 import com.calledshot.user.User;
 import com.calledshot.user.UserRepository;
 
@@ -78,6 +79,9 @@ public class CommentService {
 		User author = userRepository.findById(userId)
 				.filter(User::isActive)
 				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+		if (author.getRole() == Role.ADMIN && !commented.notice()) {
+			throw new BusinessException(ErrorCode.ADMIN_NOT_ALLOWED);
+		}
 		Comment comment = parentId == null
 				? Comment.root(targetType, targetId, author, content)
 				: replyTo(targetType, targetId, parentId, author, content);

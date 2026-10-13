@@ -20,6 +20,7 @@ const SORTS: { value: ReviewSort; label: string }[] = [
 
 /** 가게의 공개 리뷰 목록. 정렬을 바꿀 수 있고 10개씩 더 불러온다. */
 export default function ReviewSection({ restaurantId, count }: { restaurantId: number; count: number }) {
+  const { isAdmin } = useAuth()
   const [sort, setSort] = useState<ReviewSort>('latest')
   const list = useInfiniteQuery({
     queryKey: ['reviews', restaurantId, sort],
@@ -42,10 +43,10 @@ export default function ReviewSection({ restaurantId, count }: { restaurantId: n
               </button>
             ))}
           </div>
-          <Link to={`/restaurants/${restaurantId}/reviews/new`}
+          {!isAdmin && <Link to={`/restaurants/${restaurantId}/reviews/new`}
                 className="rounded-md bg-[linear-gradient(180deg,var(--color-violet),var(--color-violet-dark))] px-3 py-1.5 text-sm font-bold text-white shadow-[0_0_14px_rgba(130,100,255,.35)]">
             후기 쓰기
-          </Link>
+          </Link>}
         </div>
       </div>
       {list.isPending && <Spinner label="후기를 불러오는 중" />}
@@ -64,7 +65,7 @@ export default function ReviewSection({ restaurantId, count }: { restaurantId: n
 }
 
 function ReviewItem({ review }: { review: Review }) {
-  const { me } = useAuth()
+  const { me, isAdmin } = useAuth()
   const requireLogin = useRequireLogin()
   const queryClient = useQueryClient()
   const [voting, setVoting] = useState(false)
@@ -146,7 +147,7 @@ function ReviewItem({ review }: { review: Review }) {
               <Link to={`/reviews/${review.id}/edit`} state={{ review }}>고치기</Link>
               <button type="button" onClick={() => void remove()}>지우기</button>
             </>
-          ) : (
+          ) : !isAdmin && (
             <button type="button" aria-label="후기 신고" onClick={() => requireLogin() && setReporting(true)}>신고</button>
           )}
         </span>

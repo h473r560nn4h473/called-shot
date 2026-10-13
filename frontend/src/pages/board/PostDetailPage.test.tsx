@@ -82,3 +82,22 @@ test('새로고침 직후 비회원으로 받은 서신도 세션이 돌아오�
 
   await waitFor(() => expect(screen.getByRole('button', { name: '추천 2' })).toHaveAttribute('aria-pressed', 'true'))
 })
+
+test('관리자는 일반 서신에 답신·신고·추천하지 않고 수만 본다', async () => {
+  logIn({ ...ME, role: 'ADMIN' })
+  renderRoute('/board/3')
+
+  expect(await screen.findByLabelText('추천 2')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /추천/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '서신 신고' })).not.toBeInTheDocument()
+  expect(await screen.findByText('첫 답신을 남겨 보세요.')).toBeInTheDocument()
+  expect(screen.queryByLabelText('답신 쓰기')).not.toBeInTheDocument()
+})
+
+test('관리자도 공지 아래에는 답신을 쓸 수 있다', async () => {
+  logIn({ ...ME, role: 'ADMIN' })
+  vi.mocked(fetchPost).mockResolvedValue(detail({ type: 'NOTICE' }))
+  renderRoute('/board/3')
+
+  expect(await screen.findByLabelText('답신 쓰기')).toBeInTheDocument()
+})

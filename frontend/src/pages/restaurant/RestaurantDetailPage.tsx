@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { getErrorMessage } from '@/api/client'
 import { fetchRestaurant } from '@/api/restaurant'
+import { useAuth } from '@/auth/useAuth'
 import DarkMap from '@/components/DarkMap'
 import PageHeader from '@/components/PageHeader'
 import { Alert, Card, Spinner } from '@/components/ui'
@@ -20,6 +21,7 @@ export default function RestaurantDetailPage() {
   const id = Number(useParams().id)
   const wide = useMediaQuery(WIDE_SCREEN)
   const notice = (useLocation().state as { notice?: string } | null)?.notice
+  const { isAdmin } = useAuth()
   const { state: place } = usePlace()
   const from = place.status === 'ready' ? place.place : undefined
   const detail = useQuery({ queryKey: ['restaurant', id], queryFn: () => fetchRestaurant(id), enabled: Number.isFinite(id) })
@@ -49,8 +51,8 @@ export default function RestaurantDetailPage() {
         <PlaceCard r={r} from={from ?? null} />
         <div>
           <MenuBoard r={r} />
-          {/* 편의점은 상품이 너무 많아 메뉴를 받지 않는다 */}
-          {r.foodGroup !== 'CONVENIENCE' && (
+          {/* 편의점은 상품이 너무 많아 메뉴를 받지 않는다. 관리자는 제보하지 않는다 */}
+          {r.foodGroup !== 'CONVENIENCE' && !isAdmin && (
             <Link to={`/restaurants/${r.id}/menu-submission`}
                   className="mt-2.5 block rounded-md border-[1.5px] border-dashed border-[rgba(190,170,255,.45)] py-2.5 text-center text-[13px] font-bold text-sky">
               + 품목 등록 신청 (차림표 사진 첨부)

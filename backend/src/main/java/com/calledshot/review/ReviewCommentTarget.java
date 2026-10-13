@@ -33,7 +33,7 @@ public class ReviewCommentTarget implements CommentTarget {
 	public CommentedContent lock(Long targetId, boolean openOnly) {
 		return reviewRepository.findByIdForUpdate(targetId)
 				.filter(review -> !openOnly || review.isPublic())
-				.map(review -> new CommentedContent(review.getAuthor().getId(), review.isPublic()))
+				.map(review -> new CommentedContent(review.getAuthor().getId(), review.isPublic(), false))
 				.orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
 	}
 

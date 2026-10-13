@@ -98,14 +98,6 @@ class SignupTest extends IntegrationTest {
 	}
 
 	@Test
-	void adminRoleRequiresVerifiedAdminEmail() throws Exception {
-		signUpVerified("admin@calledshot.test", "password1", "관리자").andExpect(status().isCreated());
-
-		String role = jdbc.queryForObject("SELECT role FROM users WHERE email = 'admin@calledshot.test'", String.class);
-		assertThat(role).isEqualTo("ADMIN");
-	}
-
-	@Test
 	void emailTakenAfterVerificationIs409() throws Exception {
 		// 인증을 마친 뒤 가입하기 전에 같은 이메일로 다른 계정이 먼저 만들어진 경우
 		String token = verifiedTokenFor("me@calledshot.test", "SIGNUP");

@@ -51,14 +51,13 @@ test('제목·본문이 비면 보내기 전에 알려 준다', async () => {
   expect(writePost).not.toHaveBeenCalled()
 })
 
-test('관리자는 공지로 올리고 상단에 고정할 수 있다', async () => {
+test('관리자는 공지만 올리고 상단에 고정할 수 있다', async () => {
   logIn({ ...ME, role: 'ADMIN' })
   vi.mocked(writePost).mockResolvedValue(saved({ id: 7, type: 'NOTICE' }))
   vi.mocked(fetchPost).mockResolvedValue(saved({ id: 7, type: 'NOTICE' }))
   renderRoute('/board/new')
 
-  await userEvent.click(await screen.findByRole('checkbox', { name: '공지로 올리기' }))
-  await userEvent.click(screen.getByRole('checkbox', { name: '목록 맨 위에 고정' }))
+  await userEvent.click(await screen.findByRole('checkbox', { name: '목록 맨 위에 고정' }))
   await userEvent.type(screen.getByLabelText('제목'), '안내')
   await userEvent.type(screen.getByLabelText('본문'), '공지입니다')
   await userEvent.click(screen.getByRole('button', { name: '올리기' }))

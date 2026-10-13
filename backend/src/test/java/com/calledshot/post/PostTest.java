@@ -31,7 +31,7 @@ class PostTest extends IntegrationTest {
 		memberToken = accessTokenFor("me@calledshot.test");
 		signUp("you@calledshot.test", "다른사람");
 		otherToken = accessTokenFor("you@calledshot.test");
-		signUp("admin@calledshot.test", "관리자");
+		signUpAdmin("admin@calledshot.test", "관리자");
 		adminToken = accessTokenFor("admin@calledshot.test");
 	}
 

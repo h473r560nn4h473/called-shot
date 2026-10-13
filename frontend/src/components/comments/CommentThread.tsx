@@ -11,9 +11,13 @@ import { formatDay } from '@/lib/format'
 import { flattenPages } from '@/lib/pages'
 import type { Comment } from '@/types/content'
 
-/** 리뷰·게시글 아래 댓글. 댓글마다 답글을 달 수 있고(한 단계) 내 댓글은 고치거나 지울 수 있다. */
-export default function CommentThread({ target }: { target: CommentTarget }) {
-  const { isLoggedIn } = useAuth()
+/**
+ * 리뷰·게시글 아래 댓글. 댓글마다 답글을 달 수 있고(한 단계) 내 댓글은 고치거나 지울 수 있다.
+ * 관리자는 공지 아래에서만 답신하고 신고하지 않는다.
+ */
+export default function CommentThread({ target, notice = false }: { target: CommentTarget; notice?: boolean }) {
+  const { isLoggedIn, isAdmin } = useAuth()
+  const canReply = !isAdmin || notice
   const location = useLocation()
   const queryClient = useQueryClient()
   const key = ['comments', target.kind, target.id]
@@ -33,7 +37,7 @@ export default function CommentThread({ target }: { target: CommentTarget }) {
   }
 
   const roots = flattenPages(list.data)
-  const actions = { replyTo, setReplyTo, setReporting, refresh, target }
+  const actions = { replyTo, setReplyTo, setReporting, refresh, target, canReply, canReport: !isAdmin }
 
   return (
     <div className="space-y-3">
@@ -72,7 +76,7 @@ export default function CommentThread({ target }: { target: CommentTarget }) {
       {list.hasNextPage && (
         <button type="button" onClick={() => void list.fetchNextPage()} className="text-sm text-sky">답신 더 보기</button>
       )}
-      {isLoggedIn ? (
+      {!canReply ? null : isLoggedIn ? (
         <CommentForm
           label="답신 쓰기"
           submitLabel="등록"
@@ -104,9 +108,11 @@ type RowProps = {
   setReporting: (id: number) => void
   refresh: () => Promise<void>
   target: CommentTarget
+  canReply: boolean
+  canReport: boolean
 }
 
-function CommentRow({ comment, setReplyTo, setReporting, refresh }: RowProps) {
+function CommentRow({ comment, setReplyTo, setReporting, refresh, canReply, canReport }: RowProps) {
   const { me } = useAuth()
   const requireLogin = useRequireLogin()
   const [editing, setEditing] = useState(false)
@@ -155,13 +161,13 @@ function CommentRow({ comment, setReplyTo, setReporting, refresh }: RowProps) {
       {error && <p className="mt-1 text-xs text-bad">{error}</p>}
       {!editing && (
         <div className="mt-1 flex gap-3 text-xs text-muted">
-          <button type="button" onClick={() => requireLogin() && setReplyTo(comment.id)}>답신</button>
+          {canReply && <button type="button" onClick={() => requireLogin() && setReplyTo(comment.id)}>답신</button>}
           {mine ? (
             <>
               <button type="button" onClick={() => setEditing(true)}>수정</button>
               <button type="button" onClick={() => void remove()}>삭제</button>
             </>
-          ) : (
+          ) : canReport && (
             <button type="button" aria-label="답신 신고" onClick={() => requireLogin() && setReporting(comment.id)}>신고</button>
           )}
         </div>

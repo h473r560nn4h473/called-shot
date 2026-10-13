@@ -41,7 +41,8 @@ function PostForm({ title, post, isAdmin }: { title: string; post?: PostDetail; 
   const queryClient = useQueryClient()
   const [heading, setHeading] = useState(post?.title ?? '')
   const [blocks, setBlocks] = useState<Block[]>(() => (post ? parseHtml(post.contentHtml) : emptyBlocks()))
-  const [notice, setNotice] = useState(post?.type === 'NOTICE')
+  // 관리자는 공지만 쓰고 회원은 일반 서신만 쓴다
+  const notice = post ? post.type === 'NOTICE' : isAdmin
   const [pinned, setPinned] = useState(post?.pinned ?? false)
   const [errors, setErrors] = useState<{ title?: string; body?: string; image?: string; form?: string }>({})
   const [busy, setBusy] = useState(false)
@@ -120,11 +121,6 @@ function PostForm({ title, post, isAdmin }: { title: string; post?: PostDetail; 
       <form id="post-form" onSubmit={submit} noValidate className="space-y-3.5 px-3.5 pb-6 lg:mx-auto lg:max-w-[720px] lg:px-0">
         {isAdmin && (
           <Card className="flex flex-wrap gap-x-5 gap-y-2 p-3.5 text-sm">
-            {/* 공지 여부는 처음 쓸 때만 정한다 */}
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={notice} disabled={post !== undefined} onChange={(e) => setNotice(e.target.checked)} className="accent-violet" />
-              공지로 올리기
-            </label>
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={notice && pinned} disabled={!notice} onChange={(e) => setPinned(e.target.checked)} className="accent-violet" />
               목록 맨 위에 고정

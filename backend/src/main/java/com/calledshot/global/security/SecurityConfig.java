@@ -73,6 +73,14 @@ public class SecurityConfig {
 						.requestMatchers("/api/actuator/health",
 								"/api/docs/**", "/api/swagger-ui/**", "/api/swagger-ui.html", "/error").permitAll()
 						.requestMatchers("/api/admin/**").hasRole("ADMIN")
+						// 관리자는 공지와 관리만 한다. 회원 활동과 계정 변경(서버 명령으로만)은 막는다.
+						.requestMatchers(HttpMethod.POST, "/api/reviews/*/comments", "/api/posts/*/votes", "/api/reviews/*/votes",
+								"/api/reports", "/api/restaurants/*/reviews", "/api/restaurants/*/menu-submissions",
+								"/api/store-reports").hasRole("USER")
+						.requestMatchers(HttpMethod.PUT, "/api/reviews/*", "/api/menu-submissions/*",
+								"/api/users/me/profile-image").hasRole("USER")
+						.requestMatchers(HttpMethod.PATCH, "/api/users/me", "/api/users/me/password").hasRole("USER")
+						.requestMatchers(HttpMethod.DELETE, "/api/users/me", "/api/users/me/profile-image").hasRole("USER")
 						.requestMatchers("/api/**").authenticated()
 						.anyRequest().permitAll());
 		return http.build();

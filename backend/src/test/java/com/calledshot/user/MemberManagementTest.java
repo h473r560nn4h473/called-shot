@@ -27,7 +27,7 @@ class MemberManagementTest extends IntegrationTest {
 
 	@BeforeEach
 	void setUp() throws Exception {
-		adminId = signUp("admin@calledshot.test", "관리자");
+		adminId = signUpAdmin("admin@calledshot.test", "관리자");
 		adminToken = accessTokenFor("admin@calledshot.test");
 		memberId = signUp("me@calledshot.test", "별지기");
 		memberToken = accessTokenFor("me@calledshot.test");

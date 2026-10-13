@@ -26,7 +26,7 @@ class DashboardTest extends IntegrationTest {
 
 	@BeforeEach
 	void setUp() throws Exception {
-		signUp("admin@calledshot.test", "관리자");
+		signUpAdmin("admin@calledshot.test", "관리자");
 		adminToken = accessTokenFor("admin@calledshot.test");
 		signUp("me@calledshot.test", "별지기");
 		memberToken = accessTokenFor("me@calledshot.test");

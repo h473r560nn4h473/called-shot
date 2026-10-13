@@ -39,7 +39,7 @@ class StoreReportReviewTest extends IntegrationTest {
 	void setUp() throws Exception {
 		signUp("me@calledshot.test", "별빛");
 		token = accessTokenFor("me@calledshot.test");
-		signUp("admin@calledshot.test", "관리자");
+		signUpAdmin("admin@calledshot.test", "관리자");
 		adminToken = accessTokenFor("admin@calledshot.test");
 		restaurantId = insertRestaurant("9001", "국밥집", "음식 › 한식 › 국/탕/찌개류", 37.5663, 126.9779);
 		when(geocodeService.geocode(anyString())).thenReturn(new GeocodeResponse(37.5180, 126.8947, "문래동"));

@@ -82,6 +82,9 @@ public class PostService {
 		if (request.type() == PostType.NOTICE && author.getRole() != Role.ADMIN) {
 			throw new BusinessException(ErrorCode.FORBIDDEN);
 		}
+		if (request.type() != PostType.NOTICE && author.getRole() == Role.ADMIN) {
+			throw new BusinessException(ErrorCode.ADMIN_NOT_ALLOWED);
+		}
 		checkPinnable(request.type(), request.pinned());
 		HtmlSanitizer.Result content = postImages.sanitize(request.contentHtml(), author.getId(), null);
 		Post post = postRepository.save(Post.write(request.type(), author, request.title(), content.html(),

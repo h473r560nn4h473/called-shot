@@ -30,7 +30,7 @@ class AdminReportTest extends IntegrationTest {
 
 	@BeforeEach
 	void setUp() throws Exception {
-		adminId = signUp("admin@calledshot.test", "관리자");
+		adminId = signUpAdmin("admin@calledshot.test", "관리자");
 		adminToken = accessTokenFor("admin@calledshot.test");
 		ownerToken = tokenOf(insertUser("글쓴이"));
 		for (int i = 1; i <= 6; i++) {

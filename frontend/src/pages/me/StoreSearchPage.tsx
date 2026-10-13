@@ -133,6 +133,8 @@ function SearchResults() {
 }
 
 function NewStoreLink() {
+  const { isAdmin } = useAuth()
+  if (isAdmin) return null
   return (
     <Link to="/store-reports/new" className="mt-2 block text-sky underline underline-offset-2">
       찾는 가게가 없나요? 새 가게 제보

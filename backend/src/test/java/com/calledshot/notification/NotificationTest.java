@@ -46,7 +46,7 @@ class NotificationTest extends IntegrationTest {
 	void setUp() throws Exception {
 		signUp("me@calledshot.test", "별지기");
 		ownerToken = accessTokenFor("me@calledshot.test");
-		signUp("admin@calledshot.test", "관리자");
+		signUpAdmin("admin@calledshot.test", "관리자");
 		adminToken = accessTokenFor("admin@calledshot.test");
 		aliceToken = tokenOf(insertUser("앨리스"));
 		bobToken = tokenOf(insertUser("밥"));
