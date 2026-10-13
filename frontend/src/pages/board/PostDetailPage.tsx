@@ -30,7 +30,7 @@ export default function PostDetailPage() {
 }
 
 function PostBody({ post }: { post: PostDetail }) {
-  const { me } = useAuth()
+  const { me, isAdmin } = useAuth()
   const requireLogin = useRequireLogin()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -92,7 +92,7 @@ function PostBody({ post }: { post: PostDetail }) {
                 <Link to={`/board/${post.id}/edit`}>고치기</Link>
                 <button type="button" onClick={() => void remove()}>지우기</button>
               </>
-            ) : (
+            ) : !isAdmin && (
               <button type="button" aria-label="서신 신고" onClick={() => requireLogin() && setReporting(true)}>신고</button>
             )}
           </span>
@@ -103,7 +103,7 @@ function PostBody({ post }: { post: PostDetail }) {
       {!post.hidden && (
         <Card className="p-4">
           <h2 className="mb-3 text-sm font-bold">답신 {post.commentCount}</h2>
-          <CommentThread target={{ kind: 'posts', id: post.id }} />
+          <CommentThread target={{ kind: 'posts', id: post.id }} notice={post.type === 'NOTICE'} />
         </Card>
       )}
       {reporting && <ReportDialog targetType="POST" targetId={post.id} onClose={() => setReporting(false)} />}

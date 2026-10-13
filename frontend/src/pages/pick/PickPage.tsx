@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useAuth } from '@/auth/useAuth'
 import HoleAnswer from '@/components/HoleAnswer'
 import HoleGlitch from '@/components/HoleGlitch'
 import HoleScramble from '@/components/HoleScramble'
@@ -52,6 +53,7 @@ function priceText({ restaurant, menu }: PickResult) {
 /** 계시 화면: 공을 두 바퀴 굴리면 문이 열리고 구멍 속에 메뉴·가격·가게가 떠오른다. */
 export default function PickPage() {
   const { state: place, choose, locateHere } = usePlace()
+  const { isAdmin } = useAuth()
   const wide = useMediaQuery(WIDE_SCREEN)
   const reducedMotion = useReducedMotion()
   const ballSize = wide ? WIDE_BALL_SIZE : BALL_SIZE
@@ -198,7 +200,7 @@ export default function PickPage() {
             <ResultConstellation
               show={result !== undefined}
               storeHref={result ? `/restaurants/${result.restaurant.id}` : '#'}
-              reportHref={result && !result.menu ? `/restaurants/${result.restaurant.id}/menu-submission` : undefined}
+              reportHref={result && !result.menu && !isAdmin ? `/restaurants/${result.restaurant.id}/menu-submission` : undefined}
               kakaoHref={result ? kakaoMapLink(result.restaurant.name, result.restaurant.lat, result.restaurant.lng) : 'https://map.kakao.com'}
               ballSize={ballSize}
               reducedMotion={reducedMotion}

@@ -82,38 +82,43 @@ export default function MePage() {
         {linked && <Alert tone="info">{providerLabel(linked)} 연동을 마쳤어요.</Alert>}
         {linkError && <Alert>{linkError}</Alert>}
 
-        <Card className="py-3">
-          <ul aria-label="활동" className="grid grid-cols-3 text-center">
-            <li><b className="block text-base text-text">{reviews.data?.totalElements ?? '-'}</b><span className="text-[11.5px] text-muted">후기</span></li>
-            <li><b className="block text-base text-text">{menuSubmissions.data?.totalElements ?? '-'}</b><span className="text-[11.5px] text-muted">품목 제보</span></li>
-            <li><b className="block text-base text-text">{storeReports.data?.totalElements ?? '-'}</b><span className="text-[11.5px] text-muted">가게 제보</span></li>
-          </ul>
-        </Card>
+        {/* 관리자는 후기·제보를 하지 않으므로 활동 수와 내 후기를 두지 않는다 */}
+        {!isAdmin && (
+          <>
+            <Card className="py-3">
+              <ul aria-label="활동" className="grid grid-cols-3 text-center">
+                <li><b className="block text-base text-text">{reviews.data?.totalElements ?? '-'}</b><span className="text-[11.5px] text-muted">후기</span></li>
+                <li><b className="block text-base text-text">{menuSubmissions.data?.totalElements ?? '-'}</b><span className="text-[11.5px] text-muted">품목 제보</span></li>
+                <li><b className="block text-base text-text">{storeReports.data?.totalElements ?? '-'}</b><span className="text-[11.5px] text-muted">가게 제보</span></li>
+              </ul>
+            </Card>
 
-        <Card>
-          <h2 className="px-4 pt-3.5 pb-1.5 text-sm font-bold">내 후기</h2>
-          {reviews.isPending && <Spinner label="내 후기를 불러오는 중" />}
-          {reviews.isError && <div className="px-4 pb-4"><Alert>{getErrorMessage(reviews.error, '내 후기를 불러오지 못했어요.')}</Alert></div>}
-          {reviews.data?.content.length === 0 && <p className="px-4 pb-4 text-sm text-muted">아직 쓴 후기가 없어요.</p>}
-          {reviews.data?.content.map((r) => (
-            <div key={r.id} className="border-t border-line px-4 py-3 first-of-type:border-t-0">
-              <div className="flex items-center justify-between gap-2 text-sm">
-                <Link to={`/restaurants/${r.restaurantId}`} className="truncate">{r.restaurantName}</Link>
-                <span className="flex shrink-0 items-center gap-2">
-                  {/* 대기·반려된 리뷰는 가게 화면에 보이지 않으므로 여기서 고치러 간다 */}
-                  {r.status !== 'APPROVED' && !r.hidden && (
-                    <Link to={`/reviews/${r.id}/edit`} state={{ review: r }} className="text-xs text-sky">고치기</Link>
-                  )}
-                  <StatusPill status={r.status} hidden={r.hidden} />
-                </span>
-              </div>
-              {r.status === 'REJECTED' && r.rejectReason
-                ? <p className="mt-1.5 rounded-[4px] border border-[rgba(255,110,90,.4)] bg-[rgba(255,110,90,.12)] px-2 py-1.5 text-xs text-bad">반려 사유: {r.rejectReason}</p>
-                : <p className="mt-0.5 text-xs text-muted">{'★'.repeat(r.rating)} · {r.visitDate}</p>}
-            </div>
-          ))}
-          {reviews.data && <div className="py-3"><Pager page={reviewPage} totalPages={reviews.data.totalPages} onChange={(page) => turnPage('reviewPage', page)} /></div>}
-        </Card>
+            <Card>
+              <h2 className="px-4 pt-3.5 pb-1.5 text-sm font-bold">내 후기</h2>
+              {reviews.isPending && <Spinner label="내 후기를 불러오는 중" />}
+              {reviews.isError && <div className="px-4 pb-4"><Alert>{getErrorMessage(reviews.error, '내 후기를 불러오지 못했어요.')}</Alert></div>}
+              {reviews.data?.content.length === 0 && <p className="px-4 pb-4 text-sm text-muted">아직 쓴 후기가 없어요.</p>}
+              {reviews.data?.content.map((r) => (
+                <div key={r.id} className="border-t border-line px-4 py-3 first-of-type:border-t-0">
+                  <div className="flex items-center justify-between gap-2 text-sm">
+                    <Link to={`/restaurants/${r.restaurantId}`} className="truncate">{r.restaurantName}</Link>
+                    <span className="flex shrink-0 items-center gap-2">
+                      {/* 대기·반려된 리뷰는 가게 화면에 보이지 않으므로 여기서 고치러 간다 */}
+                      {r.status !== 'APPROVED' && !r.hidden && (
+                        <Link to={`/reviews/${r.id}/edit`} state={{ review: r }} className="text-xs text-sky">고치기</Link>
+                      )}
+                      <StatusPill status={r.status} hidden={r.hidden} />
+                    </span>
+                  </div>
+                  {r.status === 'REJECTED' && r.rejectReason
+                    ? <p className="mt-1.5 rounded-[4px] border border-[rgba(255,110,90,.4)] bg-[rgba(255,110,90,.12)] px-2 py-1.5 text-xs text-bad">반려 사유: {r.rejectReason}</p>
+                    : <p className="mt-0.5 text-xs text-muted">{'★'.repeat(r.rating)} · {r.visitDate}</p>}
+                </div>
+              ))}
+              {reviews.data && <div className="py-3"><Pager page={reviewPage} totalPages={reviews.data.totalPages} onChange={(page) => turnPage('reviewPage', page)} /></div>}
+            </Card>
+          </>
+        )}
 
         <Card>
           <h2 className="px-4 pt-3.5 pb-1.5 text-sm font-bold">내 서신</h2>
@@ -151,15 +156,15 @@ export default function MePage() {
         </Card>
 
         <Card className="lg:col-start-1! lg:row-span-7 lg:row-start-1">
-          {[
+          {/* 관리자 계정은 서버에서만 바꾸고 회원 활동도 하지 않으므로 가게 검색만 남긴다 */}
+          {(isAdmin ? [['/me/stores', '가게 검색', ICONS.search]] : [
             ['/me/profile', '별명·대표 사진 바꾸기', ICONS.profile],
             ...(me.hasPassword ? [['/me/password', '비밀번호 바꾸기', ICONS.password]] : []),
             ['/me/social', '외부 계정 연동', ICONS.link],
             ['/me/stores', '가게 검색', ICONS.search],
             ['/me/menu-submissions', '품목 등록 신청 내역', ICONS.list],
             ['/me/store-reports', '내 가게 제보', ICONS.pin],
-            ...(isAdmin ? [['/admin', '관리자 화면', ICONS.shield]] : []),
-          ].map(([to, label, icon]) => (
+          ]).map(([to, label, icon]) => (
             <Link key={to} to={to} className={`${ROW} first:border-t-0`}>
               <RowIcon d={icon} />{label}<span className="ml-auto text-muted">›</span>
             </Link>
@@ -167,9 +172,11 @@ export default function MePage() {
           <button type="button" onClick={logout} className={`${ROW} w-full`}>
             <RowIcon d={ICONS.moon} />소등<span className="ml-auto text-muted">›</span>
           </button>
-          <Link to="/me/withdraw" className={`${ROW} text-bad`}>
-            <RowIcon d={ICONS.fade} dashed className="text-bad" />소멸<span className="ml-auto text-muted">›</span>
-          </Link>
+          {!isAdmin && (
+            <Link to="/me/withdraw" className={`${ROW} text-bad`}>
+              <RowIcon d={ICONS.fade} dashed className="text-bad" />소멸<span className="ml-auto text-muted">›</span>
+            </Link>
+          )}
         </Card>
       </div>
     </>
@@ -186,7 +193,6 @@ const ICONS = {
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM16 16l4 4',
   list: 'M9 4h6v3H9ZM7 5.5H5V21h14V5.5h-2M9 11h6M9 15h6',
   pin: 'M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11ZM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
-  shield: 'M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6Z',
   moon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z',
   fade: 'M12 3c.6 4.8 2.6 6.8 7.5 7.5-4.9.7-6.9 2.7-7.5 7.5-.6-4.8-2.6-6.8-7.5-7.5C9.4 9.8 11.4 7.8 12 3Z',
 }

@@ -170,3 +170,25 @@ test('profileUsesMiniBallAndStatusBadges: 공 그림·활동 수·상태 배지�
   expect(await screen.findByText('내 답신')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: '점심 이야기' })).toHaveAttribute('href', '/board/8')
 })
+
+test('관리자 성좌에는 가게 검색과 소등만 있고, 관리자 화면은 종 옆의 눈으로 간다', async () => {
+  tokenStore.set('token')
+  vi.mocked(fetchMe).mockResolvedValue({ id: 1, email: 'admin@calledshot.test', nickname: '조율자 α', role: 'ADMIN', profileImageUrl: null, hasPassword: true, socialProviders: [] })
+  renderRoute('/me')
+
+  expect(await screen.findByRole('link', { name: /가게 검색/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /소등/ })).toBeInTheDocument()
+  for (const name of [/별명·대표 사진/, /비밀번호 바꾸기/, /외부 계정 연동/, /품목 등록 신청 내역/, /내 가게 제보/, /소멸/]) {
+    expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
+  }
+  expect(screen.getByRole('link', { name: '관리자 화면' })).toHaveAttribute('href', '/admin')
+})
+
+test('일반 회원에게는 관리자 화면으로 가는 눈이 없다', async () => {
+  tokenStore.set('token')
+  vi.mocked(fetchMe).mockResolvedValue({ id: 1, email: 'me@calledshot.test', nickname: '별지기', role: 'USER', profileImageUrl: null, hasPassword: true, socialProviders: [] })
+  renderRoute('/me')
+
+  expect(await screen.findByRole('link', { name: /소멸/ })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: '관리자 화면' })).not.toBeInTheDocument()
+})

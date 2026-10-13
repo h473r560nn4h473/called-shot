@@ -1,3 +1,4 @@
+import { useAuth } from '@/auth/useAuth'
 import type { VoteResult, VoteType } from '@/types/content'
 
 type Props = VoteResult & {
@@ -17,9 +18,14 @@ export function VoteStar({ bright, className = 'h-3.5 w-3.5' }: { bright: boolea
   )
 }
 
-/** 추천·비추천 버튼. 내가 누른 쪽이 눌린 상태로 보인다. */
+/** 추천·비추천 버튼. 내가 누른 쪽이 눌린 상태로 보인다. 관리자는 평가하지 않으므로 개수만 보인다. */
 export default function VoteButtons({ upCount, downCount, myVote, busy, onVote }: Props) {
-  const button = (type: VoteType, label: string, count: number) => (
+  const { isAdmin } = useAuth()
+  const button = (type: VoteType, label: string, count: number) => isAdmin ? (
+    <span aria-label={`${label} ${count}`} className="flex items-center gap-1 rounded-md border border-line px-2.5 py-1 text-xs text-muted">
+      <VoteStar bright={type === 'UP'} />{count}
+    </span>
+  ) : (
     <button
       type="button"
       aria-label={`${label} ${count}`}
