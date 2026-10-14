@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
-import { afterEach } from 'vitest'
+import { afterEach, beforeEach } from 'vitest'
+import { saveLocationConsent } from '@/lib/locationConsent'
 
 // 파일마다 첫 화면은 모듈을 처음 불러오느라 느려서 여러 파일을 함께 돌리면 기본 1초를 넘길 때가 있다
 configure({ asyncUtilTimeout: 3000 })
@@ -38,3 +39,6 @@ Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
     return kind === '2d' ? fakeContext2d(this) : null
   },
 })
+
+// 대부분의 화면 테스트는 위치 동의를 마친 기기라고 본다. 동의 전 흐름은 그 테스트에서 지운다
+beforeEach(() => saveLocationConsent())

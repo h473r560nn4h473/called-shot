@@ -25,6 +25,11 @@ export async function changePassword(currentPassword: string, newPassword: strin
   await client.patch('/users/me/password', { currentPassword, newPassword })
 }
 
+/** 외부 계정으로 처음 점등한 회원이 지금 판의 약관에 동의한다. */
+export async function agreeToTerms(): Promise<void> {
+  await client.post('/users/me/terms-agreement')
+}
+
 /** 비밀번호가 있는 회원은 password 이고 소셜로만 가입한 회원은 confirmation("탈퇴합니다"). */
 export async function withdraw(body: { password?: string; confirmation?: string }): Promise<void> {
   await client.delete('/users/me', { data: body })

@@ -6,6 +6,7 @@ import { fetchRestaurant, searchRestaurants } from '@/api/restaurant'
 import { deleteReview, restaurantReviews, voteReview } from '@/api/review'
 import { tokenStore } from '@/auth/token'
 import { kakaoMapLink } from '@/lib/format'
+import { saveLocationConsent } from '@/lib/locationConsent'
 import { allowLocation, logIn, ME, page, restaurant, review } from '@/test/fixtures'
 import { renderRoute } from '@/test/renderRoute'
 
@@ -17,6 +18,7 @@ vi.mock('@/api/me')
 
 beforeEach(() => {
   localStorage.clear()
+  saveLocationConsent()
   allowLocation()
   vi.mocked(fetchRestaurant).mockResolvedValue(restaurant())
   vi.mocked(restaurantReviews).mockResolvedValue(page([review()]))

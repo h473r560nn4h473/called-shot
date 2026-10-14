@@ -5,7 +5,9 @@ import { login, nicknameExists, signup } from '@/api/auth'
 import { getErrorMessage } from '@/api/client'
 import { tokenStore } from '@/auth/token'
 import PageHeader from '@/components/PageHeader'
+import TermsConsent from '@/components/TermsConsent'
 import { Alert, Button, Card, Field } from '@/components/ui'
+import { allAgreed, NO_CONSENT } from '@/lib/consent'
 import { useBlurCheck } from '@/lib/useBlurCheck'
 import { confirmError, nicknameError, PASSWORD_RULE, passwordError } from '@/lib/validation'
 import EmailVerifyStep from '@/pages/auth/EmailVerifyStep'
@@ -22,6 +24,9 @@ export default function SignupPage() {
   const nicknameCheck = useBlurCheck(nickname, (value) => nicknameError(value.trim()))
   // 별명 중복은 서버에 물어봐야 해서 보낼 때만 안다
   const [nicknameTaken, setNicknameTaken] = useState<string>()
+  const [consent, setConsent] = useState(NO_CONSENT)
+  // 약관 동의를 마쳐야 전자우편 인증 단계로 넘어간다
+  const [agreed, setAgreed] = useState(false)
   const [formError, setFormError] = useState<string>()
   const [busy, setBusy] = useState(false)
 
@@ -37,7 +42,7 @@ export default function SignupPage() {
         setNicknameTaken('이미 쓰고 있는 별명이에요.')
         return
       }
-      await signup({ verificationToken: verified.token, password, nickname: nickname.trim() })
+      await signup({ verificationToken: verified.token, password, nickname: nickname.trim(), agreedToTerms: true })
       const { accessToken } = await login(verified.email, password)
       tokenStore.set(accessToken)
       await queryClient.invalidateQueries({ queryKey: ['me'] })
@@ -53,17 +58,27 @@ export default function SignupPage() {
 
   return (
     <>
-      <PageHeader title="회원가입" back />
+      <PageHeader title="성좌 등록" back />
       <div className="narrow space-y-4 px-4">
         {/* 끝낸 단계는 초록 체크이고 지금 단계는 보라 */}
         <ol className="flex gap-1.5 text-[11.5px] font-bold">
-          <li className={`flex-1 rounded-md border py-1.5 text-center ${verified ? 'border-[rgba(60,190,140,.4)] text-ok' : 'border-[#8f7cf0] bg-violet/30 text-white'}`}>
-            1. 전자우편 인증{verified && <> <span className="text-ok">✓</span></>}
-          </li>
-          <li className={`flex-1 rounded-md border py-1.5 text-center ${verified ? 'border-[#8f7cf0] bg-violet/30 text-white' : 'border-line text-muted'}`}>2. 비밀번호·별명</li>
+          {['약관 동의', '전자우편 인증', '비밀번호·별명'].map((label, i) => {
+            const step = !agreed ? 0 : !verified ? 1 : 2
+            const style = i < step ? 'border-[rgba(60,190,140,.4)] text-ok' : i === step ? 'border-[#8f7cf0] bg-violet/30 text-white' : 'border-line text-muted'
+            return (
+              <li key={label} className={`flex-1 rounded-md border py-1.5 text-center ${style}`}>
+                {i + 1}. {label}{i < step && <> <span className="text-ok">✓</span></>}
+              </li>
+            )
+          })}
         </ol>
         <Card className="p-4">
-          {!verified ? (
+          {!agreed ? (
+            <div className="space-y-4">
+              <TermsConsent value={consent} onChange={setConsent} />
+              <Button type="button" className="w-full" disabled={!allAgreed(consent)} onClick={() => setAgreed(true)}>다음</Button>
+            </div>
+          ) : !verified ? (
             <EmailVerifyStep purpose="SIGNUP" onVerified={(email, token) => setVerified({ email, token })} />
           ) : (
             <form onSubmit={submit} className="space-y-4" noValidate>

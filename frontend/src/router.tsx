@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
 import RootLayout from '@/layouts/RootLayout'
+import AgreePage from '@/pages/auth/AgreePage'
 import BoardPage from '@/pages/board/BoardPage'
 import PostDetailPage from '@/pages/board/PostDetailPage'
 import PostFormPage from '@/pages/board/PostFormPage'
@@ -13,6 +14,10 @@ import {
   MenuSubmissionsPage, PasswordChangePage, ProfileEditPage, SocialAccountsPage, StoreReportsPage, WithdrawPage,
 } from '@/pages/me/MeSubPages'
 import StoreSearchPage, { StoreSearchRedirect } from '@/pages/me/StoreSearchPage'
+import CreditsPage from '@/pages/legal/CreditsPage'
+import LocationTermsPage from '@/pages/legal/LocationTermsPage'
+import PrivacyPage from '@/pages/legal/PrivacyPage'
+import TermsPage from '@/pages/legal/TermsPage'
 import NotFoundPage from '@/pages/NotFoundPage'
 import NotificationsPage from '@/pages/NotificationsPage'
 import PickPage from '@/pages/pick/PickPage'
@@ -48,6 +53,11 @@ export const routes: RouteObject[] = [
       { path: 'signup', element: <SignupPage /> },
       { path: 'password/reset', element: <PasswordResetPage /> },
       { path: 'oauth/callback', element: <OAuthCallbackPage /> },
+      { path: 'agree', element: <AgreePage /> },
+      { path: 'terms', element: <TermsPage /> },
+      { path: 'privacy', element: <PrivacyPage /> },
+      { path: 'location-terms', element: <LocationTermsPage /> },
+      { path: 'credits', element: <CreditsPage /> },
       { path: 'me', element: <MePage /> },
       { path: 'me/profile', element: <ProfileEditPage /> },
       { path: 'me/password', element: <PasswordChangePage /> },
