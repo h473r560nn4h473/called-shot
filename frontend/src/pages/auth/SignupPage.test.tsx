@@ -17,8 +17,15 @@ beforeEach(() => {
   vi.mocked(login).mockResolvedValue({ accessToken: 'token-1', expiresIn: 1800 })
 })
 
+/** 첫 단계: 약관을 모두 동의하고 다음으로 */
+async function agreeAll() {
+  await userEvent.click(screen.getByLabelText('모두 동의'))
+  await userEvent.click(screen.getByRole('button', { name: '다음' }))
+}
+
 test('전자우편 → 인증코드 → 비밀번호·별명 순서로 가입하고 바로 로그인한다', async () => {
   renderRoute('/signup')
+  await agreeAll()
 
   await userEvent.type(screen.getByLabelText('전자우편'), 'me@calledshot.test')
   await userEvent.click(screen.getByRole('button', { name: '인증코드 받기' }))
@@ -34,12 +41,13 @@ test('전자우편 → 인증코드 → 비밀번호·별명 순서로 가입하
   await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
 
   await waitFor(() => expect(tokenStore.get()).toBe('token-1'))
-  expect(signup).toHaveBeenCalledWith({ verificationToken: 'verified-token', password: 'password1', nickname: '별지기' })
+  expect(signup).toHaveBeenCalledWith({ verificationToken: 'verified-token', password: 'password1', nickname: '별지기', agreedToTerms: true })
   expect(login).toHaveBeenCalledWith('me@calledshot.test', 'password1')
 })
 
 test('비밀번호 규칙에 맞지 않으면 보내기 전에 알려 준다', async () => {
   renderRoute('/signup')
+  await agreeAll()
   await userEvent.type(screen.getByLabelText('전자우편'), 'me@calledshot.test')
   await userEvent.click(screen.getByRole('button', { name: '인증코드 받기' }))
   await userEvent.type(await screen.findByLabelText('인증코드'), '123456')
@@ -56,6 +64,7 @@ test('비밀번호 규칙에 맞지 않으면 보내기 전에 알려 준다', a
 test('이미 쓰는 별명이면 알려 준다', async () => {
   vi.mocked(nicknameExists).mockResolvedValue(true)
   renderRoute('/signup')
+  await agreeAll()
   await userEvent.type(screen.getByLabelText('전자우편'), 'me@calledshot.test')
   await userEvent.click(screen.getByRole('button', { name: '인증코드 받기' }))
   await userEvent.type(await screen.findByLabelText('인증코드'), '123456')
@@ -72,18 +81,20 @@ test('이미 쓰는 별명이면 알려 준다', async () => {
 
 test('stepsShowDoneMark', async () => {
   renderRoute('/signup')
-  expect(screen.queryByText('✓')).not.toBeInTheDocument()
+  await agreeAll()
+  expect(screen.getAllByText('✓')).toHaveLength(1)
 
   await userEvent.type(screen.getByLabelText('전자우편'), 'me@calledshot.test')
   await userEvent.click(screen.getByRole('button', { name: '인증코드 받기' }))
   await userEvent.type(await screen.findByLabelText('인증코드'), '123456')
   await userEvent.click(screen.getByRole('button', { name: '확인' }))
 
-  expect(await screen.findByText('✓')).toBeInTheDocument()
+  await waitFor(() => expect(screen.getAllByText('✓')).toHaveLength(2))
 })
 
 test('비밀번호 확인이 다르면 보내기 전에 알려 준다', async () => {
   renderRoute('/signup')
+  await agreeAll()
   await userEvent.type(screen.getByLabelText('전자우편'), 'me@calledshot.test')
   await userEvent.click(screen.getByRole('button', { name: '인증코드 받기' }))
   await userEvent.type(await screen.findByLabelText('인증코드'), '123456')
@@ -100,6 +111,7 @@ test('비밀번호 확인이 다르면 보내기 전에 알려 준다', async ()
 
 test('비밀번호 확인은 칸을 벗어날 때 처음 알려 주고, 고치면 바로 사라진다', async () => {
   renderRoute('/signup')
+  await agreeAll()
   await userEvent.type(screen.getByLabelText('전자우편'), 'me@calledshot.test')
   await userEvent.click(screen.getByRole('button', { name: '인증코드 받기' }))
   await userEvent.type(await screen.findByLabelText('인증코드'), '123456')
@@ -121,6 +133,7 @@ test('비밀번호 확인은 칸을 벗어날 때 처음 알려 주고, 고치�
 
 test('비밀번호 규칙도 칸을 벗어날 때 알려 주고, 빈 칸을 지나치기만 하면 알리지 않는다', async () => {
   renderRoute('/signup')
+  await agreeAll()
   await userEvent.type(screen.getByLabelText('전자우편'), 'me@calledshot.test')
   await userEvent.click(screen.getByRole('button', { name: '인증코드 받기' }))
   await userEvent.type(await screen.findByLabelText('인증코드'), '123456')
@@ -134,4 +147,24 @@ test('비밀번호 규칙도 칸을 벗어날 때 알려 주고, 빈 칸을 지�
   await userEvent.type(password, 'short')
   await userEvent.tab()
   expect(password).toHaveAttribute('aria-invalid', 'true')
+})
+
+
+test('약관 단계는 약관마다 본문 상자와 동의 칸이 있고 넷 다 체크해야 넘어간다', async () => {
+  renderRoute('/signup')
+
+  for (const name of ['이용약관 (필수) 본문', '개인정보 수집·이용 (필수) 본문', '위치기반서비스 이용약관 (필수) 본문']) {
+    expect(screen.getByRole('region', { name })).toBeInTheDocument()
+  }
+  const next = screen.getByRole('button', { name: '다음' })
+  expect(next).toBeDisabled()
+  await userEvent.click(screen.getByRole('checkbox', { name: '만 14세 이상입니다 (필수)' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: '이용약관에 동의합니다' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: '개인정보 수집·이용에 동의합니다' }))
+  expect(next).toBeDisabled()
+  await userEvent.click(screen.getByRole('checkbox', { name: '위치기반서비스 이용약관에 동의합니다' }))
+  expect(screen.getByRole('checkbox', { name: '모두 동의' })).toBeChecked()
+  await userEvent.click(next)
+
+  expect(screen.getByLabelText('전자우편')).toBeInTheDocument()
 })

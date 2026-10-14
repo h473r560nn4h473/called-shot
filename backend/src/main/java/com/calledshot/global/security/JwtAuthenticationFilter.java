@@ -26,6 +26,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
 	private static final String BEARER_PREFIX = "Bearer ";
 
+	/** 약관에 아직 동의하지 않은 회원의 권한 이름 */
+	public static final String PENDING = "PENDING";
+
 	private final JwtProvider jwtProvider;
 	private final UserAccessCache userAccessCache;
 
@@ -42,7 +45,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 			jwtProvider.parse(header.substring(BEARER_PREFIX.length()))
 					.flatMap(token -> userAccessCache.activeRole(token.id()).map(role -> new AuthUser(token.id(), role)))
 					.ifPresent(authUser -> {
-						var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + authUser.role().name()));
+						// 약관에 동의하기 전에는 동의 대기 권한만 준다(회원 전용 요청은 TERMS_NOT_AGREED 로 막힌다)
+						String role = userAccessCache.termsAgreed(authUser.id()) ? authUser.role().name() : PENDING;
+						var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + role));
 						SecurityContextHolder.getContext()
 								.setAuthentication(new UsernamePasswordAuthenticationToken(authUser, null, authorities));
 					});

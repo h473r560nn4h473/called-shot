@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import { getErrorMessage } from '@/api/client'
 import { searchRestaurants } from '@/api/restaurant'
 import { useAuth } from '@/auth/useAuth'
+import LocationConsentDialog from '@/components/LocationConsentDialog'
 import PageHeader from '@/components/PageHeader'
 import PlaceForm from '@/components/PlaceForm'
 import { Alert, Card, Spinner } from '@/components/ui'
@@ -62,7 +63,9 @@ function SearchBox() {
 function SearchResults() {
   const [params] = useSearchParams()
   const q = params.get('q')?.trim() ?? ''
-  const { state: place, choose, locateHere } = usePlace()
+  const { state: place, choose, locateHere, agreeLocation, declineLocation } = usePlace()
+  // 회원 정보를 받는 중에는 동의한 회원일 수 있어 동의 창을 띄우지 않는다
+  const { loading: authLoading } = useAuth()
   const [editingPlace, setEditingPlace] = useState(false)
   const ready = place.status === 'ready' ? place.place : undefined
 
@@ -74,6 +77,7 @@ function SearchResults() {
 
   return (
     <div className="space-y-3">
+      {place.status === 'needConsent' && !authLoading && <LocationConsentDialog onAgree={agreeLocation} onDecline={declineLocation} />}
       {place.status === 'needAddress' || editingPlace ? (
         <PlaceForm
           denied={place.status === 'needAddress'}

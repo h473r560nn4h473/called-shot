@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import com.calledshot.auth.TokenCleanupJob;
 import com.calledshot.notification.NotificationCleanupJob;
+import com.calledshot.pick.PickLogCleanupJob;
 import com.calledshot.support.IntegrationTest;
 import com.calledshot.user.SuspensionLiftJob;
 
@@ -24,6 +25,9 @@ class CleanupJobsTest extends IntegrationTest {
 
 	@Autowired
 	SuspensionLiftJob suspensionLiftJob;
+
+	@Autowired
+	PickLogCleanupJob pickLogCleanupJob;
 
 	private LocalDateTime now() {
 		return LocalDateTime.now(clock);
@@ -41,6 +45,19 @@ class CleanupJobsTest extends IntegrationTest {
 
 		assertThat(jdbc.queryForList("SELECT created_at FROM notification WHERE recipient_id = ?",
 				LocalDateTime.class, userId)).hasSize(1).allMatch(createdAt -> createdAt.isAfter(now().minusDays(90)));
+	}
+
+	@Test
+	void deletesPickLogsOlderThan180Days() {
+		long restaurant = insertRestaurant("p-1", "별 국밥", "한식", 37.5, 127.0);
+		String insert = "INSERT INTO pick_log (restaurant_id, radius_m, created_at) VALUES (?, 500, ?)";
+		jdbc.update(insert, restaurant, now().minusDays(180).minusMinutes(1));
+		jdbc.update(insert, restaurant, now().minusDays(180).plusMinutes(1));
+
+		pickLogCleanupJob.run();
+
+		assertThat(jdbc.queryForList("SELECT created_at FROM pick_log", LocalDateTime.class))
+				.hasSize(1).allMatch(createdAt -> createdAt.isAfter(now().minusDays(180)));
 	}
 
 	@Test

@@ -80,7 +80,15 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.PUT, "/api/reviews/*", "/api/menu-submissions/*",
 								"/api/users/me/profile-image").hasRole("USER")
 						.requestMatchers(HttpMethod.PATCH, "/api/users/me", "/api/users/me/password").hasRole("USER")
-						.requestMatchers(HttpMethod.DELETE, "/api/users/me", "/api/users/me/profile-image").hasRole("USER")
+						.requestMatchers(HttpMethod.DELETE, "/api/users/me/profile-image").hasRole("USER")
+						// 약관에 동의하지 않은 회원(PENDING)도 동의하지 않기로 하면 소멸할 수 있어야 한다
+						.requestMatchers(HttpMethod.DELETE, "/api/users/me").hasAnyRole("USER", "PENDING")
+						// 서신·답신 쓰기와 외부 연동은 동의한 회원과 관리자만
+						.requestMatchers(HttpMethod.POST, "/api/posts", "/api/posts/images", "/api/posts/*/comments",
+								"/api/users/me/social-accounts/**").hasAnyRole("USER", "ADMIN")
+						.requestMatchers(HttpMethod.PUT, "/api/posts/*", "/api/comments/*").hasAnyRole("USER", "ADMIN")
+						.requestMatchers(HttpMethod.DELETE, "/api/posts/*", "/api/comments/*",
+								"/api/users/me/social-accounts/**").hasAnyRole("USER", "ADMIN")
 						.requestMatchers("/api/**").authenticated()
 						.anyRequest().permitAll());
 		return http.build();

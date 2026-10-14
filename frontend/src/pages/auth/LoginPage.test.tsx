@@ -72,5 +72,5 @@ test('brandShowsCalledShot', () => {
   const brand = screen.getAllByText('Called Shot').filter((el) => el.classList.contains('text-xl'))
   expect(brand).toHaveLength(1)
   expect(brand[0]).toHaveClass('font-logo')
-  expect(screen.getByRole('link', { name: '비밀번호 찾기' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: '성좌 회상' })).toBeInTheDocument()
 })

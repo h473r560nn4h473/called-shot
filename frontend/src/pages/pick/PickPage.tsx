@@ -3,6 +3,7 @@ import { useAuth } from '@/auth/useAuth'
 import HoleAnswer from '@/components/HoleAnswer'
 import HoleGlitch from '@/components/HoleGlitch'
 import HoleScramble from '@/components/HoleScramble'
+import LocationConsentDialog from '@/components/LocationConsentDialog'
 import MiniBall from '@/components/MiniBall'
 import NotificationBell from '@/components/NotificationBell'
 import OracleBall from '@/components/OracleBall'
@@ -52,8 +53,8 @@ function priceText({ restaurant, menu }: PickResult) {
 
 /** 계시 화면: 공을 두 바퀴 굴리면 문이 열리고 구멍 속에 메뉴·가격·가게가 떠오른다. */
 export default function PickPage() {
-  const { state: place, choose, locateHere } = usePlace()
-  const { isAdmin } = useAuth()
+  const { state: place, choose, locateHere, agreeLocation, declineLocation } = usePlace()
+  const { isAdmin, loading: authLoading } = useAuth()
   const wide = useMediaQuery(WIDE_SCREEN)
   const reducedMotion = useReducedMotion()
   const ballSize = wide ? WIDE_BALL_SIZE : BALL_SIZE
@@ -263,6 +264,8 @@ export default function PickPage() {
           }}
         />
       )}
+      {/* 범위 창 위에 떠야 하므로 범위 창 뒤에 그린다. 회원 정보를 받는 중에는 동의한 회원일 수 있어 띄우지 않는다 */}
+      {place.status === 'needConsent' && !authLoading && <LocationConsentDialog onAgree={agreeLocation} onDecline={declineLocation} />}
 
       {/* 해독 실패 화면 위 효과: 화면 전체에 고정되어 덮고 찢어질 때 공 자리를 흔든다. 움직임 줄이기 설정이면 두지 않는다. */}
       {rare && !reducedMotion && <SignalLoss shakeRef={zoneRef} />}

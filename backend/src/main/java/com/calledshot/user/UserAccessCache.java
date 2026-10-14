@@ -37,9 +37,17 @@ public class UserAccessCache {
 
 	/** 지금 로그인을 인정할 수 있는 회원이면 그 회원의 지금 권한. 정지(기한 안)·탈퇴·없는 회원이면 빈 값. */
 	public Optional<Role> activeRole(Long userId) {
-		UserAccess access = cache.get(userId,
-				id -> userRepository.findById(id).map(UserAccess::of).orElse(UserAccess.MISSING));
+		UserAccess access = access(userId);
 		return access.isActiveAt(LocalDateTime.now(clock)) ? Optional.of(access.role()) : Optional.empty();
+	}
+
+	/** 지금 판의 약관에 동의했는가. 동의하지 않은 회원은 동의 화면과 소멸만 쓸 수 있다. */
+	public boolean termsAgreed(Long userId) {
+		return access(userId).termsAgreed();
+	}
+
+	private UserAccess access(Long userId) {
+		return cache.get(userId, id -> userRepository.findById(id).map(UserAccess::of).orElse(UserAccess.MISSING));
 	}
 
 	/**

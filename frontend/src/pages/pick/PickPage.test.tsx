@@ -2,14 +2,16 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError, AxiosHeaders, type AxiosResponse } from 'axios'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { fetchMe } from '@/api/me'
 import { geocode, pick } from '@/api/pick'
 import { tokenStore } from '@/auth/token'
 import { BACKGROUND_BALL_Y } from '@/lib/constellations'
 import { defaultGroups } from '@/lib/foodGroups'
 import { kakaoMapLink } from '@/lib/format'
+import { saveLocationConsent } from '@/lib/locationConsent'
 import { loadPostcode, type PostcodeApi } from '@/lib/postcode'
 import { rareDeps, RARE_CHANCE } from '@/lib/rareOracle'
-import { allowLocation, denyLocation, logIn } from '@/test/fixtures'
+import { allowLocation, denyLocation, logIn, ME } from '@/test/fixtures'
 import { fakePostcode } from '@/test/postcode'
 import { renderRoute } from '@/test/renderRoute'
 import type { PickResult } from '@/types/pick'
@@ -87,6 +89,7 @@ function allWords() {
 
 beforeEach(() => {
   localStorage.clear()
+  saveLocationConsent()
   allowLocation()
   vi.mocked(pick).mockReset()
   vi.mocked(pick).mockResolvedValue(SOUP)
@@ -1214,3 +1217,73 @@ test('noPlaceWithReducedMotionShowsPlainDarkHole', () => withReducedMotion(async
   await wait(500)
   expect(screen.getByRole('button', { name: '공 굴리기' })).toBeInTheDocument()
 }))
+
+describe('위치 이용 동의', () => {
+  let asked: number
+  beforeEach(() => {
+    localStorage.clear()
+    asked = 0
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition: (ok: PositionCallback) => { asked++; ok({ coords: { latitude: 37.5, longitude: 127 } } as GeolocationPosition) } },
+    })
+  })
+
+  test('동의하지 않은 비회원에게는 브라우저 위치를 묻기 전에 동의 창부터 보여 준다', async () => {
+    renderRoute('/')
+
+    expect(await screen.findByRole('dialog', { name: '현재 위치 쓰기' })).toBeInTheDocument()
+    expect(asked).toBe(0)
+  })
+
+  test('동의하면 기억하고 현재 위치를 묻는다', async () => {
+    renderRoute('/')
+
+    expect(await screen.findByRole('region', { name: '위치기반서비스 이용약관 본문' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /14세/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: '위치기반서비스 이용약관에 동의합니다' }))
+    await userEvent.click(screen.getByRole('button', { name: '동의하고 현재 위치 쓰기' }))
+
+    expect(asked).toBe(1)
+    expect(localStorage.getItem('called-shot:location-consent')).toBe('true')
+    expect(screen.queryByRole('dialog', { name: '현재 위치 쓰기' })).not.toBeInTheDocument()
+  })
+
+  test('주소로 찾기를 고르면 위치를 묻지 않는다', async () => {
+    renderRoute('/')
+
+    await userEvent.click(await screen.findByRole('button', { name: '주소로 찾기' }))
+
+    expect(screen.queryByRole('dialog', { name: '현재 위치 쓰기' })).not.toBeInTheDocument()
+    expect(asked).toBe(0)
+  })
+
+  test('한 번 동의한 기기는 묻지 않고 바로 위치를 쓴다', async () => {
+    localStorage.setItem('called-shot:location-consent', 'true')
+    renderRoute('/')
+
+    await waitFor(() => expect(asked).toBe(1))
+    expect(screen.queryByRole('dialog', { name: '현재 위치 쓰기' })).not.toBeInTheDocument()
+  })
+})
+
+test('약관에 동의한 회원에게는 위치 동의 창이 잠깐도 뜨지 않는다', async () => {
+  localStorage.clear()
+  let asked = 0
+  Object.defineProperty(navigator, 'geolocation', {
+    configurable: true,
+    value: { getCurrentPosition: (ok: PositionCallback) => { asked++; ok({ coords: { latitude: 37.5, longitude: 127 } } as GeolocationPosition) } },
+  })
+  let resolveMe: (me: typeof ME) => void = () => {}
+  tokenStore.set('token')
+  vi.mocked(fetchMe).mockReturnValue(new Promise((resolve) => { resolveMe = resolve }))
+  renderRoute('/')
+
+  await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+  expect(screen.queryByRole('dialog', { name: '현재 위치 쓰기' })).not.toBeInTheDocument()
+  await act(async () => resolveMe({ ...ME, termsAgreed: true }))
+
+  await waitFor(() => expect(asked).toBe(1))
+  expect(screen.queryByRole('dialog', { name: '현재 위치 쓰기' })).not.toBeInTheDocument()
+  tokenStore.set(null)
+})

@@ -18,7 +18,7 @@ export async function confirmVerification(email: string, purpose: VerificationPu
     .data.verificationToken
 }
 
-export async function signup(body: { verificationToken: string; password: string; nickname: string }): Promise<void> {
+export async function signup(body: { verificationToken: string; password: string; nickname: string; agreedToTerms: boolean }): Promise<void> {
   await client.post('/users', body)
 }
 

@@ -5,6 +5,7 @@ import { fetchMe, myComments, myMenuSubmissions, myPosts, myReviews } from '@/ap
 import { searchRestaurants } from '@/api/restaurant'
 import { myStoreReports } from '@/api/storeReport'
 import { tokenStore } from '@/auth/token'
+import { saveLocationConsent } from '@/lib/locationConsent'
 import { allowLocation, logIn, page } from '@/test/fixtures'
 import { renderRoute } from '@/test/renderRoute'
 
@@ -14,6 +15,7 @@ vi.mock('@/api/storeReport')
 
 beforeEach(() => {
   localStorage.clear()
+  saveLocationConsent()
   allowLocation()
   vi.mocked(myReviews).mockResolvedValue(page([]))
   vi.mocked(myPosts).mockResolvedValue(page([]))

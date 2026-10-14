@@ -79,6 +79,7 @@ public enum ErrorCode {
 	USER_NOT_SUSPENDED(HttpStatus.CONFLICT, "정지된 회원이 아닙니다."),
 	ADMIN_SOCIAL_NOT_ALLOWED(HttpStatus.FORBIDDEN, "관리자 계정은 전자우편으로만 점등하며 외부 계정을 쓸 수 없습니다."),
 	ADMIN_NOT_ALLOWED(HttpStatus.FORBIDDEN, "관리자 계정으로는 할 수 없습니다."),
+	TERMS_NOT_AGREED(HttpStatus.FORBIDDEN, "약관에 동의해야 이용할 수 있습니다."),
 	RESERVED_NICKNAME(HttpStatus.BAD_REQUEST, "'조율자'가 들어간 별명은 쓸 수 없습니다."),
 
 	UNSUPPORTED_IMAGE(HttpStatus.BAD_REQUEST, "jpg, png, webp 이미지만 올릴 수 있습니다."),

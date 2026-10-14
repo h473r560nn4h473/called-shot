@@ -84,7 +84,7 @@ class EmailVerificationConcurrencyTest extends IntegrationTest {
 	void simultaneousSignupsWithOneTokenCreateOneAccount() throws Exception {
 		String token = verifiedTokenFor(EMAIL, "SIGNUP");
 
-		int successes = successesOf(i -> () -> userService.signUp(new SignupRequest(token, "password1", "동시가입" + i)));
+		int successes = successesOf(i -> () -> userService.signUp(new SignupRequest(token, "password1", "동시가입" + i, true)));
 
 		assertThat(successes).isEqualTo(1);
 		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email = ?", Integer.class, EMAIL)).isEqualTo(1);

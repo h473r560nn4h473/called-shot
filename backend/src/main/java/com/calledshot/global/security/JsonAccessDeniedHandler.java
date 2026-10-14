@@ -9,6 +9,8 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.stereotype.Component;
 
@@ -27,10 +29,18 @@ public class JsonAccessDeniedHandler implements AccessDeniedHandler {
 	@Override
 	public void handle(HttpServletRequest request, HttpServletResponse response,
 			AccessDeniedException accessDeniedException) throws IOException {
-		response.setStatus(ErrorCode.FORBIDDEN.getStatus().value());
+		ErrorCode code = isPending() ? ErrorCode.TERMS_NOT_AGREED : ErrorCode.FORBIDDEN;
+		response.setStatus(code.getStatus().value());
 		response.setContentType(MediaType.APPLICATION_JSON_VALUE);
 		response.setCharacterEncoding("UTF-8");
-		objectMapper.writeValue(response.getOutputStream(), ErrorResponse.of(ErrorCode.FORBIDDEN));
+		objectMapper.writeValue(response.getOutputStream(), ErrorResponse.of(code));
+	}
+
+	/** 약관에 동의하기 전이라 막힌 것이면 무엇을 해야 하는지 알려 준다. */
+	private static boolean isPending() {
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		return authentication != null && authentication.getAuthorities().stream()
+				.anyMatch(authority -> ("ROLE_" + JwtAuthenticationFilter.PENDING).equals(authority.getAuthority()));
 	}
 
 }

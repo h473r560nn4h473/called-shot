@@ -37,7 +37,7 @@ export default function PasswordResetPage() {
 
   return (
     <>
-      <PageHeader title="비밀번호 재설정" back />
+      <PageHeader title="성좌 회상" back />
       <div className="narrow px-4">
         <Card className="p-4">
           {!token ? (
