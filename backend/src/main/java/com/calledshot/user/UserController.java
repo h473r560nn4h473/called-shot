@@ -70,6 +70,12 @@ public class UserController {
 		userService.removeProfileImage(authUser.id());
 	}
 
+	@PostMapping("/me/terms-agreement")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void agreeToTerms(@AuthenticationPrincipal AuthUser authUser) {
+		userService.agreeToTerms(authUser.id());
+	}
+
 	/** 모든 기기의 Refresh 토큰이 지워지므로 이 브라우저의 쿠키도 함께 지우고 다시 로그인하게 한다. */
 	@PatchMapping("/me/password")
 	public ResponseEntity<Void> changePassword(@AuthenticationPrincipal AuthUser authUser,

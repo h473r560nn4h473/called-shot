@@ -26,7 +26,7 @@ class SignupTest extends IntegrationTest {
 		return mockMvc.perform(post("/api/users")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
-						{"verificationToken": "%s", "password": "%s", "nickname": "%s"}
+						{"verificationToken": "%s", "password": "%s", "nickname": "%s", "agreedToTerms": true}
 						""".formatted(token, password, nickname)));
 	}
 

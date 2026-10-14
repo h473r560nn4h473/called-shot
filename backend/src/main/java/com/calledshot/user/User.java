@@ -62,6 +62,12 @@ public class User extends BaseTimeEntity {
 	@Column(name = "deleted_at")
 	private LocalDateTime deletedAt;
 
+	@Column(name = "terms_agreed_at")
+	private LocalDateTime termsAgreedAt;
+
+	@Column(name = "terms_version", length = 20)
+	private String termsVersion;
+
 	/** 이메일 인증을 마친 주소로 가입한다. */
 	public static User signUp(String email, LocalDateTime emailVerifiedAt, String passwordHash, String nickname,
 			Role role) {
@@ -86,6 +92,16 @@ public class User extends BaseTimeEntity {
 
 	public boolean isActive() {
 		return status == UserStatus.ACTIVE;
+	}
+
+	public void agreeToTerms(String version, LocalDateTime now) {
+		this.termsVersion = version;
+		this.termsAgreedAt = now;
+	}
+
+	/** 관리자는 서버 명령으로 만드는 운영 계정이라 약관 동의 대상이 아니다. */
+	public boolean hasAgreedTo(String version) {
+		return role == Role.ADMIN || version.equals(termsVersion);
 	}
 
 	/** 정지 상태이고 정지 기한이 아직 지나지 않았는가. 기한이 없으면 무기한 정지로 본다. */

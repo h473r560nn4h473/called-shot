@@ -98,7 +98,7 @@ class AdminRestrictionsTest extends IntegrationTest {
 		String token = verifiedTokenFor("new@calledshot.test", "SIGNUP");
 		mockMvc.perform(post("/api/users")
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"verificationToken\": \"%s\", \"password\": \"password1\", \"nickname\": \"조율자\"}"
+						.content("{\"verificationToken\": \"%s\", \"password\": \"password1\", \"nickname\": \"조율자\", \"agreedToTerms\": true}"
 								.formatted(token)))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("RESERVED_NICKNAME"));

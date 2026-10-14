@@ -138,7 +138,7 @@ class MyAccountTest extends IntegrationTest {
 		String token = verifiedTokenFor("me@calledshot.test", "SIGNUP");
 		mockMvc.perform(post("/api/users")
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"verificationToken\": \"%s\", \"password\": \"password1\", \"nickname\": \"별지기\"}"
+						.content("{\"verificationToken\": \"%s\", \"password\": \"password1\", \"nickname\": \"별지기\", \"agreedToTerms\": true}"
 								.formatted(token)))
 				.andExpect(status().isCreated());
 	}

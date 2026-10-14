@@ -51,6 +51,7 @@ import com.calledshot.global.security.JwtProvider;
 import com.calledshot.image.TestImages;
 import com.calledshot.restaurant.FoodGroup;
 import com.calledshot.user.Role;
+import com.calledshot.user.TermsVersion;
 import com.calledshot.user.UserAccessCache;
 import com.jayway.jsonpath.JsonPath;
 
@@ -127,7 +128,7 @@ public abstract class IntegrationTest {
 		String token = verifiedTokenFor(email, "SIGNUP");
 		String body = mockMvc.perform(post("/api/users")
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"verificationToken\": \"%s\", \"password\": \"password1\", \"nickname\": \"%s\"}"
+						.content("{\"verificationToken\": \"%s\", \"password\": \"password1\", \"nickname\": \"%s\", \"agreedToTerms\": true}"
 								.formatted(token, nickname)))
 				.andReturn().getResponse().getContentAsString();
 		return ((Number) JsonPath.read(body, "$.id")).longValue();
@@ -201,8 +202,20 @@ public abstract class IntegrationTest {
 		return URLDecoder.decode(encoded, StandardCharsets.UTF_8);
 	}
 
-	/** 소셜 로그인 후 Refresh 쿠키로 재발급받은 Access 토큰 */
+	/** 소셜 로그인 후 Refresh 쿠키로 재발급받은 Access 토큰. 약관에 동의한 회원으로 만든다. */
 	protected String accessTokenForSocial(String provider, String providerUserId) throws Exception {
+		String token = accessTokenForNewSocial(provider, providerUserId);
+		jdbc.update("UPDATE users SET terms_agreed_at = NOW(6), terms_version = ? WHERE email IS NULL AND terms_version IS NULL",
+				TermsVersion.CURRENT);
+		if (TransactionSynchronizationManager.isActualTransactionActive()) {
+			clearPersistenceContext();
+		}
+		userAccessCache.clear();
+		return token;
+	}
+
+	/** 처음 소셜 로그인해 아직 약관에 동의하지 않은 회원의 Access 토큰 */
+	protected String accessTokenForNewSocial(String provider, String providerUserId) throws Exception {
 		Cookie refresh = socialLogin(provider, providerUserId).getCookie("refresh_token");
 		String body = mockMvc.perform(post("/api/auth/reissue").cookie(refresh))
 				.andReturn().getResponse().getContentAsString();
@@ -354,15 +367,16 @@ public abstract class IntegrationTest {
 		return keyHolder.getKey().longValue();
 	}
 
-	/** 가입 절차 없이 활동 중인 일반 회원을 넣는다(여러 명이 필요한 테스트용). */
+	/** 가입 절차 없이 활동 중인 일반 회원(약관 동의함)을 넣는다(여러 명이 필요한 테스트용). */
 	protected long insertUser(String nickname) {
 		GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 		jdbc.update(connection -> {
 			PreparedStatement ps = connection.prepareStatement("""
-					INSERT INTO users (nickname, role, status, created_at, updated_at)
-					VALUES (?, 'USER', 'ACTIVE', NOW(6), NOW(6))
+					INSERT INTO users (nickname, role, status, terms_agreed_at, terms_version, created_at, updated_at)
+					VALUES (?, 'USER', 'ACTIVE', NOW(6), ?, NOW(6), NOW(6))
 					""", Statement.RETURN_GENERATED_KEYS);
 			ps.setString(1, nickname);
+			ps.setString(2, TermsVersion.CURRENT);
 			return ps;
 		}, keyHolder);
 		return keyHolder.getKey().longValue();

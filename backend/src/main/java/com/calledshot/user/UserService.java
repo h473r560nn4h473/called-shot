@@ -66,8 +66,9 @@ public class UserService {
 		if (userRepository.existsByEmail(email)) {
 			throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
 		}
-		User user = User.signUp(email, LocalDateTime.now(clock), passwordEncoder.encode(request.password()),
-				request.nickname(), Role.USER);
+		LocalDateTime now = LocalDateTime.now(clock);
+		User user = User.signUp(email, now, passwordEncoder.encode(request.password()), request.nickname(), Role.USER);
+		user.agreeToTerms(TermsVersion.CURRENT, now);
 		try {
 			return SignupResponse.from(userRepository.saveAndFlush(user));
 		}
@@ -122,6 +123,13 @@ public class UserService {
 	public void removeProfileImage(Long userId) {
 		User user = activeUser(userId);
 		removeProfileImage(user);
+	}
+
+	/** 외부 계정으로 처음 온 회원이 동의 화면에서 지금 판의 약관에 동의한다. */
+	@Transactional
+	public void agreeToTerms(Long userId) {
+		activeUser(userId).agreeToTerms(TermsVersion.CURRENT, LocalDateTime.now(clock));
+		userAccessCache.evict(userId);
 	}
 
 	/** 비밀번호를 바꾸면 모든 기기에서 로그아웃시킨다(비밀번호를 바꾸는 흔한 이유가 계정 도용 의심이기 때문이다). */
