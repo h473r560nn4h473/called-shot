@@ -1287,3 +1287,9 @@ test('약관에 동의한 회원에게는 위치 동의 창이 잠깐도 뜨지 
   expect(screen.queryByRole('dialog', { name: '현재 위치 쓰기' })).not.toBeInTheDocument()
   tokenStore.set(null)
 })
+
+test('계시 화면은 바닥글을 화면 안에 하나만 둔다', async () => {
+  renderRoute('/')
+
+  expect(await screen.findAllByRole('navigation', { name: '약관과 방침' })).toHaveLength(1)
+})

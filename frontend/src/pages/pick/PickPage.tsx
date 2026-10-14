@@ -3,6 +3,7 @@ import { useAuth } from '@/auth/useAuth'
 import HoleAnswer from '@/components/HoleAnswer'
 import HoleGlitch from '@/components/HoleGlitch'
 import HoleScramble from '@/components/HoleScramble'
+import LegalFooter from '@/components/LegalFooter'
 import LocationConsentDialog from '@/components/LocationConsentDialog'
 import MiniBall from '@/components/MiniBall'
 import NotificationBell from '@/components/NotificationBell'
@@ -269,6 +270,8 @@ export default function PickPage() {
 
       {/* 해독 실패 화면 위 효과: 화면 전체에 고정되어 덮고 찢어질 때 공 자리를 흔든다. 움직임 줄이기 설정이면 두지 않는다. */}
       {rare && !reducedMotion && <SignalLoss shakeRef={zoneRef} />}
+      {/* 화면을 늘리지 않도록 아래 빈 자리(탭 줄 위)에 겹쳐 둔다 */}
+      <LegalFooter className="absolute inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-10 px-4 lg:bottom-4" />
     </div>
   )
 }
