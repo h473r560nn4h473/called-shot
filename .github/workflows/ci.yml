@@ -1,10 +1,11 @@
 name: CI
 
-# 기능 브랜치는 로컬에서 dev 로 합치므로 올라오는 브랜치(main·dev)와 PR 에서만 돈다.
+# 기능 브랜치는 로컬에서 dev 로 합치므로 올라오는 브랜치(main·dev)와 PR 에서 돈다. Actions 탭에서 손으로도 돌릴 수 있다.
 on:
   push:
     branches: [main, dev]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
