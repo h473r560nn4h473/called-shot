@@ -66,17 +66,17 @@ public class EmailVerificationService {
 				if (user.isPresent()) {
 					// 이미 가입된 주소면 코드 대신 안내 메일을 보낸다. 주소 주인만 이 사실을 알게 된다.
 					mailDispatcher.dispatch(email, SUBJECT_PREFIX + "이미 가입된 전자우편입니다",
-							"이 전자우편은 이미 가입된 계정입니다. 비밀번호가 기억나지 않으면 비밀번호 재설정을 이용해 주세요.\n"
+							"이 전자우편은 이미 가입된 계정입니다. 비밀번호가 기억나지 않으면 점등 화면의 성좌 회상을 이용해 주세요.\n"
 									+ "직접 요청하지 않았다면 이 메일은 무시해도 됩니다.");
 				}
 				else {
-					sendCode(email, code, "회원가입 인증코드");
+					sendCode(email, code, "성좌 등록 인증코드");
 				}
 			}
 			case PASSWORD_RESET -> {
 				// 비밀번호로 가입한 회원에게만 보낸다. 없는 주소와 관리자 주소(비밀번호는 서버 명령으로만 바꿈)에는 아무것도 보내지 않는다.
 				if (user.isPresent() && user.get().getPasswordHash() != null && user.get().getRole() != Role.ADMIN) {
-					sendCode(email, code, "비밀번호 재설정 인증코드");
+					sendCode(email, code, "성좌 회상 인증코드");
 				}
 			}
 		}

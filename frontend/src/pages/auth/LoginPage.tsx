@@ -6,6 +6,7 @@ import { getErrorMessage } from '@/api/client'
 import { tokenStore } from '@/auth/token'
 import MiniBall from '@/components/MiniBall'
 import PageHeader from '@/components/PageHeader'
+import SocialLogo from '@/components/SocialLogo'
 import { Alert, Button, Card, Field } from '@/components/ui'
 import { rememberAfterLogin, safeNext } from '@/lib/navigation'
 import { SOCIAL_PROVIDERS } from '@/lib/validation'
@@ -69,19 +70,16 @@ export default function LoginPage() {
             {error && <Alert>{error}</Alert>}
             <Button type="submit" className="w-full" disabled={busy}>점등</Button>
           </form>
-          <div className="mt-3 flex justify-between text-sm">
-            <Link to="/signup" className="text-sky">회원가입</Link>
-            <Link to="/password/reset" className="text-muted">비밀번호 찾기</Link>
+          <div className="mt-3 grid grid-cols-2 gap-2 text-sm font-bold">
+            <Link to="/signup" className="rounded-md border-[1.5px] border-[rgba(190,170,255,.45)] py-2.5 text-center text-sky">성좌 등록</Link>
+            <Link to="/password/reset" className="rounded-md border-[1.5px] border-line py-2.5 text-center text-text">성좌 회상</Link>
           </div>
         </Card>
-        <div className="flex items-center gap-3 text-xs text-muted">
-          <span className="h-px flex-1 bg-line" />또는<span className="h-px flex-1 bg-line" />
-        </div>
         <div className="space-y-2">
           {SOCIAL_PROVIDERS.map((p) => (
             <a key={p.id} href={`/api/oauth2/authorization/${p.id}`} onClick={() => rememberAfterLogin(params.get('next'))}
-               className={`block rounded-md py-3 text-center text-[15px] font-bold ${SOCIAL_STYLE[p.id]}`}>
-              {p.label}로 계속하기
+               className={`flex items-center justify-center gap-2 rounded-md py-3 text-[15px] font-bold ${SOCIAL_STYLE[p.id]}`}>
+              <SocialLogo provider={p.id} />{p.label}로 계속하기
             </a>
           ))}
         </div>
