@@ -10,20 +10,26 @@ type Request = { place: Place | null; radius: PickRadius; groups: FoodGroup[] }
 /** 기준 위치 없이 굴려 문이 다 열린 뒤 위치를 물을 때까지(ms) */
 export const ASK_PLACE_MS = 1400
 
+/** 고양이가 나오면 답이 일찍 와도 굴리기가 끝나고 이만큼 지나야 계시를 보인다(문 열림 0.8초 + 고양이 두 바퀴 2.4초) */
+export const CAT_HOLD_MS = 3200
+
 /**
  * 공 굴리기부터 계시가 닫힐 때까지의 흐름.
  * 굴리기가 끝나면 문을 열면서 서버에 계시를 부탁한다. 문이 다 열리고 답도 와 있으면 계시를 보인다.
  * 답이 문보다 늦으면 빈 구멍으로 기다렸다가 답이 오는 순간 보인다.
+ * 답을 기다리는 동안 아주 드물게(1%) 블랙홀 대신 고양이가 나오고 그때는 고양이를 다 볼 때까지 계시를 늦춘다.
  * 아주 드물게(1%) 서버를 부르지 않고 해독 실패 계시가 나온다. 이 결정은 굴리기가 끝난 자리에서 한다.
  * 실패하면(가게 없음 등) 문이 다 열리는 대로 닫거나 이미 열려 있으면 바로 닫고 오류 문구를 남긴다.
  * 기준 위치가 아직 없으면 서버도 드문 계시도 거치지 않고 빈 구멍을 열어 두었다가 다 열리고 조금 뒤 위치를 묻는다.
  * 닫기를 부르는 순간 결과를 비우므로 문이 닫히는 동안 구멍 글자·작은곰자리·밝은 별은 이미 사라져 있다.
  */
-export function useRevelation({ onNeedPlace, hasPlace }: { onNeedPlace: () => void; hasPlace: boolean }) {
+export function useRevelation({ onNeedPlace, hasPlace, reducedMotion = false }: { onNeedPlace: () => void; hasPlace: boolean; reducedMotion?: boolean }) {
   const [ball, setBallState] = useState<OracleBallState>('idle')
   const [result, setResult] = useState<PickResult>()
   const [error, setError] = useState<string>()
   const [rare, setRare] = useState(false)
+  // 이번에 계시를 기다리는 동안 블랙홀 대신 고양이를 보여 줄지(굴릴 때마다 정한다)
+  const [cat, setCat] = useState(false)
   // 기준 위치 없이 굴려 빈 구멍을 여는 중인지
   const [empty, setEmpty] = useState(false)
   const emptyNow = useRef(false)
@@ -68,6 +74,7 @@ export function useRevelation({ onNeedPlace, hasPlace }: { onNeedPlace: () => vo
     setDoorShut(false)
     setResult(undefined)
     setRare(false)
+    setCat(false)
     setError(undefined)
     failed.current = false
     const id = ++latestRequest.current
@@ -78,7 +85,13 @@ export function useRevelation({ onNeedPlace, hasPlace }: { onNeedPlace: () => vo
       setRare(true)
       return
     }
-    pick({ lat: place.lat, lng: place.lng, radius, groups }).then(
+    // 서버에 물을 때만 고양이를 정한다(위치가 없거나 드문 계시면 기다리는 화면이 없다). 움직임을 줄인 화면에는 내지 않는다
+    const withCat = !reducedMotion && rollRare(rareDeps.random, rareDeps.catChance)
+    setCat(withCat)
+    const asked = pick({ lat: place.lat, lng: place.lng, radius, groups })
+    // 답이 빨라도 고양이를 볼 수 있게 계시를 늦춘다. 실패는 기다리지 않는다
+    const answer = withCat ? Promise.all([asked, new Promise((done) => setTimeout(done, CAT_HOLD_MS))]).then(([picked]) => picked) : asked
+    answer.then(
       (picked) => {
         if (id === latestRequest.current) setResult(picked)
       },
@@ -89,7 +102,7 @@ export function useRevelation({ onNeedPlace, hasPlace }: { onNeedPlace: () => vo
         close()
       },
     )
-  }, [setBall, close, markEmpty])
+  }, [setBall, close, markEmpty, reducedMotion])
 
   const opened = useCallback(() => {
     setBall(failed.current ? 'closing' : 'open')
@@ -119,8 +132,10 @@ export function useRevelation({ onNeedPlace, hasPlace }: { onNeedPlace: () => vo
   const showing = ball === 'open' && result !== undefined
   const showingRare = ball === 'open' && rare
   const showingEmpty = ball === 'open' && empty
+  // 문이 다 열렸는데 계시가 아직 오지 않았다(네트워크가 느릴 때)
+  const waiting = ball === 'open' && result === undefined && !rare && !empty
 
-  return { ball, doorShut, result: showing ? result : undefined, rare: showingRare, empty: showingEmpty, error, rolled, opened, doorClosed, closed, close, clearError }
+  return { ball, doorShut, result: showing ? result : undefined, rare: showingRare, empty: showingEmpty, waiting, cat, error, rolled, opened, doorClosed, closed, close, clearError }
 }
 
 function errorMessage(error: unknown, radius: PickRadius) {

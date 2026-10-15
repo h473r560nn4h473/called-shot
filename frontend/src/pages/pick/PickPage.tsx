@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import catUrl from '@/assets/hole-cat.webp'
 import { useAuth } from '@/auth/useAuth'
 import HoleAnswer from '@/components/HoleAnswer'
+import HoleCat from '@/components/HoleCat'
 import HoleGlitch from '@/components/HoleGlitch'
 import HoleScramble from '@/components/HoleScramble'
+import HoleWaiting from '@/components/HoleWaiting'
 import LegalFooter from '@/components/LegalFooter'
 import LocationConsentDialog from '@/components/LocationConsentDialog'
 import MiniBall from '@/components/MiniBall'
@@ -56,6 +59,10 @@ function priceText({ restaurant, menu }: PickResult) {
 export default function PickPage() {
   const { state: place, choose, locateHere, agreeLocation, declineLocation } = usePlace()
   const { isAdmin, loading: authLoading } = useAuth()
+  // 드물게 나오는 고양이는 느린 네트워크에서 기다리는 동안 보여 주므로 미리 받아 둔다
+  useEffect(() => {
+    new Image().src = catUrl
+  }, [])
   const wide = useMediaQuery(WIDE_SCREEN)
   const reducedMotion = useReducedMotion()
   const ballSize = wide ? WIDE_BALL_SIZE : BALL_SIZE
@@ -70,7 +77,7 @@ export default function PickPage() {
     setPicking(true)
   }, [])
   const hasPlace = place.status === 'ready'
-  const { ball, doorShut, result, rare, empty, error, rolled, opened, doorClosed, closed, close, clearError } = useRevelation({ onNeedPlace: needPlace, hasPlace })
+  const { ball, doorShut, result, rare, empty, waiting, cat, error, rolled, opened, doorClosed, closed, close, clearError } = useRevelation({ onNeedPlace: needPlace, hasPlace, reducedMotion })
   const headerRef = useRef<HTMLElement>(null)
   const answerRef = useRef<HTMLDivElement>(null)
   const ballRef = useRef<HTMLButtonElement>(null)
@@ -186,6 +193,9 @@ export default function PickPage() {
                         store={result.menu ? result.restaurant.name : ''} srText={srText} />
           )}
           {rare && <HoleScramble frozen={reducedMotion} />}
+          {waiting && (cat
+            ? <HoleCat holeRadius={(ballSize / 2) * CAP_RATIO} />
+            : <HoleWaiting holeRadius={(ballSize / 2) * CAP_RATIO} frozen={reducedMotion} />)}
         </OracleBall>
         {/* 별자리는 늘 흐리게 깔려 있고 결과 묶음 이름은 계시가 떠 있는 동안만 붙인다 */}
         <div
@@ -196,7 +206,7 @@ export default function PickPage() {
         >
           {/* 키보드로 굴려도 계시가 읽히도록 늘 자리를 두고 글자만 바꾼다 */}
           <p className="sr-only" aria-live="polite" data-testid="revelation-text">
-            {result ? srText : rare ? '알 수 없는 계시' : empty ? '위치를 정하면 계시가 보여요' : ''}
+            {result ? srText : rare ? '알 수 없는 계시' : empty ? '위치를 정하면 계시가 보여요' : waiting ? '계시를 받는 중' : ''}
           </p>
           <div data-signal={signal} className="signal-fade absolute inset-0" style={{ '--signal-delay': '80ms' } as React.CSSProperties}>
             <ResultConstellation

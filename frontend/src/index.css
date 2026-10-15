@@ -48,6 +48,9 @@
 
 /* 구멍 속 글자가 번지듯 떠오른다 */
 @keyframes hole-bloom { from { opacity: 0; filter: blur(4px) } to { opacity: 1; filter: none } }
+@keyframes hole-spin { to { transform: rotate(360deg) } }
+@keyframes hole-turn { from { transform: rotate(var(--a)) } to { transform: rotate(calc(var(--a) + var(--t))) } }
+@keyframes hole-fall { 0% { transform: translateX(var(--r)) scale(1); opacity: 0 } 12% { opacity: .95 } 75% { opacity: .75 } 100% { transform: translateX(0) scale(.1); opacity: 0 } }
 .hole-answer { animation: hole-bloom .6s .1s both; }
 /* 해독 실패: 몇 초마다 짧게 좌우로 떨리며 붉은색·푸른색이 어긋난다 */
 @keyframes scramble-jitter {

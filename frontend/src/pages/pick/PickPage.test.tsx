@@ -10,7 +10,7 @@ import { defaultGroups } from '@/lib/foodGroups'
 import { kakaoMapLink } from '@/lib/format'
 import { saveLocationConsent } from '@/lib/locationConsent'
 import { loadPostcode, type PostcodeApi } from '@/lib/postcode'
-import { rareDeps, RARE_CHANCE } from '@/lib/rareOracle'
+import { CAT_CHANCE, rareDeps, RARE_CHANCE } from '@/lib/rareOracle'
 import { allowLocation, denyLocation, logIn, ME } from '@/test/fixtures'
 import { fakePostcode } from '@/test/postcode'
 import { renderRoute } from '@/test/renderRoute'
@@ -97,10 +97,12 @@ beforeEach(() => {
   vi.mocked(loadPostcode).mockReset()
   vi.mocked(loadPostcode).mockReturnValue(new Promise(() => {}))
   rareDeps.chance = 0
+  rareDeps.catChance = 0
 })
 
 afterEach(() => {
   rareDeps.chance = RARE_CHANCE
+  rareDeps.catChance = CAT_CHANCE
   vi.useRealTimers()
   vi.unstubAllGlobals()
   tokenStore.set(null)
@@ -133,20 +135,40 @@ test('rollThenShowsRevelation', async () => {
   expect(screen.getByTestId('star-field')).toHaveAttribute('data-bright', 'true')
 })
 
-test('slowAnswerAppearsOnceItArrives', async () => {
+test('slowAnswerShowsWaitingThenAppears', async () => {
   let answer: (value: PickResult) => void = () => {}
   vi.mocked(pick).mockReturnValue(new Promise((resolve) => (answer = resolve)))
   fakeClock()
   renderRoute('/')
   await roll()
 
-  // 문은 열렸지만 아직 답이 없으면 구멍은 비어 있다
+  // 문은 열렸지만 아직 답이 없으면 구멍에 기다리는 별빛이 돈다
   expect(screen.queryByText('순대국밥')).not.toBeInTheDocument()
+  expect(screen.getByTestId('hole-waiting')).toBeInTheDocument()
+  expect(screen.getByTestId('revelation-text')).toHaveTextContent('계시를 받는 중')
   expect(screen.getByTestId('star-field')).toHaveAttribute('data-bright', 'false')
 
   await act(async () => answer(SOUP))
   expect(screen.getByText('순대국밥')).toBeInTheDocument()
+  expect(screen.queryByTestId('hole-waiting')).not.toBeInTheDocument()
   expect(revelation()).toHaveTextContent('별 국밥, 순대국밥 9,000원')
+})
+
+test('catSometimesReplacesTheBlackHoleAndHoldsEvenAFastAnswer', async () => {
+  rareDeps.catChance = 1
+  vi.mocked(pick).mockResolvedValue(SOUP)
+  fakeClock()
+  renderRoute('/')
+  // 굴리기 약 2.25초 + 문 열림 0.8초 뒤. 답은 이미 왔지만 고양이를 보여 준다
+  fireEvent.keyDown(screen.getByRole('button', { name: '공 굴리기' }), { key: 'Enter' })
+  await wait(3500)
+  expect(screen.getByTestId('hole-cat')).toBeInTheDocument()
+  expect(screen.queryByTestId('hole-waiting')).not.toBeInTheDocument()
+  expect(screen.queryByText('순대국밥')).not.toBeInTheDocument()
+
+  await wait(2500)
+  expect(screen.getByText('순대국밥')).toBeInTheDocument()
+  expect(screen.queryByTestId('hole-cat')).not.toBeInTheDocument()
 })
 
 test('outsideTapAndEscClose', async () => {
