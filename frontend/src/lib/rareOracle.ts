@@ -1,8 +1,11 @@
 /** 드문 계시가 나올 확률 */
 export const RARE_CHANCE = 0.01
 
+/** 계시를 기다리는 동안 블랙홀 대신 고양이가 나올 확률 */
+export const CAT_CHANCE = 0.01
+
 /** 시험에서 바꿔 끼울 수 있게 모아 둔 난수와 확률 */
-export const rareDeps = { random: Math.random as () => number, chance: RARE_CHANCE }
+export const rareDeps = { random: Math.random as () => number, chance: RARE_CHANCE, catChance: CAT_CHANCE }
 
 /** 이번 굴리기가 드문 계시인지. 0 이상 1 미만 난수가 확률보다 작으면 걸린다. */
 export function rollRare(random: () => number, chance: number = RARE_CHANCE): boolean {
