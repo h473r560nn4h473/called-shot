@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -56,7 +57,9 @@ class ProfileImageTest extends IntegrationTest {
 		assertThat(((Number) row.get("uploader_id")).longValue()).isEqualTo(userId);
 		mockMvc.perform(get(url))
 				.andExpect(status().isOk())
-				.andExpect(content().contentType("image/png"));
+				.andExpect(content().contentType("image/png"))
+				// 주소마다 내용이 바뀌지 않으므로 브라우저가 한동안 다시 받지 않는다
+				.andExpect(header().string(HttpHeaders.CACHE_CONTROL, "max-age=604800, public"));
 	}
 
 	@Test
