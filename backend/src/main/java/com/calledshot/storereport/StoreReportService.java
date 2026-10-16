@@ -21,6 +21,7 @@ import com.calledshot.image.Image;
 import com.calledshot.image.ImagePurpose;
 import com.calledshot.image.ImageRepository;
 import com.calledshot.image.ImageService;
+import com.calledshot.image.ProcessedImage;
 import com.calledshot.location.GeocodeService;
 import com.calledshot.location.dto.GeocodeResponse;
 import com.calledshot.restaurant.FoodGroup;
@@ -46,7 +47,7 @@ public class StoreReportService {
 	}
 
 	/**
-	 * 주소 찾기(카카오 호출)는 DB 커넥션을 붙잡지 않도록 트랜잭션 밖에서 한다. 그 전에 한도·중복을 잠그지 않고
+	 * 주소 찾기(카카오 호출)와 증거 사진 처리는 DB 커넥션을 붙잡지 않도록 트랜잭션 밖에서 한다. 그 전에 한도·중복을 잠그지 않고
 	 * 미리 확인해 어차피 거절될 제보로 카카오를 부르지 않는다. 저장할 때 회원 행을 잠그고 다시 확인한다.
 	 */
 	public StoreReportResponse submit(Long userId, StoreReportRequest request, List<MultipartFile> evidence) {
@@ -61,7 +62,10 @@ public class StoreReportService {
 		Draft draft = draftOf(request, files);
 		writer.precheck(userId, draft);
 		GeoPoint point = draft.address() == null ? null : geocode(draft.address());
-		return writer.save(userId, draft, point, files);
+		List<ProcessedImage> prepared = files.stream()
+				.map(file -> imageService.prepare(file, StoreReportWriter.EVIDENCE_MAX_EDGE))
+				.toList();
+		return writer.save(userId, draft, point, prepared);
 	}
 
 	private Draft draftOf(StoreReportRequest request, List<MultipartFile> files) {

@@ -28,12 +28,19 @@ public class ImageService {
 	private final ImageStorage imageStorage;
 	private final ImageRepository imageRepository;
 
-	@Transactional
-	public Image store(MultipartFile file, ImagePurpose purpose, Long uploaderId, int maxEdge) {
+	/**
+	 * 올라온 사진을 펼쳐 줄이고 다시 인코딩한다. 무겁고 처리 자리를 최대 10초 기다릴 수도 있는데 DB 는 쓰지 않으므로
+	 * 트랜잭션 밖에서 불러 그동안 DB 연결을 잡지 않게 한다. 저장은 store 로 따로 한다.
+	 */
+	public ProcessedImage prepare(MultipartFile file, int maxEdge) {
 		if (file.getSize() > MAX_FILE_BYTES) {
 			throw new BusinessException(ErrorCode.IMAGE_TOO_LARGE);
 		}
-		ProcessedImage processed = imageProcessor.process(bytesOf(file), maxEdge);
+		return imageProcessor.process(bytesOf(file), maxEdge);
+	}
+
+	@Transactional
+	public Image store(ProcessedImage processed, ImagePurpose purpose, Long uploaderId) {
 		String storedPath = imageStorage.save(purpose, processed.extension(), processed.bytes());
 		afterRollback(() -> imageStorage.delete(purpose, storedPath));
 		return imageRepository.save(Image.of(uploaderId, purpose, storedPath, processed));

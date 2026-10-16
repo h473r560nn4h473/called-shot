@@ -11,12 +11,14 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
 import com.calledshot.global.security.AuthUser;
 import com.calledshot.global.web.PageResponse;
+import com.calledshot.image.ProcessedImage;
 import com.calledshot.post.dto.PostDetail;
 import com.calledshot.post.dto.PostImageResponse;
 import com.calledshot.post.dto.PostListResponse;
@@ -39,6 +41,7 @@ public class PostService {
 	private final PostRepository postRepository;
 	private final UserRepository userRepository;
 	private final PostImages postImages;
+	private final TransactionTemplate transactionTemplate;
 	private final PostViewCounter viewCounter;
 	private final VoteService voteService;
 	private final Clock clock;
@@ -119,10 +122,14 @@ public class PostService {
 				PostSummary::from);
 	}
 
-	/** 에디터에서 올린 이미지. 글을 저장할 때 본문에 들어 있으면 그 글에 붙는다. */
-	@Transactional
+	/**
+	 * 에디터에서 올린 이미지. 글을 저장할 때 본문에 들어 있으면 그 글에 붙는다.
+	 * 사진 처리는 DB 연결을 잡지 않도록 트랜잭션 밖에서 하고 그 전과 저장할 때 하루 한도를 확인한다.
+	 */
 	public PostImageResponse uploadImage(Long userId, MultipartFile file) {
-		return PostImageResponse.from(postImages.upload(userId, file));
+		transactionTemplate.executeWithoutResult(status -> postImages.checkUploadLimit(userId));
+		ProcessedImage prepared = postImages.prepare(file);
+		return transactionTemplate.execute(status -> PostImageResponse.from(postImages.upload(userId, prepared)));
 	}
 
 	/** 추천·댓글 처리와 겹치지 않도록 글 행을 잠그고 읽는다(READ COMMITTED 에서 최신 값을 다시 읽는다). */
