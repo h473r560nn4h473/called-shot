@@ -8,8 +8,10 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.calledshot.global.entity.ApprovalStatus;
@@ -19,6 +21,7 @@ import com.calledshot.global.web.PageResponse;
 import com.calledshot.image.Image;
 import com.calledshot.image.ImagePurpose;
 import com.calledshot.image.ImageService;
+import com.calledshot.image.ProcessedImage;
 import com.calledshot.menu.MenuDraft;
 import com.calledshot.menu.MenuNames;
 import com.calledshot.menu.submission.dto.MenuItemRequest;
@@ -41,14 +44,34 @@ public class MenuSubmissionService {
 	private final RestaurantRepository restaurantRepository;
 	private final UserRepository userRepository;
 	private final ImageService imageService;
+	private final TransactionTemplate transactionTemplate;
 
 	/**
 	 * 회원당 처리 전 신청은 MAX_PENDING 개까지(관리자가 처리할 수 있는 만큼만 두고 사진이 쌓여 디스크를 채우지 않게).
 	 * 같은 회원의 신청이 동시에 들어와도 한도를 넘지 않도록 회원 행을 잠그고 센다.
+	 * 메뉴판 사진은 DB 연결을 잡지 않도록 트랜잭션 밖에서 처리한다. 그 전에 검사를 마쳐 한도를 넘은 신청으로
+	 * 사진을 펼치지 않고 저장하는 트랜잭션에서 잠근 채 다시 검사한다.
 	 */
-	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public MenuSubmissionResponse submit(Long userId, Long restaurantId, MultipartFile photo,
 			List<MenuItemRequest> items) {
+		TransactionTemplate readCommitted = new TransactionTemplate(transactionTemplate.getTransactionManager());
+		readCommitted.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+		readCommitted.executeWithoutResult(status -> checkSubmit(userId, restaurantId, items));
+		ProcessedImage prepared = imageService.prepare(photo, MENU_BOARD_MAX_EDGE);
+		return readCommitted.execute(status -> {
+			SubmitTarget target = checkSubmit(userId, restaurantId, items);
+			Image image = imageService.store(prepared, ImagePurpose.MENU_BOARD, userId);
+			MenuSubmission submission = submissionRepository.save(
+					MenuSubmission.submit(target.restaurant(), userId, image, target.drafts()));
+			image.attachTo(submission.getId());
+			return MenuSubmissionResponse.from(submission);
+		});
+	}
+
+	private record SubmitTarget(Restaurant restaurant, List<MenuDraft> drafts) {
+	}
+
+	private SubmitTarget checkSubmit(Long userId, Long restaurantId, List<MenuItemRequest> items) {
 		Restaurant restaurant = restaurantRepository.findById(restaurantId)
 				.filter(found -> !found.isHidden())
 				.orElseThrow(() -> new BusinessException(ErrorCode.RESTAURANT_NOT_FOUND));
@@ -60,11 +83,7 @@ public class MenuSubmissionService {
 		if (submissionRepository.countByUserIdAndStatus(userId, ApprovalStatus.PENDING) >= MAX_PENDING) {
 			throw new BusinessException(ErrorCode.TOO_MANY_PENDING_SUBMISSIONS);
 		}
-		List<MenuDraft> drafts = toDrafts(items);
-		Image image = imageService.store(photo, ImagePurpose.MENU_BOARD, userId, MENU_BOARD_MAX_EDGE);
-		MenuSubmission submission = submissionRepository.save(MenuSubmission.submit(restaurant, userId, image, drafts));
-		image.attachTo(submission.getId());
-		return MenuSubmissionResponse.from(submission);
+		return new SubmitTarget(restaurant, toDrafts(items));
 	}
 
 	@Transactional(readOnly = true)

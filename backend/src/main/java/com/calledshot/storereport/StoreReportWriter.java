@@ -7,7 +7,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
 
 import com.calledshot.global.entity.ApprovalStatus;
 import com.calledshot.global.error.BusinessException;
@@ -16,6 +15,7 @@ import com.calledshot.global.geo.GeoPoint;
 import com.calledshot.image.Image;
 import com.calledshot.image.ImagePurpose;
 import com.calledshot.image.ImageService;
+import com.calledshot.image.ProcessedImage;
 import com.calledshot.restaurant.Restaurant;
 import com.calledshot.restaurant.RestaurantRepository;
 import com.calledshot.storereport.dto.StoreReportResponse;
@@ -49,7 +49,7 @@ class StoreReportWriter {
 
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public StoreReportResponse save(Long userId, StoreReportService.Draft draft, GeoPoint point,
-			List<MultipartFile> files) {
+			List<ProcessedImage> evidence) {
 		Restaurant restaurant = draft.restaurantId() == null ? null : visibleRestaurant(draft.restaurantId());
 		userRepository.findByIdForUpdate(userId).orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
 		checkLimits(userId, draft.restaurantId());
@@ -60,11 +60,11 @@ class StoreReportWriter {
 			case UPDATE -> StoreReport.update(userId, restaurant, draft.name(), draft.foodGroup(), draft.address(),
 					point, draft.description());
 		});
-		for (int i = 0; i < files.size(); i++) {
-			Image image = imageService.store(files.get(i), ImagePurpose.STORE_EVIDENCE, userId, EVIDENCE_MAX_EDGE);
+		for (int i = 0; i < evidence.size(); i++) {
+			Image image = imageService.store(evidence.get(i), ImagePurpose.STORE_EVIDENCE, userId);
 			image.attachTo(report.getId(), i);
 		}
-		return StoreReportResponse.of(report, files.size());
+		return StoreReportResponse.of(report, evidence.size());
 	}
 
 	private void checkLimits(Long userId, Long restaurantId) {

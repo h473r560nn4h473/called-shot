@@ -20,6 +20,7 @@ import com.calledshot.image.Image;
 import com.calledshot.image.ImagePurpose;
 import com.calledshot.image.ImageRepository;
 import com.calledshot.image.ImageService;
+import com.calledshot.image.ProcessedImage;
 
 /**
  * 게시글 본문 이미지. 에디터에서 올린 이미지는 처음엔 어느 글에도 붙지 않은 상태로 저장되고
@@ -43,13 +44,22 @@ class PostImages {
 	private final Clock clock;
 
 	/** 글에 붙지 않은 이미지를 하루에 너무 많이 올리면 거절한다(아무도 안 쓰는 파일로 디스크가 차는 것을 막는다). */
-	Image upload(Long userId, MultipartFile file) {
+	void checkUploadLimit(Long userId) {
 		long recentUnattached = imageRepository.countByUploaderIdAndPurposeAndTargetIdIsNullAndCreatedAtAfter(userId,
 				ImagePurpose.POST, LocalDateTime.now(clock).minusDays(1));
 		if (recentUnattached >= MAX_UNATTACHED_PER_DAY) {
 			throw new BusinessException(ErrorCode.TOO_MANY_UPLOADS);
 		}
-		return imageService.store(file, ImagePurpose.POST, userId, IMAGE_MAX_EDGE);
+	}
+
+	/** 트랜잭션 밖에서 부른다(ImageService.prepare 참고). */
+	ProcessedImage prepare(MultipartFile file) {
+		return imageService.prepare(file, IMAGE_MAX_EDGE);
+	}
+
+	Image upload(Long userId, ProcessedImage image) {
+		checkUploadLimit(userId);
+		return imageService.store(image, ImagePurpose.POST, userId);
 	}
 
 	/**

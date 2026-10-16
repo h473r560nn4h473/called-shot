@@ -11,6 +11,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.calledshot.auth.RefreshTokenService;
@@ -22,6 +23,7 @@ import com.calledshot.global.error.ErrorCode;
 import com.calledshot.image.Image;
 import com.calledshot.image.ImagePurpose;
 import com.calledshot.image.ImageService;
+import com.calledshot.image.ProcessedImage;
 import com.calledshot.review.ReviewService;
 import com.calledshot.user.dto.MeResponse;
 import com.calledshot.user.dto.SignupRequest;
@@ -45,6 +47,7 @@ public class UserService {
 	private final ImageService imageService;
 	private final SocialAccountService socialAccountService;
 	private final ReviewService reviewService;
+	private final TransactionTemplate transactionTemplate;
 	private final Clock clock;
 
 	/** 같은 이메일을 대소문자·공백만 다르게 여러 번 가입하지 못하도록 한 가지 형태로 맞춘다. */
@@ -107,16 +110,22 @@ public class UserService {
 		return meOf(user);
 	}
 
-	/** 새 사진을 저장한 뒤 이전 사진을 지운다. */
-	@Transactional
+	/**
+	 * 새 사진을 저장한 뒤 이전 사진을 지운다. 사진 처리는 DB 연결을 잡지 않도록 트랜잭션 밖에서 하고
+	 * 그 전과 저장할 때 회원을 확인한다.
+	 */
 	public MeResponse changeProfileImage(Long userId, MultipartFile file) {
-		User user = activeUser(userId);
-		Image previous = user.getProfileImage();
-		user.changeProfileImage(imageService.store(file, ImagePurpose.PROFILE, userId, PROFILE_IMAGE_MAX_EDGE));
-		if (previous != null) {
-			imageService.delete(previous);
-		}
-		return meOf(user);
+		transactionTemplate.executeWithoutResult(status -> activeUser(userId));
+		ProcessedImage prepared = imageService.prepare(file, PROFILE_IMAGE_MAX_EDGE);
+		return transactionTemplate.execute(status -> {
+			User user = activeUser(userId);
+			Image previous = user.getProfileImage();
+			user.changeProfileImage(imageService.store(prepared, ImagePurpose.PROFILE, userId));
+			if (previous != null) {
+				imageService.delete(previous);
+			}
+			return meOf(user);
+		});
 	}
 
 	@Transactional
