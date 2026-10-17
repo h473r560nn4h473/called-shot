@@ -53,6 +53,8 @@ public class ReviewService {
 	static final int MAX_PHOTOS = 5;
 	/** 영수증 글씨와 음식 사진이 잘 보이도록 일반 사진 크기(긴 변 1600px)로 저장한다. */
 	static final int IMAGE_MAX_EDGE = 1600;
+	/** 후기 목록은 사진을 80px 칸에 보여 주므로 고밀도 화면에서도 충분한 크기의 작은 사본을 둔다. */
+	static final int PHOTO_THUMB_EDGE = 320;
 
 	private final ReviewRepository reviewRepository;
 	private final RestaurantRepository restaurantRepository;
@@ -269,7 +271,7 @@ public class ReviewService {
 	}
 
 	private List<ProcessedImage> prepare(List<MultipartFile> files) {
-		return files.stream().map(file -> imageService.prepare(file, IMAGE_MAX_EDGE)).toList();
+		return files.stream().map(file -> imageService.prepare(file, IMAGE_MAX_EDGE, PHOTO_THUMB_EDGE)).toList();
 	}
 
 	/** 새 사진을 저장해 kept 뒤에 이어 붙이고 리뷰의 사진 전체(보여 줄 순서)를 돌려준다. */

@@ -46,10 +46,11 @@ public record ReviewResponse(
 
 	}
 
-	public record Photo(Long id, String url) {
+	/** thumbUrl 은 작은 칸에 쓸 작은 사본 주소(없으면 url 과 같다). */
+	public record Photo(Long id, String url, String thumbUrl) {
 
 		static Photo from(Image image) {
-			return new Photo(image.getId(), image.url());
+			return new Photo(image.getId(), image.url(), image.thumbUrl());
 		}
 
 	}

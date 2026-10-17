@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doAnswer;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -44,7 +46,7 @@ class ImageOutsideTransactionTest extends IntegrationTest {
 		doAnswer(invocation -> {
 			inTransaction.add(TransactionSynchronizationManager.isActualTransactionActive());
 			return invocation.callRealMethod();
-		}).when(imageProcessor).process(any(), anyInt());
+		}).when(imageProcessor).process(any(), anyInt(), anyInt());
 		signUp("photo@calledshot.test", "사진가");
 		token = accessTokenFor("photo@calledshot.test");
 		restaurantId = insertRestaurant("outside-tx", "별 국밥", "음식 > 한식", 37.5, 127.0);
@@ -107,6 +109,26 @@ class ImageOutsideTransactionTest extends IntegrationTest {
 				.andExpect(status().isCreated());
 
 		assertThat(inTransaction).containsExactly(false);
+	}
+
+	/** 작은 사본도 원본과 함께 저장되고 후기를 지우면 함께 지워진다(파일은 커밋한 뒤에 지운다). */
+	@Test
+	void smallCopyIsDeletedWithThePhoto() throws Exception {
+		String body = writeReview(token, restaurantId, reviewJson(5, "맛있어요", today(), "[]"),
+				TestImages.png("photos", 800, 600))
+				.andExpect(status().isCreated())
+				.andReturn().getResponse().getContentAsString();
+		long reviewId = ((Number) JsonPath.read(body, "$.id")).longValue();
+		Path photo = TestImages.fileOf(JsonPath.read(body, "$.photos[0].url"));
+		Path thumb = TestImages.fileOf(JsonPath.read(body, "$.photos[0].thumbUrl"));
+		assertThat(photo).exists();
+		assertThat(thumb).exists();
+
+		mockMvc.perform(delete("/api/reviews/{id}", reviewId).header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+				.andExpect(status().isNoContent());
+
+		assertThat(photo).doesNotExist();
+		assertThat(thumb).doesNotExist();
 	}
 
 	/** 한도를 넘은 요청은 지금처럼 사진을 펼치기 전에 거절한다. */

@@ -49,6 +49,10 @@ public class Image {
 	@Column(name = "stored_path", nullable = false, unique = true)
 	private String storedPath;
 
+	/** 작은 사본의 위치. 만들지 않았으면(작은 사진이거나 사본을 쓰지 않는 용도) null */
+	@Column(name = "thumb_path")
+	private String thumbPath;
+
 	@Column(name = "content_type", nullable = false, length = 30)
 	private String contentType;
 
@@ -68,11 +72,13 @@ public class Image {
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private LocalDateTime createdAt;
 
-	public static Image of(Long uploaderId, ImagePurpose purpose, String storedPath, ProcessedImage processed) {
+	public static Image of(Long uploaderId, ImagePurpose purpose, String storedPath, String thumbPath,
+			ProcessedImage processed) {
 		Image image = new Image();
 		image.uploaderId = uploaderId;
 		image.purpose = purpose;
 		image.storedPath = storedPath;
+		image.thumbPath = thumbPath;
 		image.contentType = processed.contentType();
 		image.sizeBytes = processed.bytes().length;
 		image.width = processed.width();
@@ -96,6 +102,11 @@ public class Image {
 			throw new IllegalStateException("비공개 이미지에는 공개 주소가 없습니다");
 		}
 		return URL_PREFIX + storedPath;
+	}
+
+	/** 작은 칸에 쓸 주소. 작은 사본이 없으면 원본 주소다. */
+	public String thumbUrl() {
+		return thumbPath == null ? url() : URL_PREFIX + thumbPath;
 	}
 
 }

@@ -22,7 +22,8 @@ export type Review = {
   hasReceipt: boolean
   author: Author
   menus: { id: number; name: string }[]
-  photos: { id: number; url: string }[]
+  /** thumbUrl 은 작은 칸에 쓰는 작은 사본(없으면 url 을 쓴다) */
+  photos: { id: number; url: string; thumbUrl?: string }[]
   upCount: number
   downCount: number
   myVote: VoteType | null
