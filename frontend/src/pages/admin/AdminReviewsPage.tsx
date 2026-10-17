@@ -76,7 +76,7 @@ function ReviewCard({ item }: { item: AdminReview }) {
         <p className="mt-2 break-words whitespace-pre-wrap">{review.content}</p>
         {review.photos.length > 0 && (
           <div className="mt-2 flex gap-1.5 overflow-x-auto">
-            {review.photos.map((p) => <img key={p.id} src={p.url} alt="리뷰 사진" className="h-16 w-16 shrink-0 rounded-[4px] object-cover" />)}
+            {review.photos.map((p) => <a key={p.id} href={p.url} target="_blank" rel="noreferrer" className="shrink-0"><img loading="lazy" src={p.thumbUrl ?? p.url} alt="리뷰 사진" className="h-16 w-16 rounded-[4px] object-cover" /></a>)}
           </div>
         )}
         <div className="mt-3">

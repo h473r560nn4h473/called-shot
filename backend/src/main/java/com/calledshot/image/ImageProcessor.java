@@ -51,15 +51,35 @@ public class ImageProcessor {
 	}
 
 	public ProcessedImage process(byte[] bytes, int maxEdge) {
+		return process(bytes, maxEdge, 0);
+	}
+
+	/**
+	 * thumbEdge 가 0 보다 크고 줄인 사진이 그보다 크면 긴 변을 thumbEdge 로 줄인 작은 사본도 만든다.
+	 * 이미 펼친 사진에서 줄이므로 다시 펼치지 않는다.
+	 */
+	public ProcessedImage process(byte[] bytes, int maxEdge, int thumbEdge) {
 		Header header = inspect(bytes);
 		BufferedImage resized = decodeLimiter.run(
 				() -> resize(bytes, Math.max(header.width(), header.height()) <= maxEdge, maxEdge));
+		BufferedImage thumb = thumbEdge > 0 && Math.max(resized.getWidth(), resized.getHeight()) > thumbEdge
+				? shrink(resized, thumbEdge) : null;
 		// png는 투명 배경을 살리려고 png로 저장하고 나머지(jpg·webp)는 어느 브라우저에서나 보이는 jpg로 저장한다.
 		if (header.format() == Format.PNG) {
-			return new ProcessedImage(writePng(resized), "image/png", "png", resized.getWidth(), resized.getHeight());
+			return new ProcessedImage(writePng(resized), "image/png", "png", resized.getWidth(), resized.getHeight(),
+					thumb == null ? null : writePng(thumb));
 		}
 		return new ProcessedImage(writeJpeg(withoutAlpha(resized)), "image/jpeg", "jpg",
-				resized.getWidth(), resized.getHeight());
+				resized.getWidth(), resized.getHeight(), thumb == null ? null : writeJpeg(withoutAlpha(thumb)));
+	}
+
+	private BufferedImage shrink(BufferedImage image, int edge) {
+		try {
+			return Thumbnails.of(image).size(edge, edge).asBufferedImage();
+		}
+		catch (IOException e) {
+			throw new IllegalStateException("작은 사본 만들기 실패", e);
+		}
 	}
 
 	/** 파일 머리말만 읽어 형식과 크기를 확인한다. 확장자나 Content-Type 은 보낸 쪽이 마음대로 정할 수 있어 믿지 않는다. */

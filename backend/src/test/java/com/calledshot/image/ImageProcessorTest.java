@@ -89,6 +89,18 @@ class ImageProcessorTest {
 	}
 
 	@Test
+	void makesSmallCopyOnlyWhenLargerThanThumbEdge() throws Exception {
+		ProcessedImage large = processor.process(image(2000, 1000, "jpg"), 1600, 320);
+		ProcessedImage small = processor.process(image(200, 100, "jpg"), 1600, 320);
+
+		BufferedImage thumb = ImageIO.read(new ByteArrayInputStream(large.thumbBytes()));
+		assertThat(thumb.getWidth()).isEqualTo(320);
+		assertThat(thumb.getHeight()).isEqualTo(160);
+		assertThat(large.width()).isEqualTo(1600);
+		assertThat(small.thumbBytes()).isNull();
+	}
+
+	@Test
 	void doesNotUpscale() throws Exception {
 		ProcessedImage result = processor.process(image(100, 50, "png"), 400);
 

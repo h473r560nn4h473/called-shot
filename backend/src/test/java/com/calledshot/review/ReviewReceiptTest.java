@@ -97,6 +97,20 @@ class ReviewReceiptTest extends IntegrationTest {
 	}
 
 	@Test
+	void largePhotoGetsSmallCopyForTheList() throws Exception {
+		String body = writeReview(token, restaurantId, json(), TestImages.png("photos", 800, 600), photo())
+				.andExpect(status().isCreated())
+				.andReturn().getResponse().getContentAsString();
+		String url = JsonPath.read(body, "$.photos[0].url");
+		String thumbUrl = JsonPath.read(body, "$.photos[0].thumbUrl");
+
+		assertThat(thumbUrl).startsWith("/uploads/review/").isNotEqualTo(url);
+		assertThat(Files.exists(TestImages.fileOf(thumbUrl))).isTrue();
+		// 이미 작은 사진은 사본 없이 원본 주소를 그대로 쓴다
+		assertThat((String) JsonPath.read(body, "$.photos[1].thumbUrl")).isEqualTo(JsonPath.read(body, "$.photos[1].url"));
+	}
+
+	@Test
 	void sixPhotosIs400() throws Exception {
 		writeReview(token, restaurantId, json(), photo(), photo(), photo(), photo(), photo(), photo())
 				.andExpect(status().isBadRequest());

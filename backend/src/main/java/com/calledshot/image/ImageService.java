@@ -33,17 +33,28 @@ public class ImageService {
 	 * 트랜잭션 밖에서 불러 그동안 DB 연결을 잡지 않게 한다. 저장은 store 로 따로 한다.
 	 */
 	public ProcessedImage prepare(MultipartFile file, int maxEdge) {
+		return prepare(file, maxEdge, 0);
+	}
+
+	/** thumbEdge 가 0 보다 크면 작은 칸에 보여 줄 작은 사본도 만든다(ImageProcessor 참고). */
+	public ProcessedImage prepare(MultipartFile file, int maxEdge, int thumbEdge) {
 		if (file.getSize() > MAX_FILE_BYTES) {
 			throw new BusinessException(ErrorCode.IMAGE_TOO_LARGE);
 		}
-		return imageProcessor.process(bytesOf(file), maxEdge);
+		return imageProcessor.process(bytesOf(file), maxEdge, thumbEdge);
 	}
 
 	@Transactional
 	public Image store(ProcessedImage processed, ImagePurpose purpose, Long uploaderId) {
 		String storedPath = imageStorage.save(purpose, processed.extension(), processed.bytes());
 		afterRollback(() -> imageStorage.delete(purpose, storedPath));
-		return imageRepository.save(Image.of(uploaderId, purpose, storedPath, processed));
+		String thumbPath = null;
+		if (processed.thumbBytes() != null) {
+			String savedThumb = imageStorage.save(purpose, processed.extension(), processed.thumbBytes());
+			afterRollback(() -> imageStorage.delete(purpose, savedThumb));
+			thumbPath = savedThumb;
+		}
+		return imageRepository.save(Image.of(uploaderId, purpose, storedPath, thumbPath, processed));
 	}
 
 	/** 비공개 이미지(영수증)를 내려줄 때 쓴다. 권한 확인은 부르는 쪽 책임이다. */
@@ -55,8 +66,14 @@ public class ImageService {
 	public void delete(Image image) {
 		imageRepository.delete(image);
 		String storedPath = image.getStoredPath();
+		String thumbPath = image.getThumbPath();
 		ImagePurpose purpose = image.getPurpose();
-		afterCommit(() -> imageStorage.delete(purpose, storedPath));
+		afterCommit(() -> {
+			imageStorage.delete(purpose, storedPath);
+			if (thumbPath != null) {
+				imageStorage.delete(purpose, thumbPath);
+			}
+		});
 	}
 
 	private byte[] bytesOf(MultipartFile file) {
