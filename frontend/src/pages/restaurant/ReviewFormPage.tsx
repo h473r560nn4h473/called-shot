@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
-import { getErrorMessage } from '@/api/client'
+import { getErrorMessage, sendErrorMessage } from '@/api/client'
 import { myReview } from '@/api/me'
 import { fetchRestaurant } from '@/api/restaurant'
 import { editReview, writeReview, type ReviewInput } from '@/api/review'
@@ -9,6 +9,8 @@ import { useAuth } from '@/auth/useAuth'
 import PageHeader from '@/components/PageHeader'
 import { Alert, Button, Card, Spinner, TextArea } from '@/components/ui'
 import { todayIso } from '@/lib/format'
+import { TOO_LARGE_IMAGE, withinSize } from '@/lib/upload'
+import { useLeaveGuard } from '@/lib/useLeaveGuard'
 import { useFilePreview } from '@/lib/useFilePreview'
 import { LoginPrompt } from '@/pages/me/MePage'
 import type { RestaurantDetail, Review } from '@/types/content'
@@ -51,7 +53,7 @@ export default function ReviewFormPage() {
   return <ReviewForm key={review?.id ?? 'new'} title={title} restaurant={restaurant.data} review={review} />
 }
 
-type Errors = Partial<Record<'rating' | 'content' | 'visitDate' | 'receipt' | 'form', string>>
+type Errors = Partial<Record<'rating' | 'content' | 'visitDate' | 'receipt' | 'photos' | 'form', string>>
 
 function ReviewForm({ title, restaurant, review }: { title: string; restaurant: RestaurantDetail; review?: Review }) {
   const navigate = useNavigate()
@@ -66,6 +68,10 @@ function ReviewForm({ title, restaurant, review }: { title: string; restaurant: 
   const [errors, setErrors] = useState<Errors>({})
   const [busy, setBusy] = useState(false)
   const approved = review?.status === 'APPROVED'
+  const dirty = rating !== (review?.rating ?? 0) || content !== (review?.content ?? '')
+    || visitDate !== (review?.visitDate ?? todayIso()) || menuIds.join() !== (review?.menus.map((m) => m.id) ?? []).join()
+    || kept.length !== (review?.photos.length ?? 0) || photos.length > 0 || receipt !== undefined
+  const allowLeave = useLeaveGuard(dirty)
   // 새 리뷰이거나 처리 30일 뒤 정리돼 영수증이 없으면 새로 올려야 한다
   const receiptRequired = !review || !review.hasReceipt
 
@@ -74,7 +80,18 @@ function ReviewForm({ title, restaurant, review }: { title: string; restaurant: 
 
   const addPhotos = (files: FileList | null) => {
     if (!files) return
-    setPhotos((prev) => [...prev, ...Array.from(files)].slice(0, MAX_PHOTOS - kept.length))
+    const { ok, tooLarge } = withinSize(Array.from(files))
+    const room = MAX_PHOTOS - kept.length - photos.length
+    // 넘치는 사진을 말없이 빼지 않고 알려 준다
+    const photosError = tooLarge ? TOO_LARGE_IMAGE : ok.length > room ? `사진은 ${MAX_PHOTOS}장까지 올릴 수 있어요.` : undefined
+    setErrors((prev) => ({ ...prev, photos: photosError }))
+    setPhotos((prev) => [...prev, ...ok].slice(0, MAX_PHOTOS - kept.length))
+  }
+
+  const chooseReceipt = (file?: File) => {
+    const tooLarge = file !== undefined && !withinSize([file]).ok.length
+    setErrors((prev) => ({ ...prev, receipt: tooLarge ? TOO_LARGE_IMAGE : undefined }))
+    if (!tooLarge) setReceipt(file)
   }
 
   const validate = (): Errors => ({
@@ -104,10 +121,11 @@ function ReviewForm({ title, restaurant, review }: { title: string; restaurant: 
       ])
       const notice = !review ? '후기를 올렸어요. 영수증을 확인한 뒤 공개돼요(보통 하루 안에).'
         : approved ? '후기를 고쳤어요.' : '고친 후기를 다시 올렸어요. 확인한 뒤 공개돼요.'
+      allowLeave()
       navigate(`/restaurants/${restaurant.id}`, { replace: true, state: { notice } })
     }
     catch (e) {
-      setErrors({ form: getErrorMessage(e, '후기를 올리지 못했어요.') })
+      setErrors({ form: sendErrorMessage(e, '후기가 올라가지 않았다면 다시 작성해 주세요.', '후기를 올리지 못했어요.') })
     }
     finally {
       setBusy(false)
@@ -164,7 +182,7 @@ function ReviewForm({ title, restaurant, review }: { title: string; restaurant: 
           <p className="mb-1.5 text-xs font-bold text-muted">사진 (최대 {MAX_PHOTOS}장)</p>
           <div className="flex flex-wrap gap-2">
             {kept.map((p) => (
-              <Thumb key={p.id} src={p.url} onRemove={() => setKept(kept.filter((k) => k.id !== p.id))} />
+              <Thumb key={p.id} src={p.thumbUrl ?? p.url} onRemove={() => setKept(kept.filter((k) => k.id !== p.id))} />
             ))}
             {photos.map((file, i) => (
               <FileThumb key={`${file.name}-${i}`} file={file} onRemove={() => setPhotos(photos.filter((_, j) => j !== i))} />
@@ -181,9 +199,10 @@ function ReviewForm({ title, restaurant, review }: { title: string; restaurant: 
               </label>
             )}
           </div>
+          {errors.photos && <p className="mt-1 text-xs text-bad">{errors.photos}</p>}
         </Card>
 
-        {!approved && <ReceiptSlot file={receipt} onChange={setReceipt} required={receiptRequired} purged={review !== undefined && !review.hasReceipt} error={errors.receipt} />}
+        {!approved && <ReceiptSlot file={receipt} onChange={chooseReceipt} required={receiptRequired} purged={review !== undefined && !review.hasReceipt} error={errors.receipt} />}
 
         {errors.form && <Alert>{errors.form}</Alert>}
         <Button type="submit" variant="main" className="w-full font-sans !text-[17px]" disabled={busy}>

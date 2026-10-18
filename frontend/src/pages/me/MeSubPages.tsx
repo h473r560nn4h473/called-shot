@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { nicknameExists } from '@/api/auth'
-import { broadcastLogout, getErrorMessage } from '@/api/client'
+import { broadcastLogout, getErrorMessage, sendErrorMessage } from '@/api/client'
 import {
   changeNickname, changePassword, changeProfileImage, myMenuSubmissions, removeProfileImage, startSocialLink,
   unlinkSocial, withdraw,
@@ -15,6 +15,7 @@ import PageHeader from '@/components/PageHeader'
 import { Alert, Button, Card, Field, Spinner, StatusPill } from '@/components/ui'
 import { foodGroupLabel } from '@/lib/foodGroups'
 import { STORE_REPORT_TYPES } from '@/lib/storeReport'
+import { TOO_LARGE_IMAGE, withinSize } from '@/lib/upload'
 import { useBlurCheck } from '@/lib/useBlurCheck'
 import { confirmError, nicknameError, PASSWORD_RULE, passwordError, SOCIAL_PROVIDERS } from '@/lib/validation'
 import { LoginPrompt } from '@/pages/me/MePage'
@@ -32,6 +33,7 @@ export function ProfileEditPage() {
   const [nickname, setNickname] = useState<string>()
   const [error, setError] = useState<string>()
   const [done, setDone] = useState<string>()
+  const [saving, setSaving] = useState(false)
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['me'] })
   const photo = useMutation({
     mutationFn: async (file: File | null) => {
@@ -39,7 +41,7 @@ export function ProfileEditPage() {
       else await removeProfileImage()
     },
     onSuccess: () => { setDone('대표 사진을 바꿨어요.'); setError(undefined); return refresh() },
-    onError: (e) => setError(getErrorMessage(e, '사진을 바꾸지 못했어요.')),
+    onError: (e) => setError(sendErrorMessage(e, '사진이 바뀌지 않았다면 다시 올려 주세요.', '사진을 바꾸지 못했어요.')),
   })
   if (prompt || !me) return prompt
   const value = nickname ?? me.nickname
@@ -51,6 +53,7 @@ export function ProfileEditPage() {
     const invalid = nicknameError(name)
     if (invalid) return setError(invalid)
     if (name === me.nickname) return
+    setSaving(true)
     try {
       if (await nicknameExists(name)) return setError('이미 쓰고 있는 별명이에요.')
       await changeNickname(name)
@@ -61,6 +64,17 @@ export function ProfileEditPage() {
     catch (e) {
       setError(getErrorMessage(e, '별명을 바꾸지 못했어요.'))
     }
+    finally {
+      setSaving(false)
+    }
+  }
+
+  // 사진을 올리는 동안 다시 고르거나 지우지 못하게 한다(두 장이 겹쳐 올라가지 않게)
+  const choosePhoto = (file?: File) => {
+    if (!file) return
+    if (!withinSize([file]).ok.length) return setError(TOO_LARGE_IMAGE)
+    setDone(undefined)
+    photo.mutate(file)
   }
 
   return (
@@ -72,18 +86,18 @@ export function ProfileEditPage() {
             ? <img src={me.profileImageUrl} alt="대표 사진" className="h-18 w-18 rounded-full object-cover" />
             : <MiniBall size={72} />}
           <div className="flex gap-2">
-            <label className="cursor-pointer rounded-md bg-[linear-gradient(180deg,var(--color-violet),var(--color-violet-dark))] px-3 py-2 text-sm font-bold text-white shadow-[0_0_14px_rgba(130,100,255,.35)]">
-              사진 바꾸기
-              <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
-                     onChange={(e) => { const f = e.target.files?.[0]; if (f) photo.mutate(f); e.target.value = '' }} />
+            <label aria-disabled={photo.isPending} className={`rounded-md bg-[linear-gradient(180deg,var(--color-violet),var(--color-violet-dark))] px-3 py-2 text-sm font-bold text-white shadow-[0_0_14px_rgba(130,100,255,.35)] ${photo.isPending ? 'cursor-wait opacity-60' : 'cursor-pointer'}`}>
+              {photo.isPending ? '올리는 중' : '사진 바꾸기'}
+              <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={photo.isPending}
+                     onChange={(e) => { choosePhoto(e.target.files?.[0]); e.target.value = '' }} />
             </label>
-            {me.profileImageUrl && <Button variant="sub" className="!py-2 !text-sm" onClick={() => photo.mutate(null)}>지우기</Button>}
+            {me.profileImageUrl && <Button variant="sub" className="!py-2 !text-sm" disabled={photo.isPending} onClick={() => photo.mutate(null)}>지우기</Button>}
           </div>
         </Card>
         <Card className="p-4">
           <form onSubmit={save} className="space-y-3" noValidate>
             <Field label="별명" value={value} onChange={(e) => setNickname(e.target.value)} hint="2~12자의 한글, 영문, 숫자" />
-            <Button type="submit" className="w-full">저장</Button>
+            <Button type="submit" className="w-full" disabled={saving}>{saving ? '저장하는 중' : '저장'}</Button>
           </form>
         </Card>
         {error && <Alert>{error}</Alert>}
@@ -103,12 +117,14 @@ export function PasswordChangePage() {
   const nextCheck = useBlurCheck(next, passwordError)
   const confirmCheck = useBlurCheck(confirm, (value) => confirmError(next, value))
   const [error, setError] = useState<string>()
+  const [busy, setBusy] = useState(false)
   if (prompt) return prompt
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     setError(undefined)
     if ([nextCheck.check(), confirmCheck.check()].some(Boolean)) return
+    setBusy(true)
     try {
       await changePassword(current, next)
       tokenStore.set(null)
@@ -118,6 +134,7 @@ export function PasswordChangePage() {
     }
     catch (e) {
       setError(getErrorMessage(e, '비밀번호를 바꾸지 못했어요.'))
+      setBusy(false)
     }
   }
 
@@ -134,7 +151,7 @@ export function PasswordChangePage() {
                    onBlur={confirmCheck.onBlur} error={confirmCheck.error} />
             {error && <Alert>{error}</Alert>}
             <p className="text-xs text-muted">바꾸면 모든 기기에서 소등돼요.</p>
-            <Button type="submit" className="w-full">바꾸기</Button>
+            <Button type="submit" className="w-full" disabled={busy}>{busy ? '바꾸는 중' : '바꾸기'}</Button>
           </form>
         </Card>
       </div>
@@ -146,24 +163,32 @@ export function SocialAccountsPage() {
   const { me, isAdmin, prompt } = useMeOrPrompt('/me/social', '외부 계정 연동')
   const queryClient = useQueryClient()
   const [error, setError] = useState<string>()
+  // 연동·해제를 처리하는 동안 다른 단추를 막는다
+  const [busy, setBusy] = useState(false)
   if (prompt || !me) return prompt
 
   const link = async (provider: string) => {
+    setBusy(true)
     try {
       window.location.assign(await startSocialLink(provider))
     }
     catch (e) {
       setError(getErrorMessage(e, '연동을 시작하지 못했어요.'))
+      setBusy(false)
     }
   }
   const unlink = async (provider: string) => {
     if (!window.confirm('연동을 해제할까요?')) return
+    setBusy(true)
     try {
       await unlinkSocial(provider)
       await queryClient.invalidateQueries({ queryKey: ['me'] })
     }
     catch (e) {
       setError(getErrorMessage(e, '해제하지 못했어요.'))
+    }
+    finally {
+      setBusy(false)
     }
   }
 
@@ -179,8 +204,8 @@ export function SocialAccountsPage() {
               <div key={p.id} className="flex items-center justify-between border-t border-line px-4 py-3.5 first:border-t-0">
                 <span className="text-sm">{p.label} {isLinked && <span className="ml-1 text-xs text-ok">연동됨</span>}</span>
                 {isLinked
-                  ? <Button variant="sub" className="!px-3 !py-1.5 !text-xs" onClick={() => unlink(p.id)}>해제</Button>
-                  : <Button className="!px-3 !py-1.5 !text-xs" disabled={isAdmin} onClick={() => link(p.id)}>연동</Button>}
+                  ? <Button variant="sub" className="!px-3 !py-1.5 !text-xs" disabled={busy} onClick={() => unlink(p.id)}>해제</Button>
+                  : <Button className="!px-3 !py-1.5 !text-xs" disabled={isAdmin || busy} onClick={() => link(p.id)}>연동</Button>}
               </div>
             )
           })}
@@ -273,6 +298,7 @@ export function WithdrawPage() {
   const [input, setInput] = useState('')
   const [error, setError] = useState<string>()
   const [done, setDone] = useState(false)
+  const [busy, setBusy] = useState(false)
   // 소멸하면 점등 정보가 사라져 아래 점등 안내로 바뀌므로 그보다 먼저 끝났다는 화면을 보여 준다
   if (done) {
     return (
@@ -292,6 +318,7 @@ export function WithdrawPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    setBusy(true)
     try {
       await withdraw(me.hasPassword ? { password: input } : { confirmation: input })
       setDone(true)
@@ -301,6 +328,9 @@ export function WithdrawPage() {
     }
     catch (e) {
       setError(getErrorMessage(e, '소멸하지 못했어요.'))
+    }
+    finally {
+      setBusy(false)
     }
   }
 
@@ -315,7 +345,7 @@ export function WithdrawPage() {
               ? <Field label="비밀번호" type="password" autoComplete="current-password" value={input} onChange={(e) => setInput(e.target.value)} />
               : <Field label={`확인을 위해 "${CONFIRM_TEXT}"라고 써 주세요`} value={input} onChange={(e) => setInput(e.target.value)} />}
             {error && <Alert>{error}</Alert>}
-            <Button type="submit" variant="main" className="w-full" disabled={!input}>소멸</Button>
+            <Button type="submit" variant="main" className="w-full" disabled={!input || busy}>{busy ? '처리하는 중' : '소멸'}</Button>
           </form>
         </Card>
       </div>

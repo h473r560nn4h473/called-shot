@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { getErrorMessage } from '@/api/client'
+import { sendErrorMessage } from '@/api/client'
 import { submitMenus } from '@/api/menuSubmission'
 import { fetchRestaurant } from '@/api/restaurant'
 import { useAuth } from '@/auth/useAuth'
 import PageHeader from '@/components/PageHeader'
 import { Alert, Button, Card, Spinner } from '@/components/ui'
+import { TOO_LARGE_IMAGE, withinSize } from '@/lib/upload'
 import { useFilePreview } from '@/lib/useFilePreview'
 import { LoginPrompt } from '@/pages/me/MePage'
 
@@ -46,7 +47,7 @@ export default function MenuSubmissionPage() {
       navigate('/me/menu-submissions', { replace: true })
     }
     catch (e) {
-      setErrors({ form: getErrorMessage(e, '신청하지 못했어요.') })
+      setErrors({ form: sendErrorMessage(e, '신청이 올라가지 않았다면 다시 작성해 주세요.', '신청하지 못했어요.') })
     }
     finally {
       setBusy(false)
@@ -67,7 +68,12 @@ export default function MenuSubmissionPage() {
               {preview && <img src={preview} alt="" className="h-14 w-14 rounded-sm object-cover" />}
               {photo ? '다른 사진으로 바꾸기' : '사진 올리기'}
               <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="차림표 사진" className="sr-only"
-                     onChange={(e) => setPhoto(e.target.files?.[0])} />
+                     onChange={(e) => {
+                       const file = e.target.files?.[0]
+                       const tooLarge = file !== undefined && !withinSize([file]).ok.length
+                       setErrors((prev) => ({ ...prev, photo: tooLarge ? TOO_LARGE_IMAGE : undefined }))
+                       if (!tooLarge) setPhoto(file)
+                     }} />
             </label>
             {errors.photo && <p className="mt-1 text-xs text-bad">{errors.photo}</p>}
           </Card>
