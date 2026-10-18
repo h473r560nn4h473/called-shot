@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/r
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { getErrorMessage } from '@/api/client'
-import { deleteReview, restaurantReviews, voteReview } from '@/api/review'
+import { deleteReview, voteReview } from '@/api/review'
 import { useAuth } from '@/auth/useAuth'
 import { useRequireLogin } from '@/auth/useRequireLogin'
 import CommentThread from '@/components/comments/CommentThread'
@@ -10,6 +10,7 @@ import ReportDialog from '@/components/ReportDialog'
 import { Alert, Badge, Card, Spinner, Stars } from '@/components/ui'
 import VoteButtons from '@/components/VoteButtons'
 import { formatDay } from '@/lib/format'
+import { reviewListOptions } from '@/lib/listQueries'
 import { flattenPages } from '@/lib/pages'
 import type { Page, Review, ReviewSort, VoteType } from '@/types/content'
 
@@ -22,12 +23,7 @@ const SORTS: { value: ReviewSort; label: string }[] = [
 export default function ReviewSection({ restaurantId, count }: { restaurantId: number; count: number }) {
   const { isAdmin } = useAuth()
   const [sort, setSort] = useState<ReviewSort>('latest')
-  const list = useInfiniteQuery({
-    queryKey: ['reviews', restaurantId, sort],
-    queryFn: ({ pageParam }) => restaurantReviews(restaurantId, sort, pageParam),
-    initialPageParam: 0,
-    getNextPageParam: (last) => (last.page + 1 < last.totalPages ? last.page + 1 : undefined),
-  })
+  const list = useInfiniteQuery(reviewListOptions(restaurantId, sort))
   const reviews = flattenPages(list.data)
 
   return (
@@ -113,7 +109,7 @@ function ReviewItem({ review }: { review: Review }) {
     <li className="border-t border-line px-4 py-3 text-sm leading-relaxed">
       <div className="flex items-center gap-2 text-[13px]">
         {review.author.profileImageUrl
-          ? <img src={review.author.profileImageUrl} alt="" className="h-6.5 w-6.5 rounded-full object-cover" />
+          ? <img loading="lazy" decoding="async" src={review.author.profileImageUrl} alt="" className="h-6.5 w-6.5 rounded-full object-cover" />
           : <span aria-hidden="true" className="h-6.5 w-6.5 rounded-full bg-gradient-to-br from-sky to-violet" />}
         <b>{review.author.nickname}</b>
         <Stars value={review.rating} />
@@ -131,7 +127,7 @@ function ReviewItem({ review }: { review: Review }) {
         <div className="mt-2 flex gap-1.5 overflow-x-auto">
           {review.photos.map((p) => (
             <a key={p.id} href={p.url} target="_blank" rel="noreferrer" className="shrink-0">
-              <img src={p.url} alt="후기 사진" className="h-20 w-20 rounded-[4px] object-cover" />
+              <img loading="lazy" decoding="async" src={p.thumbUrl ?? p.url} alt="후기 사진" className="h-20 w-20 rounded-[4px] object-cover" />
             </a>
           ))}
         </div>
