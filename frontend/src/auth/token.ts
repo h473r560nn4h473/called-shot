@@ -5,6 +5,8 @@
 type Listener = () => void
 
 let accessToken: string | null = null
+// 앱을 열 때 Refresh 쿠키로 로그인을 되살리는 중인지. 그동안은 비회원인지 아직 모른다
+let restoring = false
 const listeners = new Set<Listener>()
 
 export const tokenStore = {
@@ -13,8 +15,24 @@ export const tokenStore = {
     accessToken = token
     listeners.forEach((listener) => listener())
   },
+  isRestoring: (): boolean => restoring,
+  setRestoring(value: boolean) {
+    restoring = value
+    listeners.forEach((listener) => listener())
+  },
   subscribe(listener: Listener): () => void {
     listeners.add(listener)
     return () => listeners.delete(listener)
   },
+}
+
+/** 토큰 본문(sub·exp). 읽을 수 없으면 null */
+export function tokenPayload(token: string): { sub?: unknown; exp?: number } | null {
+  try {
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    return JSON.parse(atob(payload)) as { sub?: unknown; exp?: number }
+  }
+  catch {
+    return null
+  }
 }

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
-import { authClient, broadcastLogout, reissue } from '@/api/client'
+import { authClient, broadcastLogout, isSessionRejected, reissue } from '@/api/client'
 import { fetchMe } from '@/api/me'
 import { tokenStore } from '@/auth/token'
 
@@ -11,6 +11,7 @@ export function useAccessToken(): string | null {
 /** 로그인한 회원 정보. 로그인하지 않았으면 me 가 없다. */
 export function useAuth() {
   const token = useAccessToken()
+  const restoring = useSyncExternalStore(tokenStore.subscribe, tokenStore.isRestoring)
   const queryClient = useQueryClient()
   const me = useQuery({
     queryKey: ['me'],
@@ -34,17 +35,22 @@ export function useAuth() {
     me: token ? me.data : undefined,
     isLoggedIn: token !== null,
     isAdmin: token !== null && me.data?.role === 'ADMIN',
-    loading: token !== null && me.isPending,
+    // 앱을 열며 로그인을 되살리는 동안에는 회원인지 아직 모르므로 기다리게 한다
+    loading: restoring || (token !== null && me.isPending),
     logout,
   }
 }
 
 /** 앱을 열 때 Refresh 쿠키가 있으면 로그인 상태를 되살린다(없으면 비회원으로 계속). */
 export async function restoreSession(): Promise<void> {
+  tokenStore.setRestoring(true)
   try {
     await reissue()
   }
-  catch {
-    tokenStore.set(null)
+  catch (e) {
+    if (isSessionRejected(e)) tokenStore.set(null)
+  }
+  finally {
+    tokenStore.setRestoring(false)
   }
 }

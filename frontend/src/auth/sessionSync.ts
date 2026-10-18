@@ -1,16 +1,11 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { tokenStore } from '@/auth/token'
+import { tokenPayload, tokenStore } from '@/auth/token'
 
 /** 토큰에 담긴 회원 id(sub). 읽을 수 없으면 토큰 자체를 쓴다(다른 사람으로 본다). */
 function subjectOf(token: string | null): string | null {
   if (!token) return null
-  try {
-    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
-    return String(JSON.parse(atob(payload)).sub)
-  }
-  catch {
-    return token
-  }
+  const payload = tokenPayload(token)
+  return payload ? String(payload.sub) : token
 }
 
 /**
