@@ -1,14 +1,16 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLayoutEffect, useRef, useState, type FormEvent, type SyntheticEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
-import { getErrorMessage } from '@/api/client'
+import { getErrorMessage, sendErrorMessage } from '@/api/client'
 import { editPost, fetchPost, uploadPostImage, writePost } from '@/api/post'
 import { useAuth } from '@/auth/useAuth'
 import PageHeader from '@/components/PageHeader'
-import { Alert, Card, Field, Spinner } from '@/components/ui'
+import { Alert, Button, Card, Field, Spinner } from '@/components/ui'
 import {
   composeHtml, emptyBlocks, imageCount, insertImages, isEmpty, moveImage, parseHtml, removeImage, type Block,
 } from '@/lib/postContent'
+import { TOO_LARGE_IMAGE, withinSize } from '@/lib/upload'
+import { useLeaveGuard } from '@/lib/useLeaveGuard'
 import { LoginPrompt } from '@/pages/me/MePage'
 import type { PostDetail } from '@/types/content'
 
@@ -41,6 +43,7 @@ function PostForm({ title, post, isAdmin }: { title: string; post?: PostDetail; 
   const queryClient = useQueryClient()
   const [heading, setHeading] = useState(post?.title ?? '')
   const [blocks, setBlocks] = useState<Block[]>(() => (post ? parseHtml(post.contentHtml) : emptyBlocks()))
+  const [initialHtml] = useState(() => composeHtml(blocks))
   // 관리자는 공지만 쓰고 회원은 일반 서신만 쓴다
   const notice = post ? post.type === 'NOTICE' : isAdmin
   const [pinned, setPinned] = useState(post?.pinned ?? false)
@@ -50,6 +53,7 @@ function PostForm({ title, post, isAdmin }: { title: string; post?: PostDetail; 
   // 사진 넣기 단추를 누르면 글 칸의 포커스가 빠지므로 마지막 커서 자리를 기억해 두었다가 그 자리에 넣는다
   const caret = useRef<{ key: string; pos: number } | undefined>(undefined)
   const photos = imageCount(blocks)
+  const allowLeave = useLeaveGuard(heading !== (post?.title ?? '') || composeHtml(blocks) !== initialHtml)
   const blocksBox = useRef<HTMLDivElement>(null)
   // 사진을 넣어 글이 나뉘거나 합쳐져도 모든 칸의 높이를 글에 맞춘다
   useLayoutEffect(() => {
@@ -63,15 +67,16 @@ function PostForm({ title, post, isAdmin }: { title: string; post?: PostDetail; 
   const addImages = async (files: FileList | null) => {
     if (!files) return
     setUploading(true)
-    setErrors((e) => ({ ...e, image: undefined }))
+    const { ok, tooLarge } = withinSize(Array.from(files))
+    setErrors((e) => ({ ...e, image: tooLarge ? TOO_LARGE_IMAGE : undefined }))
     const urls: string[] = []
     try {
-      for (const file of Array.from(files).slice(0, MAX_IMAGES - photos)) {
+      for (const file of ok.slice(0, MAX_IMAGES - photos)) {
         urls.push((await uploadPostImage(file)).url)
       }
     }
     catch (e) {
-      setErrors((prev) => ({ ...prev, image: getErrorMessage(e, '사진을 올리지 못했어요.') }))
+      setErrors((prev) => ({ ...prev, image: sendErrorMessage(e, '사진이 들어가지 않았다면 다시 넣어 주세요.', '사진을 올리지 못했어요.') }))
     }
     finally {
       // 자리를 먼저 꺼내 둔다(setBlocks 의 함수는 나중에 불리므로 그때는 이미 지워져 있다)
@@ -100,10 +105,11 @@ function PostForm({ title, post, isAdmin }: { title: string; post?: PostDetail; 
         : await writePost({ type: notice ? 'NOTICE' : 'GENERAL', title: heading.trim(), contentHtml, pinned: pin })
       await queryClient.invalidateQueries({ queryKey: ['posts'] })
       await queryClient.invalidateQueries({ queryKey: ['me', 'posts'] })
+      allowLeave()
       navigate(`/board/${saved.id}`, { replace: true })
     }
     catch (e) {
-      setErrors({ form: getErrorMessage(e, '서신을 올리지 못했어요.') })
+      setErrors({ form: sendErrorMessage(e, '서신이 올라가지 않았다면 다시 작성해 주세요.', '서신을 올리지 못했어요.') })
     }
     finally {
       setBusy(false)
@@ -186,6 +192,10 @@ function PostForm({ title, post, isAdmin }: { title: string; post?: PostDetail; 
           {errors.image && <p className="text-xs text-bad">{errors.image}</p>}
         </Card>
         {errors.form && <Alert>{errors.form}</Alert>}
+        {/* 긴 글을 쓴 뒤 맨 위 머리까지 올라가지 않아도 되게 아래에도 둔다 */}
+        <Button type="submit" variant="main" className="w-full font-sans !text-[17px]" disabled={busy || uploading}>
+          {post ? '고친 서신 올리기' : '서신 올리기'}
+        </Button>
       </form>
     </>
   )

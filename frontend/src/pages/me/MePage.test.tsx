@@ -192,3 +192,16 @@ test('일반 회원에게는 관리자 화면으로 가는 눈이 없다', async
   expect(await screen.findByRole('link', { name: /소멸/ })).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: '관리자 화면' })).not.toBeInTheDocument()
 })
+
+test('앱을 열며 로그인을 되살리는 동안에는 점등 안내 대신 기다린다', () => {
+  tokenStore.setRestoring(true)
+  try {
+    renderRoute('/me')
+
+    expect(screen.queryByText('점등이 필요해요')).not.toBeInTheDocument()
+    expect(screen.getByRole('status', { name: '불러오는 중' })).toBeInTheDocument()
+  }
+  finally {
+    tokenStore.setRestoring(false)
+  }
+})

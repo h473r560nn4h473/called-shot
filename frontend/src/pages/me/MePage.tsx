@@ -20,6 +20,9 @@ const LINK_ERRORS: Record<string, string> = {
 
 /** 로그인이 필요한 화면에서 쓴다. */
 export function LoginPrompt({ next, title }: { next: string; title: string }) {
+  // 앱을 열며 로그인을 되살리는 중이면 점등 안내 대신 기다린다(회원에게 점등 안내가 잠깐 비치지 않게)
+  const { loading } = useAuth()
+  if (loading) return <><PageHeader title={title} /><Spinner /></>
   return (
     <>
       <PageHeader title={title} />
@@ -46,12 +49,13 @@ export default function MePage() {
   const menuSubmissions = useQuery({ queryKey: ['me', 'menu-submissions', 'count'], queryFn: () => myMenuSubmissions(0, 1), enabled: isLoggedIn })
   const storeReports = useQuery({ queryKey: ['me', 'store-reports', 'count'], queryFn: () => myStoreReports(0), enabled: isLoggedIn })
 
+  // 한 화면에 목록이 셋이라 쪽을 넘겨도 보던 자리에 둔다
   const turnPage = (key: string, page: number) => setParams((current) => {
     const next = new URLSearchParams(current)
     if (page === 0) next.delete(key)
     else next.set(key, String(page))
     return next
-  })
+  }, { preventScrollReset: true })
 
   if (!isLoggedIn) return <LoginPrompt next="/me" title="성좌" />
   if (loading || !me) return <><PageHeader title="성좌" /><Spinner /></>

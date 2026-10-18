@@ -1,6 +1,6 @@
-import { AxiosError, AxiosHeaders, type AxiosResponse } from 'axios'
+import { AxiosError, AxiosHeaders, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios'
 import { expect, test } from 'vitest'
-import { getErrorMessage } from '@/api/client'
+import { client, getErrorMessage, UPLOAD_TIMEOUT_MS } from '@/api/client'
 import type { ErrorResponse } from '@/types/api'
 
 function axiosErrorWith(data: ErrorResponse): AxiosError<ErrorResponse> {
@@ -27,4 +27,17 @@ test('응답이 없는 에러는 fallback을 쓴다', () => {
 
 test('일반 Error는 fallback을 쓴다', () => {
   expect(getErrorMessage(new Error('x'), '실패')).toBe('실패')
+})
+
+test('사진을 올리는 요청만 기다리는 시간을 늘린다', async () => {
+  const sent: InternalAxiosRequestConfig[] = []
+  const adapter = async (config: InternalAxiosRequestConfig): Promise<AxiosResponse> => {
+    sent.push(config)
+    return { data: {}, status: 200, statusText: 'OK', headers: {}, config }
+  }
+
+  await client.post('/posts/images', new FormData(), { adapter })
+  await client.post('/posts', { title: 'x' }, { adapter })
+
+  expect(sent.map((c) => c.timeout)).toEqual([UPLOAD_TIMEOUT_MS, 10_000])
 })

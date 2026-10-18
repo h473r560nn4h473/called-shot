@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { usePrefetchInfiniteQuery, useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { getErrorMessage } from '@/api/client'
@@ -10,6 +10,7 @@ import { Alert, Card, Spinner } from '@/components/ui'
 import { CONVENIENCE_MENUS } from '@/lib/foodGroups'
 import { formatCategory, formatDistance, kakaoMapLink } from '@/lib/format'
 import { distanceMeters } from '@/lib/geo'
+import { reviewListOptions } from '@/lib/listQueries'
 import { useMediaQuery, WIDE_SCREEN } from '@/lib/useMediaQuery'
 import { usePlace } from '@/lib/usePlace'
 import ReviewSection from '@/pages/restaurant/ReviewSection'
@@ -25,6 +26,8 @@ export default function RestaurantDetailPage() {
   const { state: place } = usePlace()
   const from = place.status === 'ready' ? place.place : undefined
   const detail = useQuery({ queryKey: ['restaurant', id], queryFn: () => fetchRestaurant(id), enabled: Number.isFinite(id) })
+  // 후기는 가게 정보를 받은 뒤에 그려지지만 기다리지 않도록 함께 받기 시작한다
+  usePrefetchInfiniteQuery(reviewListOptions(id, 'latest'))
 
   if (detail.isPending) return wide ? <Column><Card><Spinner /></Card></Column> : <><PageHeader back /><Spinner /></>
   if (detail.isError) {

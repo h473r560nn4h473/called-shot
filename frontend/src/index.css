@@ -127,3 +127,12 @@
 /* 작은곰자리 선이 그어지고 별이 떠오르는 움직임 */
 @keyframes constDraw { to { stroke-dashoffset: 0; } }
 @keyframes constPop { to { opacity: 1; transform: none; } }
+
+/* 아이폰은 16px 보다 작은 입력칸을 누르면 화면을 확대한 채로 둔다. 손가락으로 쓰는 기기에서만 입력 글자를 16px 로 둔다(층 밖에 두어 글자 크기 유틸리티보다 앞선다) */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}

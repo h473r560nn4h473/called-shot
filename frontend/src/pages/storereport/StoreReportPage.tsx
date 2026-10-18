@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { getErrorMessage } from '@/api/client'
+import { sendErrorMessage } from '@/api/client'
 import { fetchRestaurant } from '@/api/restaurant'
 import { submitStoreReport, type StoreReportInput } from '@/api/storeReport'
 import { useAuth } from '@/auth/useAuth'
@@ -9,6 +9,7 @@ import PageHeader from '@/components/PageHeader'
 import PostcodeSearch from '@/components/PostcodeSearch'
 import { Alert, Button, Card, Spinner } from '@/components/ui'
 import { FOOD_GROUPS } from '@/lib/foodGroups'
+import { TOO_LARGE_IMAGE, withinSize } from '@/lib/upload'
 import { LoginPrompt } from '@/pages/me/MePage'
 import type { StoreReportType } from '@/types/content'
 import type { FoodGroup } from '@/types/pick'
@@ -39,7 +40,7 @@ export default function StoreReportPage() {
   const [addressError, setAddressError] = useState<string>()
   const [description, setDescription] = useState('')
   const [photos, setPhotos] = useState<File[]>([])
-  const [tooMany, setTooMany] = useState(false)
+  const [photoNote, setPhotoNote] = useState<string>()
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
 
@@ -47,10 +48,10 @@ export default function StoreReportPage() {
   if (!isLoggedIn) return <LoginPrompt next={path} title="가게 제보" />
 
   const addPhotos = (files: FileList | null) => {
-    const chosen = Array.from(files ?? [])
+    const { ok, tooLarge } = withinSize(Array.from(files ?? []))
     const room = MAX_EVIDENCE - photos.length
-    setTooMany(chosen.length > room)
-    setPhotos([...photos, ...chosen.slice(0, room)])
+    setPhotoNote(tooLarge ? TOO_LARGE_IMAGE : ok.length > room ? `증거 사진은 ${MAX_EVIDENCE}장까지 올릴 수 있어요.` : undefined)
+    setPhotos([...photos, ...ok.slice(0, room)])
   }
 
   /** 종류마다 필요한 칸을 확인하고 빈 칸은 빼고 보낸다. */
@@ -93,7 +94,7 @@ export default function StoreReportPage() {
       navigate('/me/store-reports', { replace: true })
     }
     catch (e) {
-      setError(getErrorMessage(e, '제보하지 못했어요.'))
+      setError(sendErrorMessage(e, '제보가 올라가지 않았다면 다시 작성해 주세요.', '제보하지 못했어요.'))
     }
     finally {
       setBusy(false)
@@ -150,7 +151,7 @@ export default function StoreReportPage() {
                          }} />
                 </label>
               )}
-              {tooMany && <p className="mt-1 text-xs text-muted">증거 사진은 3장까지 올릴 수 있어요.</p>}
+              {photoNote && <p className="mt-1 text-xs text-muted">{photoNote}</p>}
             </Card>
           ) : (
             <Card className="space-y-3 p-3.5">

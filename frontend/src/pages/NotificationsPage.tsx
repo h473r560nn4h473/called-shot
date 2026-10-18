@@ -40,11 +40,10 @@ export default function NotificationsPage() {
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
 
-  const open = async (n: AppNotification) => {
+  const open = (n: AppNotification) => {
     if (!n.read) {
-      // 읽음 표시에 실패해도 가려던 화면으로는 간다
-      await readNotification(n.id).catch(() => undefined)
-      void refresh()
+      // 읽음 표시는 기다리지 않고 바로 간다(실패해도 가려던 화면으로는 간다)
+      void readNotification(n.id).then(refresh, () => undefined)
     }
     const path = pathOf(n.destination)
     if (path) navigate(path)
@@ -72,7 +71,7 @@ export default function NotificationsPage() {
             <ul>
               {items.map((n) => (
                 <li key={n.id} className="border-t border-line first:border-t-0">
-                  <button type="button" onClick={() => void open(n)}
+                  <button type="button" onClick={() => open(n)}
                           className={`flex w-full items-start gap-2.5 px-4 py-3 text-left text-sm ${n.read ? 'text-muted' : 'bg-glass-strong text-text'}`}>
                     <span aria-hidden="true" className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.read ? 'bg-transparent' : 'bg-pink'}`} />
                     <span className="flex-1">

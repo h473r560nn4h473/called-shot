@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { Navigate, Outlet, useLocation } from 'react-router'
+import { Navigate, Outlet, ScrollRestoration, useLocation } from 'react-router'
 import { followSession } from '@/auth/sessionSync'
 import { useAuth } from '@/auth/useAuth'
 import LegalFooter from '@/components/LegalFooter'
@@ -26,6 +26,8 @@ export default function RootLayout() {
       {/* 계시 화면은 화면을 꽉 채우므로 바닥글을 그 안에 겹쳐 둔다(여기 두면 스크롤이 생긴다) */}
       {pathname !== '/' && <LegalFooter />}
       <TabBar />
+      {/* 새 화면은 맨 위에서 열고 뒤로 가면 보던 자리로 돌아간다 */}
+      <ScrollRestoration />
     </div>
   )
 }

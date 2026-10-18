@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import NotificationBell from '@/components/NotificationBell'
 import { useMediaQuery, WIDE_SCREEN } from '@/lib/useMediaQuery'
 
@@ -16,6 +16,8 @@ type Props = {
 /** 일반 화면의 머리: 어두운 띠와 아래쪽 옅은 빛 선 하나. */
 export default function PageHeader({ title, back, right, children }: Props) {
   const navigate = useNavigate()
+  // 공유 링크·새 탭으로 바로 들어온 첫 화면(key 가 default)은 뒤로 갈 곳이 없으니 첫 화면으로 보낸다
+  const firstPage = useLocation().key === 'default'
   // 넓은 화면에서는 위쪽 메뉴 줄에 종이 있다
   const wide = useMediaQuery(WIDE_SCREEN)
   return (
@@ -24,7 +26,7 @@ export default function PageHeader({ title, back, right, children }: Props) {
         {/* 넓은 화면에서는 제목을 왼쪽에 크게 두고 빈 자리 맞춤용 칸은 숨긴다 */}
         <div className="flex h-9 items-center justify-between lg:justify-start lg:gap-3">
           {back ? (
-            <button type="button" aria-label="뒤로" onClick={() => navigate(-1)} className="grid h-9 w-9 place-items-center text-xl text-muted">
+            <button type="button" aria-label="뒤로" onClick={() => (firstPage ? navigate('/') : navigate(-1))} className="grid h-9 w-9 place-items-center text-xl text-muted">
               <span aria-hidden="true">‹</span>
             </button>
           ) : <span className="w-9 lg:hidden" />}

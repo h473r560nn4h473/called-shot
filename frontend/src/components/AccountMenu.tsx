@@ -52,7 +52,7 @@ function MoonIcon() {
  * 점등했으면 프로필 사진·닉네임을 눌러 성좌·소등 메뉴를 연다(휴대폰은 위로 열리고 넓은 화면은 아래로 열린다).
  */
 export default function AccountMenu() {
-  const { me, isLoggedIn, logout } = useAuth()
+  const { me, isLoggedIn, loading, logout } = useAuth()
   const { pathname, search } = useLocation()
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -76,6 +76,10 @@ export default function AccountMenu() {
     }
   }, [open])
 
+  // 로그인을 되살리는 동안에는 점등 글자 없이 자리만 지킨다
+  if (!isLoggedIn && loading) {
+    return <span className={slotClass(false)} aria-hidden="true"><UnlitDipper /></span>
+  }
   if (!isLoggedIn) {
     const onAuthPage = AUTH_PAGES.some((p) => pathname.startsWith(p))
     const to = onAuthPage || pathname === '/' ? '/login' : `/login?next=${encodeURIComponent(pathname + search)}`

@@ -66,3 +66,39 @@ test('로그인 요청의 401 은 재발급하지 않는다', async () => {
 
   expect(reissueCalls).toBe(0)
 })
+
+/** exp(초)만 담은 가짜 토큰 */
+function tokenExpiringIn(seconds: number) {
+  const payload = btoa(JSON.stringify({ sub: '7', exp: Math.floor(Date.now() / 1000) + seconds }))
+  return `x.${payload}.y`
+}
+
+test('만료가 가까운 토큰은 401 을 기다리지 않고 보내기 전에 새로 받는다', async () => {
+  tokenStore.set(tokenExpiringIn(30))
+
+  const { data } = await client.get('/restaurants/1')
+
+  expect(data).toEqual({ ok: true })
+  expect(reissueCalls).toBe(1)
+})
+
+test('만료까지 넉넉하면 미리 새로 받지 않는다', async () => {
+  const token = tokenExpiringIn(600)
+  tokenStore.set(token)
+  client.defaults.adapter = ((config) => respond(config, 200, { auth: config.headers.Authorization })) as AxiosAdapter
+
+  const { data } = await client.get('/restaurants/1')
+
+  expect(data).toEqual({ auth: `Bearer ${token}` })
+  expect(reissueCalls).toBe(0)
+})
+
+test('재발급이 연결 문제로 실패하면 로그아웃하지 않는다', async () => {
+  authClient.defaults.adapter = ((config) => {
+    reissueCalls++
+    return Promise.reject(new AxiosError('Network Error', 'ERR_NETWORK', config))
+  }) as AxiosAdapter
+
+  await expect(client.get('/users/me')).rejects.toMatchObject({ response: { status: 401 } })
+  expect(tokenStore.get()).toBe('old-token')
+})

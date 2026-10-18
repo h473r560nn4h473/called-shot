@@ -8,6 +8,9 @@ configure({ asyncUtilTimeout: 3000 })
 
 afterEach(() => cleanup())
 
+// jsdom 에는 화면 스크롤이 없다(새 화면을 맨 위에서 여는 ScrollRestoration 이 부른다)
+window.scrollTo = () => {}
+
 /**
  * jsdom 에는 캔버스 그리기가 없다. 2D 컨텍스트를 달라고 하면 아무것도 그리지 않는 가짜를 준다.
  * 픽셀을 읽으면 빈(투명) 픽셀을 돌려주고 그라데이션을 만들면 색을 받아만 두는 물건을 돌려주며 나머지 함수는 아무 일도 하지 않는다.

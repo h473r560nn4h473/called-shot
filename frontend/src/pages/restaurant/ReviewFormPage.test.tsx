@@ -1,4 +1,5 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
+import { AxiosError } from 'axios'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { myReview } from '@/api/me'
@@ -104,4 +105,56 @@ test('영수증 칸에 필수 표시와 금색 점선 칸이 있다', async () =
   const label = await screen.findByText('영수증')
   expect(label.parentElement).toHaveTextContent('필수')
   expect(screen.getByLabelText('영수증 사진').closest('label')).toHaveClass('border-dashed', 'border-gold/55')
+})
+
+test('보낸 뒤 응답을 못 받으면 문제가 생겼다고 알리고 올라가지 않았다면 다시 작성하라고 한다', async () => {
+  logIn()
+  vi.mocked(writeReview).mockRejectedValue(new AxiosError('Network Error', 'ERR_NETWORK'))
+  renderRoute('/restaurants/7/reviews/new')
+
+  await userEvent.click(await screen.findByRole('button', { name: '별점 4점' }))
+  await userEvent.type(screen.getByLabelText('내용'), '국물이 진해요')
+  await userEvent.upload(screen.getByLabelText('영수증 사진'), receipt)
+  await userEvent.click(screen.getByRole('button', { name: '후기 올리기' }))
+
+  expect(await screen.findByText('보내는 중에 문제가 생겼어요. 후기가 올라가지 않았다면 다시 작성해 주세요.')).toBeInTheDocument()
+  // 쓰던 내용은 그대로 남는다
+  expect(screen.getByLabelText('내용')).toHaveValue('국물이 진해요')
+})
+
+test('10MB 가 넘는 사진은 고를 때 바로 알려 주고 넣지 않는다', async () => {
+  logIn()
+  renderRoute('/restaurants/7/reviews/new')
+  const big = new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'big.jpg', { type: 'image/jpeg' })
+
+  await userEvent.upload(await screen.findByLabelText('영수증 사진'), big)
+
+  expect(screen.getByText('사진은 한 장에 10MB 이하만 올릴 수 있어요.')).toBeInTheDocument()
+  expect(screen.getByText('영수증 사진 올리기')).toBeInTheDocument()
+})
+
+test('쓰던 내용이 있으면 나가기 전에 묻고 남기로 하면 그대로 둔다', async () => {
+  logIn()
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  renderRoute('/restaurants/7/reviews/new')
+
+  await userEvent.type(await screen.findByLabelText('내용'), '국물이 진해요')
+  await userEvent.click(screen.getByRole('button', { name: '뒤로' }))
+
+  expect(confirm).toHaveBeenCalledWith('쓰던 내용이 사라져요. 나갈까요?')
+  expect(screen.getByLabelText('내용')).toHaveValue('국물이 진해요')
+  confirm.mockRestore()
+})
+
+test('아무것도 쓰지 않았으면 묻지 않고 나간다', async () => {
+  logIn()
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  renderRoute('/restaurants/7/reviews/new')
+
+  await screen.findByLabelText('내용')
+  await userEvent.click(screen.getByRole('button', { name: '뒤로' }))
+
+  await waitFor(() => expect(screen.queryByLabelText('내용')).not.toBeInTheDocument())
+  expect(confirm).not.toHaveBeenCalled()
+  confirm.mockRestore()
 })
