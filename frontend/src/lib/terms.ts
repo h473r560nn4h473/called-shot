@@ -1,6 +1,6 @@
 /** 지금 약관 판(서버 TermsVersion 과 같게)과 시행일 */
 export const TERMS_VERSION = '2026-11'
-export const TERMS_EFFECTIVE = '2026년 10월 14일'
+export const TERMS_EFFECTIVE = '2026년 10월 19일'
 export const OPERATOR_EMAIL = 'detrahant666@gmail.com'
 
 /** 약관 페이지 주소. 바닥글과 동의 칸이 함께 쓴다 */
