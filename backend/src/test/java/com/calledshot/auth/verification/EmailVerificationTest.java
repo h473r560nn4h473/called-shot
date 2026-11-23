@@ -76,6 +76,17 @@ class EmailVerificationTest extends IntegrationTest {
 	}
 
 	@Test
+	void passwordResetForLookAlikeEmailSendsNothing() throws Exception {
+		signUp("me@calledshot.test", "별지기");
+		mails.clear();
+		clock.advance(Duration.ofSeconds(61));
+
+		request("mé@calledshot.test", "PASSWORD_RESET").andExpect(status().isAccepted());
+
+		assertThat(mails.sentTo("mé@calledshot.test")).isEmpty();
+	}
+
+	@Test
 	void responsesLookTheSameForRegisteredAndNew() throws Exception {
 		signUp("me@calledshot.test", "별지기");
 		clock.advance(Duration.ofSeconds(61));
