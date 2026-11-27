@@ -174,4 +174,26 @@ class ReviewTest extends IntegrationTest {
 		remove(token, id).andExpect(status().isNotFound());
 	}
 
+	@Test
+	void atMostTenPendingReviewsPerMember() throws Exception {
+		for (int i = 0; i < 10; i++) {
+			writeReview(token, restaurantId, body(4, "맛있어요", List.of())).andExpect(status().isCreated());
+		}
+
+		writeReview(token, restaurantId, body(4, "맛있어요", List.of()))
+				.andExpect(status().isTooManyRequests())
+				.andExpect(jsonPath("$.code").value("TOO_MANY_PENDING_REVIEWS"));
+	}
+
+	@Test
+	void approvedReviewsFreeASlot() throws Exception {
+		long first = writtenReview(token, restaurantId, body(4, "맛있어요", List.of()));
+		for (int i = 0; i < 9; i++) {
+			writeReview(token, restaurantId, body(4, "맛있어요", List.of()));
+		}
+		approveReview(first);
+
+		writeReview(token, restaurantId, body(4, "맛있어요", List.of())).andExpect(status().isCreated());
+	}
+
 }
