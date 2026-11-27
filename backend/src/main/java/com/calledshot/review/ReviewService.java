@@ -51,6 +51,7 @@ import com.calledshot.user.UserRepository;
 public class ReviewService {
 
 	static final int MAX_PHOTOS = 5;
+	static final int MAX_PENDING = 10;
 	/** 영수증 글씨와 음식 사진이 잘 보이도록 일반 사진 크기(긴 변 1600px)로 저장한다. */
 	static final int IMAGE_MAX_EDGE = 1600;
 	/** 후기 목록은 사진을 80px 칸에 보여 주므로 고밀도 화면에서도 충분한 크기의 작은 사본을 둔다. */
@@ -98,15 +99,17 @@ public class ReviewService {
 	/**
 	 * 사진 처리는 무겁고 처리 자리를 기다릴 수도 있어 DB 연결을 잡지 않도록 트랜잭션 밖에서 한다.
 	 * 그 전에 입력 검사를 모두 마쳐 어차피 거절될 요청으로 사진을 펼치지 않고 저장하는 트랜잭션에서 같은 검사를 다시 한다.
+	 * 회원당 승인 전 후기는 MAX_PENDING 개까지(영수증과 사진이 쌓여 디스크를 채우지 않게).
+	 * 같은 회원의 후기가 동시에 들어와도 한도를 넘지 않도록 회원 행을 잠그고 센다.
 	 */
 	public ReviewResponse write(Long userId, Long restaurantId, ReviewRequest request, MultipartFile receipt,
 			List<MultipartFile> photos) {
 		List<MultipartFile> newPhotos = nonEmpty(photos);
-		transactionTemplate.executeWithoutResult(
+		readCommitted().executeWithoutResult(
 				status -> checkWrite(userId, restaurantId, request, receipt, newPhotos.size()));
 		ProcessedImage receiptImage = imageService.prepare(receipt, IMAGE_MAX_EDGE);
 		List<ProcessedImage> preparedPhotos = prepare(newPhotos);
-		return transactionTemplate.execute(status -> {
+		return readCommitted().execute(status -> {
 			WriteTarget target = checkWrite(userId, restaurantId, request, receipt, newPhotos.size());
 			Image storedReceipt = imageService.store(receiptImage, ImagePurpose.RECEIPT, userId);
 			Review review = reviewRepository.save(Review.write(target.restaurant(), target.author(), storedReceipt,
@@ -124,7 +127,7 @@ public class ReviewService {
 		Restaurant restaurant = restaurantRepository.findById(restaurantId)
 				.filter(found -> !found.isHidden())
 				.orElseThrow(() -> new BusinessException(ErrorCode.RESTAURANT_NOT_FOUND));
-		User author = userRepository.findById(userId)
+		User author = userRepository.findByIdForUpdate(userId)
 				.filter(User::isActive)
 				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
 		checkVisitDate(request.visitDate());
@@ -132,6 +135,10 @@ public class ReviewService {
 		checkPhotoCount(photoCount);
 		if (receipt == null || receipt.isEmpty()) {
 			throw new BusinessException(ErrorCode.RECEIPT_REQUIRED);
+		}
+		if (reviewRepository.countByAuthorIdAndStatusAndDeletedAtIsNull(userId,
+				ApprovalStatus.PENDING) >= MAX_PENDING) {
+			throw new BusinessException(ErrorCode.TOO_MANY_PENDING_REVIEWS);
 		}
 		return new WriteTarget(restaurant, author, menus);
 	}
