@@ -35,6 +35,8 @@ class PostImages {
 	static final int MAX_IMAGES = 10;
 	/** 글에 붙지 않은 채 하루에 올릴 수 있는 이미지 수(디스크를 채우는 것을 막는다). */
 	static final int MAX_UNATTACHED_PER_DAY = 30;
+	/** 글에 붙였든 아니든 하루에 올릴 수 있는 이미지 수. 올리고 글에 붙이기를 되풀이해 디스크를 채우는 것을 막는다. */
+	static final int MAX_PER_DAY = 100;
 	/** 본문 사진도 일반 사진과 같은 크기(긴 변 1600px)로 저장한다. */
 	static final int IMAGE_MAX_EDGE = 1600;
 
@@ -47,7 +49,9 @@ class PostImages {
 	void checkUploadLimit(Long userId) {
 		long recentUnattached = imageRepository.countByUploaderIdAndPurposeAndTargetIdIsNullAndCreatedAtAfter(userId,
 				ImagePurpose.POST, LocalDateTime.now(clock).minusDays(1));
-		if (recentUnattached >= MAX_UNATTACHED_PER_DAY) {
+		if (recentUnattached >= MAX_UNATTACHED_PER_DAY
+				|| imageRepository.countByUploaderIdAndPurposeAndCreatedAtAfter(userId, ImagePurpose.POST,
+						LocalDateTime.now(clock).minusDays(1)) >= MAX_PER_DAY) {
 			throw new BusinessException(ErrorCode.TOO_MANY_UPLOADS);
 		}
 	}

@@ -213,6 +213,22 @@ class PostImageTest extends IntegrationTest {
 	}
 
 	@Test
+	void attachedUploadsAlsoCountTowardTheDailyLimit() throws Exception {
+		long me = jdbc.queryForObject("SELECT id FROM users WHERE email = 'me@calledshot.test'", Long.class);
+		for (int i = 0; i < PostImages.MAX_PER_DAY; i++) {
+			jdbc.update("INSERT INTO image (uploader_id, purpose, target_id, stored_path, content_type, size_bytes,"
+					+ " width, height, created_at)"
+					+ " VALUES (?, 'POST', 1, CONCAT('post/limit-', UUID(), '.png'), 'image/png', 1, 1, 1, ?)",
+					me, LocalDateTime.now(clock));
+		}
+
+		mockMvc.perform(multipart("/api/posts/images").file(TestImages.png(10, 10))
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + meToken))
+				.andExpect(status().isTooManyRequests())
+				.andExpect(jsonPath("$.code").value("TOO_MANY_UPLOADS"));
+	}
+
+	@Test
 	void uploadRequiresLogin() throws Exception {
 		mockMvc.perform(multipart("/api/posts/images").file(TestImages.png(10, 10)))
 				.andExpect(status().isUnauthorized());

@@ -26,6 +26,8 @@ public interface ImageRepository extends JpaRepository<Image, Long> {
 	long countByUploaderIdAndPurposeAndTargetIdIsNullAndCreatedAtAfter(Long uploaderId, ImagePurpose purpose,
 			LocalDateTime after);
 
+	long countByUploaderIdAndPurposeAndCreatedAtAfter(Long uploaderId, ImagePurpose purpose, LocalDateTime after);
+
 	/** 어디에도 붙지 않은 채(target_id 없음) 기준 시각보다 먼저 올라온 이미지. */
 	@Query("SELECT i FROM Image i WHERE i.purpose = :purpose AND i.targetId IS NULL AND i.createdAt < :before"
 			+ " ORDER BY i.id")
