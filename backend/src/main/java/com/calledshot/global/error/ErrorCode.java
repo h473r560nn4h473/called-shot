@@ -44,6 +44,7 @@ public enum ErrorCode {
 	CANNOT_APPROVE_WITHOUT_RECEIPT(HttpStatus.CONFLICT, "영수증이 없는 리뷰는 승인할 수 없습니다."),
 	CANNOT_VOTE_OWN(HttpStatus.BAD_REQUEST, "자신이 등록한 항목은 평가할 수 없습니다."),
 	COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "답신을 찾을 수 없습니다."),
+	TOO_MANY_REPLIES(HttpStatus.CONFLICT, "이 답신에는 더 답할 수 없습니다. 새 답신으로 이어 주세요."),
 	POST_NOT_FOUND(HttpStatus.NOT_FOUND, "서신을 찾을 수 없습니다."),
 	TOO_MANY_UPLOADS(HttpStatus.TOO_MANY_REQUESTS, "올린 이미지가 너무 많습니다. 서신을 저장하거나 내일 다시 시도해 주세요."),
 	CANNOT_REPORT_OWN(HttpStatus.BAD_REQUEST, "자신이 등록한 항목은 신고할 수 없습니다."),
