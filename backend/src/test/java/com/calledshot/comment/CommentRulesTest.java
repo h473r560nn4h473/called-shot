@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDateTime;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
@@ -82,6 +84,21 @@ class CommentRulesTest extends IntegrationTest {
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.code").value("COMMENT_NOT_FOUND"));
 		comment(authorToken, "루트에 바로", root).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void rootTakesALimitedNumberOfReplies() throws Exception {
+		long root = idOf(comment(readerToken, "루트", null));
+		Long reader = jdbc.queryForObject("SELECT user_id FROM comment WHERE id = ?", Long.class, root);
+		LocalDateTime now = LocalDateTime.now(clock);
+		for (int i = 0; i < CommentService.MAX_REPLIES; i++) {
+			jdbc.update("INSERT INTO comment (target_type, target_id, parent_id, user_id, content, created_at,"
+					+ " updated_at) VALUES ('POST', ?, ?, ?, '답글', ?, ?)", postId, root, reader, now, now);
+		}
+
+		comment(authorToken, "하나 더", root)
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("TOO_MANY_REPLIES"));
 	}
 
 }

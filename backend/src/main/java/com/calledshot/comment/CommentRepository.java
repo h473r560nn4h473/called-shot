@@ -85,6 +85,8 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
 	@EntityGraph(attributePaths = {"author", "author.profileImage", "mentionUser"})
 	List<Comment> findByParentIdInAndDeletedAtIsNullAndHiddenFalseOrderByIdAsc(Collection<Long> parentIds);
 
+	long countByParentIdAndDeletedAtIsNullAndHiddenFalse(Long parentId);
+
 	/** 관리자 목록: 숨긴 것(지우지 않은 것만). */
 	Page<Comment> findByHiddenTrueAndDeletedAtIsNull(Pageable pageable);
 

@@ -35,6 +35,9 @@ import com.calledshot.user.UserRepository;
 @Service
 public class CommentService {
 
+	/** 루트 댓글 하나에 달 수 있는 답글 수. 목록은 루트의 답글을 한 번에 다 내려주므로 끝없이 쌓이지 않게 한다. */
+	static final int MAX_REPLIES = 200;
+
 	private final CommentRepository commentRepository;
 	private final UserRepository userRepository;
 	private final ApplicationEventPublisher events;
@@ -156,14 +159,15 @@ public class CommentService {
 		if (!parent.belongsTo(targetType, targetId)) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT, "다른 곳의 답신에는 답신할 수 없습니다.");
 		}
-		if (parent.isRoot()) {
-			return Comment.reply(parent, null, author, content);
-		}
 		// 루트가 지워지거나 숨겨졌으면 그 아래에는 더 답할 수 없다(루트에 바로 답할 때와 같은 규칙).
-		Comment root = commentRepository.findById(parent.getParentId())
+		Comment root = parent.isRoot() ? parent : commentRepository.findById(parent.getParentId())
 				.filter(Comment::isVisible)
 				.orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
-		return Comment.reply(root, parent.getAuthor(), author, content);
+		// 대상 행을 잠근 뒤라 같은 루트의 답글이 동시에 들어와도 한도를 넘지 않는다.
+		if (commentRepository.countByParentIdAndDeletedAtIsNullAndHiddenFalse(root.getId()) >= MAX_REPLIES) {
+			throw new BusinessException(ErrorCode.TOO_MANY_REPLIES);
+		}
+		return Comment.reply(root, parent.isRoot() ? null : parent.getAuthor(), author, content);
 	}
 
 	private Comment ownComment(Long userId, Long commentId) {
