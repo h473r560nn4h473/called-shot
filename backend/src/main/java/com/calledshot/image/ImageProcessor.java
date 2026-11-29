@@ -33,13 +33,13 @@ import com.calledshot.global.error.ErrorCode;
 @Component
 public class ImageProcessor {
 
-	/** 이보다 픽셀이 많으면 펼치기 전에 거절한다. 5천만 화소 사진도 펼치면 메모리를 200MB 가까이 쓴다. */
+	/** 이보다 픽셀이 많으면 펼치기 전에 거절한다. 5천만 화소 사진 한 장을 펼쳐 줄이는 데 힙이 300~400MB 든다. */
 	static final long MAX_PIXELS = 50_000_000L;
 
 	private static final float JPEG_QUALITY = 0.85f;
 
-	/** 한 번에 펼치는 이미지 수. 최악(5천만 화소)이라도 2장이면 메모리 수백 MB 안쪽에 머문다. */
-	private static final int MAX_CONCURRENT_DECODES = 2;
+	/** 한 번에 펼치는 이미지 수. 최악(5천만 화소) 두 장을 함께 펼치면 힙 700MB 로도 모자라서 한 장씩 한다. */
+	private static final int MAX_CONCURRENT_DECODES = 1;
 
 	private final DecodeLimiter decodeLimiter = new DecodeLimiter(MAX_CONCURRENT_DECODES, Duration.ofSeconds(10));
 
