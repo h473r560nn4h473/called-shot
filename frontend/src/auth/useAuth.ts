@@ -49,8 +49,22 @@ export async function restoreSession(): Promise<void> {
   }
   catch (e) {
     if (isSessionRejected(e)) tokenStore.set(null)
+    else retryWhenBack()
   }
   finally {
     tokenStore.setRestoring(false)
   }
+}
+
+/** 연결이 끊겨 서버에 묻지 못했으면 Refresh 쿠키는 살아 있을 수 있다. 연결이 돌아오거나 화면으로 돌아올 때 다시 묻는다. */
+function retryWhenBack() {
+  const retry = () => {
+    window.removeEventListener('online', retry)
+    window.removeEventListener('focus', retry)
+    reissue().catch((e) => {
+      if (!isSessionRejected(e)) retryWhenBack()
+    })
+  }
+  window.addEventListener('online', retry)
+  window.addEventListener('focus', retry)
 }
