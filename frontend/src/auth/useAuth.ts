@@ -24,11 +24,16 @@ export function useAuth() {
     try {
       await authClient.post('/auth/logout')
     }
-    finally {
-      tokenStore.set(null)
-      broadcastLogout()
-      queryClient.clear()
+    catch (e) {
+      // 서버에 닿지 못했으면 Refresh 쿠키가 남아 다음에 열 때 다시 점등된다. 꺼진 것처럼 보이게 두지 않고 알린다.
+      if (!isSessionRejected(e)) {
+        window.alert('소등하지 못했어요. 연결을 확인하고 다시 눌러 주세요.')
+        return
+      }
     }
+    tokenStore.set(null)
+    broadcastLogout()
+    queryClient.clear()
   }
 
   return {
