@@ -45,6 +45,24 @@ test('전자우편 → 인증코드 → 비밀번호·별명 순서로 가입하
   expect(login).toHaveBeenCalledWith('me@calledshot.test', 'password1')
 })
 
+test('가입은 됐는데 이어지는 점등이 실패하면 점등 화면에서 가입됐다고 알린다', async () => {
+  vi.mocked(login).mockRejectedValue(new Error('Network Error'))
+  renderRoute('/signup')
+  await agreeAll()
+  await userEvent.type(screen.getByLabelText('전자우편'), 'me@calledshot.test')
+  await userEvent.click(screen.getByRole('button', { name: '인증코드 받기' }))
+  await userEvent.type(await screen.findByLabelText('인증코드'), '123456')
+  await userEvent.click(screen.getByRole('button', { name: '확인' }))
+  await userEvent.type(await screen.findByLabelText('비밀번호'), 'password1')
+  await userEvent.type(screen.getByLabelText('비밀번호 확인'), 'password1')
+  await userEvent.type(screen.getByLabelText('별명'), '별지기')
+
+  await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
+
+  expect(await screen.findByText('성좌 등록을 마쳤어요. 점등해 주세요.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '점등' })).toBeInTheDocument()
+})
+
 test('비밀번호 규칙에 맞지 않으면 보내기 전에 알려 준다', async () => {
   renderRoute('/signup')
   await agreeAll()
