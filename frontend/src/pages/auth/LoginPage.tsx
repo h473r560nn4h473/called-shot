@@ -32,7 +32,8 @@ export default function LoginPage() {
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
   const notice = params.get('reset') ? '비밀번호를 바꿨어요. 새 비밀번호로 점등해 주세요.'
-    : params.get('changed') ? '비밀번호가 바뀌어 다시 점등해 주세요.' : undefined
+    : params.get('changed') ? '비밀번호가 바뀌어 다시 점등해 주세요.'
+      : params.get('joined') ? '성좌 등록을 마쳤어요. 점등해 주세요.' : undefined
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()

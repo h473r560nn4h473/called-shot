@@ -43,7 +43,12 @@ export default function SignupPage() {
         return
       }
       await signup({ verificationToken: verified.token, password, nickname: nickname.trim(), agreedToTerms: true })
-      const { accessToken } = await login(verified.email, password)
+      // 가입은 끝났으므로 이어지는 점등만 실패하면 가입 실패로 알리지 않고 점등 화면으로 보낸다
+      const { accessToken } = await login(verified.email, password).catch(() => ({ accessToken: null }))
+      if (!accessToken) {
+        navigate('/login?joined=1', { replace: true })
+        return
+      }
       tokenStore.set(accessToken)
       await queryClient.invalidateQueries({ queryKey: ['me'] })
       navigate('/', { replace: true })
