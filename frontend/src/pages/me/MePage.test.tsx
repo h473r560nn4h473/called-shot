@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { fetchMe, myComments, myMenuSubmissions, myPosts, myReviews } from '@/api/me'
 import { myStoreReports } from '@/api/storeReport'
 import { tokenStore } from '@/auth/token'
+import { ME } from '@/test/fixtures'
 import { renderRoute } from '@/test/renderRoute'
 import type { MyComment, PostSummary, Review } from '@/types/content'
 
@@ -204,4 +205,33 @@ test('앱을 열며 로그인을 되살리는 동안에는 점등 안내 대신 
   finally {
     tokenStore.setRestoring(false)
   }
+})
+
+test('내 정보를 받지 못하면 멈춰 있지 않고 알린 뒤 다시 받아 볼 수 있다', async () => {
+  vi.mocked(fetchMe).mockRejectedValueOnce(new Error('Network Error'))
+  vi.mocked(fetchMe).mockResolvedValue({ ...ME })
+  tokenStore.set('token')
+  renderRoute('/me')
+
+  expect(await screen.findByText('내 정보를 불러오지 못했어요.')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: '다시 받기' }))
+
+  expect(await screen.findByText('me@calledshot.test')).toBeInTheDocument()
+})
+
+test('내 정보를 받지 못하면 성좌 아래 화면도 멈춰 있지 않고 알린다', async () => {
+  vi.mocked(fetchMe).mockRejectedValue(new Error('Network Error'))
+  tokenStore.set('token')
+  renderRoute('/me/menu-submissions')
+
+  expect(await screen.findByText('내 정보를 불러오지 못했어요.')).toBeInTheDocument()
+})
+
+test('신청 목록을 받지 못하면 빈 화면 대신 알린다', async () => {
+  vi.mocked(fetchMe).mockResolvedValue({ ...ME })
+  vi.mocked(myMenuSubmissions).mockRejectedValue(new Error('Network Error'))
+  tokenStore.set('token')
+  renderRoute('/me/menu-submissions')
+
+  expect(await screen.findByText('목록을 불러오지 못했어요.')).toBeInTheDocument()
 })

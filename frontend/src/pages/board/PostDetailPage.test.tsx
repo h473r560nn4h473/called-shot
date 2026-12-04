@@ -101,3 +101,10 @@ test('관리자도 공지 아래에는 답신을 쓸 수 있다', async () => {
 
   expect(await screen.findByLabelText('답신 쓰기')).toBeInTheDocument()
 })
+
+test('번호가 아닌 주소는 없는 페이지로 알린다', async () => {
+  renderRoute('/board/abc')
+
+  expect(await screen.findByText('페이지를 찾을 수 없어요')).toBeInTheDocument()
+  expect(fetchPost).not.toHaveBeenCalled()
+})

@@ -7,6 +7,7 @@ import { useAuth } from '@/auth/useAuth'
 import { useRequireLogin } from '@/auth/useRequireLogin'
 import CommentThread from '@/components/comments/CommentThread'
 import PageHeader from '@/components/PageHeader'
+import NotFoundPage from '@/pages/NotFoundPage'
 import ReportDialog from '@/components/ReportDialog'
 import { Alert, Badge, Card, Spinner } from '@/components/ui'
 import VoteButtons from '@/components/VoteButtons'
@@ -17,6 +18,8 @@ export default function PostDetailPage() {
   const id = Number(useParams().id)
   const detail = useQuery({ queryKey: ['posts', 'detail', id], queryFn: () => fetchPost(id), enabled: Number.isFinite(id) })
 
+  // 번호가 아닌 주소는 물어볼 것이 없어 끝없이 기다리게 된다
+  if (!Number.isFinite(id)) return <NotFoundPage />
   return (
     <>
       <PageHeader title="교신" back />
