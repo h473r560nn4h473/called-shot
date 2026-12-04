@@ -7,7 +7,7 @@ import { useAuth } from '@/auth/useAuth'
 import MiniBall from '@/components/MiniBall'
 import PageHeader from '@/components/PageHeader'
 import Pager from '@/components/Pager'
-import { Alert, Badge, Card, Spinner, StatusPill } from '@/components/ui'
+import { Alert, Badge, Button, Card, Spinner, StatusPill } from '@/components/ui'
 import { providerLabel } from '@/lib/validation'
 import { formatDay } from '@/lib/format'
 
@@ -19,6 +19,19 @@ const LINK_ERRORS: Record<string, string> = {
 }
 
 /** 로그인이 필요한 화면에서 쓴다. */
+/**
+ * 점등은 했지만 내 정보를 받지 못했을 때 스피너 자리에 그린다.
+ * 머리글은 부르는 쪽이 스피너일 때와 같은 자리에 둔다. 머리글까지 새로 그리면 그때마다 내 정보를 다시 물어 끝없이 되풀이한다.
+ */
+export function MeLoadError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="narrow space-y-3 px-4 py-6">
+      <Alert>내 정보를 불러오지 못했어요.</Alert>
+      <Button variant="sub" className="w-full" onClick={onRetry}>다시 받기</Button>
+    </div>
+  )
+}
+
 export function LoginPrompt({ next, title }: { next: string; title: string }) {
   // 앱을 열며 로그인을 되살리는 중이면 점등 안내 대신 기다린다(회원에게 점등 안내가 잠깐 비치지 않게)
   const { loading } = useAuth()
@@ -37,7 +50,7 @@ export function LoginPrompt({ next, title }: { next: string; title: string }) {
 }
 
 export default function MePage() {
-  const { me, isLoggedIn, isAdmin, loading, logout } = useAuth()
+  const { me, isLoggedIn, isAdmin, loading, logout, meFailed, reloadMe } = useAuth()
   const [params, setParams] = useSearchParams()
   const reviewPage = pageNumber(params.get('reviewPage'))
   const postPage = pageNumber(params.get('postPage'))
@@ -58,7 +71,7 @@ export default function MePage() {
   }, { preventScrollReset: true })
 
   if (!isLoggedIn) return <LoginPrompt next="/me" title="성좌" />
-  if (loading || !me) return <><PageHeader title="성좌" /><Spinner /></>
+  if (loading || !me) return <><PageHeader title="성좌" />{meFailed ? <MeLoadError onRetry={reloadMe} /> : <Spinner />}</>
 
   const linked = params.get('linked')
   const linkError = LINK_ERRORS[params.get('linkError') ?? '']

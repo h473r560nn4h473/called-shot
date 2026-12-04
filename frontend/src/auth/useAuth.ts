@@ -42,6 +42,9 @@ export function useAuth() {
     isAdmin: token !== null && me.data?.role === 'ADMIN',
     // 앱을 열며 로그인을 되살리는 동안에는 회원인지 아직 모르므로 기다리게 한다
     loading: restoring || (token !== null && me.isPending),
+    // 점등은 했지만 내 정보를 받지 못했다. 화면이 끝없이 기다리지 않고 다시 받아 보게 한다
+    meFailed: token !== null && me.isError,
+    reloadMe: () => { void me.refetch() },
     logout,
   }
 }

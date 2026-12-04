@@ -6,6 +6,7 @@ import { fetchRestaurant } from '@/api/restaurant'
 import { useAuth } from '@/auth/useAuth'
 import DarkMap from '@/components/DarkMap'
 import PageHeader from '@/components/PageHeader'
+import NotFoundPage from '@/pages/NotFoundPage'
 import { Alert, Card, Spinner } from '@/components/ui'
 import { CONVENIENCE_MENUS } from '@/lib/foodGroups'
 import { formatCategory, formatDistance, kakaoMapLink } from '@/lib/format'
@@ -29,6 +30,8 @@ export default function RestaurantDetailPage() {
   // 후기는 가게 정보를 받은 뒤에 그려지지만 기다리지 않도록 함께 받기 시작한다
   usePrefetchInfiniteQuery(reviewListOptions(id, 'latest'))
 
+  // 번호가 아닌 주소는 물어볼 것이 없어 끝없이 기다리게 된다
+  if (!Number.isFinite(id)) return <NotFoundPage />
   if (detail.isPending) return wide ? <Column><Card><Spinner /></Card></Column> : <><PageHeader back /><Spinner /></>
   if (detail.isError) {
     const message = <div className="p-4"><Alert>{getErrorMessage(detail.error, '가게를 찾을 수 없어요.')}</Alert></div>

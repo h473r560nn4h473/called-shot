@@ -18,12 +18,12 @@ import { STORE_REPORT_TYPES } from '@/lib/storeReport'
 import { TOO_LARGE_IMAGE, withinSize } from '@/lib/upload'
 import { useBlurCheck } from '@/lib/useBlurCheck'
 import { confirmError, nicknameError, PASSWORD_RULE, passwordError, SOCIAL_PROVIDERS } from '@/lib/validation'
-import { LoginPrompt } from '@/pages/me/MePage'
+import { LoginPrompt, MeLoadError } from '@/pages/me/MePage'
 
 function useMeOrPrompt(path: string, title: string) {
   const auth = useAuth()
   const prompt = !auth.isLoggedIn ? <LoginPrompt next={path} title={title} />
-    : !auth.me ? <><PageHeader title={title} back /><Spinner /></> : null
+    : !auth.me ? <><PageHeader title={title} back />{auth.meFailed ? <MeLoadError onRetry={auth.reloadMe} /> : <Spinner />}</> : null
   return { ...auth, prompt }
 }
 
@@ -225,6 +225,7 @@ export function MenuSubmissionsPage() {
       <PageHeader title="품목 등록 신청" back />
       <div className="narrow space-y-3 px-3.5 pb-6">
         {list.isPending && <Spinner />}
+        {list.isError && <Alert>{getErrorMessage(list.error, '목록을 불러오지 못했어요.')}</Alert>}
         {list.data?.content.length === 0 && <p className="py-10 text-center text-sm text-muted">신청한 품목이 없어요.</p>}
         {list.data?.content.map((s) => (
           <Card key={s.id} className="p-4">
@@ -259,6 +260,7 @@ export function StoreReportsPage() {
       <PageHeader title="내 가게 제보" back />
       <div className="narrow space-y-3 px-3.5 pb-6">
         {list.isPending && <Spinner />}
+        {list.isError && <Alert>{getErrorMessage(list.error, '목록을 불러오지 못했어요.')}</Alert>}
         {cancel.isError && <Alert>{getErrorMessage(cancel.error, '취소하지 못했어요.')}</Alert>}
         {list.data?.content.length === 0 && <p className="py-10 text-center text-sm text-muted">제보한 가게가 없어요.</p>}
         {list.data?.content.map((r) => (

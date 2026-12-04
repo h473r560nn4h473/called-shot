@@ -158,3 +158,9 @@ test('보물 지도 그림 없이 어두운 지도 칸을 보여 준다', async 
   expect(container.querySelector('svg[data-treasure], .treasure-map')).toBeNull()
   expect(screen.getByRole('img', { name: /지도/ })).toBeInTheDocument()
 })
+
+test('번호가 아닌 주소는 없는 페이지로 알린다', async () => {
+  renderRoute('/restaurants/abc')
+
+  expect(await screen.findByText('페이지를 찾을 수 없어요')).toBeInTheDocument()
+})
