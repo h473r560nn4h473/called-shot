@@ -25,7 +25,7 @@ public class ReviewVoteTarget implements VoteTarget {
 	@Override
 	public Votable lockForVote(Long targetId) {
 		return reviewRepository.findByIdForUpdate(targetId)
-				.filter(Review::isPublic)
+				.filter(Review::isOpen)
 				.orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
 	}
 

@@ -25,15 +25,15 @@ public class ReviewCommentTarget implements CommentTarget {
 	@Override
 	public void checkOpen(Long targetId) {
 		reviewRepository.findById(targetId)
-				.filter(Review::isPublic)
+				.filter(Review::isOpen)
 				.orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
 	}
 
 	@Override
 	public CommentedContent lock(Long targetId, boolean openOnly) {
 		return reviewRepository.findByIdForUpdate(targetId)
-				.filter(review -> !openOnly || review.isPublic())
-				.map(review -> new CommentedContent(review.getAuthor().getId(), review.isPublic(), false))
+				.filter(review -> !openOnly || review.isOpen())
+				.map(review -> new CommentedContent(review.getAuthor().getId(), review.isOpen(), false))
 				.orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
 	}
 

@@ -242,4 +242,15 @@ class CommentTest extends IntegrationTest {
 				.andExpect(status().isUnauthorized());
 	}
 
+	@Test
+	void reviewOfHiddenRestaurantTakesNoComments() throws Exception {
+		jdbc.update("UPDATE restaurant SET hidden = TRUE WHERE id = ?", restaurantId);
+		clearPersistenceContext();
+
+		comment(youToken, reviewId, "가 봐야겠어요", null)
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("REVIEW_NOT_FOUND"));
+		list().andExpect(status().isNotFound());
+	}
+
 }
