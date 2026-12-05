@@ -101,6 +101,20 @@ class MenuApprovalTest extends IntegrationTest {
 	}
 
 	@Test
+	void approvingHiddenMenuAgainClosesItsPendingReports() throws Exception {
+		long hidden = insertMenu(restaurantId, "김치찌개", 8000, true, false);
+		jdbc.update("INSERT INTO report (target_type, target_id, reporter_id, reason, status, created_at, updated_at)"
+				+ " VALUES ('MENU', ?, ?, 'OTHER', 'PENDING', NOW(6), NOW(6))", hidden, insertUser("신고한이"));
+		long id = submittedMenus(memberToken, restaurantId, "[{\"name\": \"김치찌개\", \"price\": 9000}]");
+
+		review(adminToken, id, itemIds(id), null).andExpect(status().isOk());
+
+		clearPersistenceContext();
+		assertThat(jdbc.queryForObject("SELECT status FROM report WHERE target_id = ?", String.class, hidden))
+				.isEqualTo("REJECTED");
+	}
+
+	@Test
 	void sameNameOnlyUpdatesPrice() throws Exception {
 		long existing = insertMenu(restaurantId, "김치찌개", 8000);
 		long id = submittedMenus(memberToken, restaurantId, "[{\"name\": \"김치 찌개\", \"price\": 9000}]");

@@ -89,8 +89,8 @@ public class MenuSubmissionReviewService {
 
 		for (MenuSubmissionItem item : submission.getItems()) {
 			if (approved.contains(item.getId())) {
-				item.approve(menuService.applyApproved(submission.getRestaurant(), item.getName(), item.getPrice(),
-						submission.getUserId()).getId());
+				item.approve(menuService.applyApproved(adminId, submission.getRestaurant(), item.getName(),
+						item.getPrice(), submission.getUserId()).getId());
 			}
 			else {
 				item.reject();
