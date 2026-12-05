@@ -151,4 +151,14 @@ class VoteTest extends IntegrationTest {
 		list("?sort=random", null).andExpect(status().isBadRequest());
 	}
 
+	@Test
+	void reviewOfHiddenRestaurantIs404() throws Exception {
+		jdbc.update("UPDATE restaurant SET hidden = TRUE WHERE id = ?", restaurantId);
+		clearPersistenceContext();
+
+		vote(voterToken, reviewId, "UP")
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("REVIEW_NOT_FOUND"));
+	}
+
 }

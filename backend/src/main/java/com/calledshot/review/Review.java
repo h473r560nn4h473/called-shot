@@ -136,9 +136,14 @@ public class Review extends BaseTimeEntity implements Votable {
 		this.receipt = null;
 	}
 
-	/** 누구나 볼 수 있는 리뷰(승인됐고 숨김·삭제 아님). 추천·댓글은 이런 리뷰에만 단다. */
+	/** 누구나 볼 수 있는 리뷰(승인됐고 숨김·삭제 아님). */
 	public boolean isPublic() {
 		return isApproved() && !hidden && !isDeleted();
+	}
+
+	/** 추천·댓글을 받는 리뷰. 가게가 숨겨지면 그 가게의 후기 목록도 닫히므로 후기에도 더 달지 않는다. */
+	public boolean isOpen() {
+		return isPublic() && !restaurant.isHidden();
 	}
 
 	@Override
