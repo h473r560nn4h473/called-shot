@@ -134,4 +134,14 @@ class KakaoLocalClientTest {
 		assertThatThrownBy(() -> client.findAddress("주소")).isInstanceOf(KakaoApiException.class);
 	}
 
+	@Test
+	void missingCoordinateBecomesKakaoApiException() {
+		server.expect(requestTo(startsWith(ADDRESS_URL)))
+				.andRespond(withSuccess("""
+						{"meta": {"is_end": true}, "documents": [{"address_name": "주소", "y": "37.5"}]}
+						""", MediaType.APPLICATION_JSON));
+
+		assertThatThrownBy(() -> client.findAddress("주소")).isInstanceOf(KakaoApiException.class);
+	}
+
 }

@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.server.ResponseStatusException;
 
 /** GlobalExceptionHandler 검증용 테스트 전용 컨트롤러. */
@@ -56,6 +57,11 @@ class ErrorTestController {
 	@GetMapping("/min")
 	int min(@RequestParam @Min(value = 1, message = "1 이상이어야 합니다.") int size) {
 		return size;
+	}
+
+	@GetMapping("/multipart")
+	void multipart() {
+		throw new MultipartException("Failed to parse multipart servlet request");
 	}
 
 	@GetMapping("/boom")
