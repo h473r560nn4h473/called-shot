@@ -66,7 +66,7 @@ public class KakaoLocalClient {
 		catch (RestClientException e) {
 			throw fail("카카오 로컬 API 호출 실패: " + e.getMessage(), e);
 		}
-		catch (IllegalStateException | NumberFormatException e) {
+		catch (IllegalStateException | NumberFormatException | NullPointerException e) {
 			// 빈 본문·빠진 필드·숫자가 아닌 좌표 등 응답을 해석할 수 없는 경우
 			throw fail("카카오 응답 형식 오류: " + e.getMessage(), e);
 		}
