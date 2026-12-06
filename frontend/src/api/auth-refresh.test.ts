@@ -1,6 +1,6 @@
 import { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { authClient, broadcastLogout, client } from '@/api/client'
+import { authClient, broadcastLogout, client, reissue } from '@/api/client'
 import { tokenStore } from '@/auth/token'
 
 function respond(config: InternalAxiosRequestConfig, status: number, data: unknown) {
@@ -101,4 +101,17 @@ test('재발급이 연결 문제로 실패하면 로그아웃하지 않는다', 
 
   await expect(client.get('/users/me')).rejects.toMatchObject({ response: { status: 401 } })
   expect(tokenStore.get()).toBe('old-token')
+})
+
+test('다른 탭이 로그아웃을 알리면 방금 받아 둔 토큰을 다시 쓰지 않는다', async () => {
+  await client.get('/users/me')
+  expect(reissueCalls).toBe(1)
+
+  const otherTab = new BroadcastChannel('called-shot-auth')
+  otherTab.postMessage({ type: 'logout' })
+  await vi.waitFor(() => expect(tokenStore.get()).toBeNull())
+  otherTab.close()
+
+  await reissue()
+  expect(reissueCalls).toBe(2)
 })

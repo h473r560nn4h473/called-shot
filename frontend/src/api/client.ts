@@ -50,6 +50,8 @@ channel?.addEventListener('message', (event: MessageEvent<{ type: 'token' | 'log
     tokenStore.set(event.data.token)
   }
   if (event.data.type === 'logout') {
+    // 받아 둔 토큰도 버린다. 남겨 두면 곧이어 재발급할 때 로그아웃한 사람의 토큰을 되살린다.
+    shared = null
     tokenStore.set(null)
   }
 })
