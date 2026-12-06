@@ -222,4 +222,12 @@ class PickControllerTest extends IntegrationTest {
 		assertThat(statistics.getEntityStatistics(Restaurant.class.getName()).getLoadCount()).isEqualTo(1);
 	}
 
+	@Test
+	void notANumberLatitudeIsReportedOnce() throws Exception {
+		mockMvc.perform(get("/api/picks?lat=NaN&lng=127.0&radius=500"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors.length()").value(1))
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("lat"));
+	}
+
 }

@@ -138,4 +138,10 @@ class LoginTest extends IntegrationTest {
 				.andExpect(status().isUnauthorized());
 	}
 
+	@Test
+	void overlongEmailOrPasswordIs400() throws Exception {
+		login("a".repeat(90) + "@calledshot.test", "password1").andExpect(status().isBadRequest());
+		login("me@calledshot.test", "p".repeat(65)).andExpect(status().isBadRequest());
+	}
+
 }

@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /** 컨트롤러에서 올라온 예외를 공통 ErrorResponse로 바꾼다. */
@@ -33,6 +34,8 @@ public class GlobalExceptionHandler {
 		List<ErrorResponse.FieldError> fieldErrors = e.getBindingResult().getFieldErrors().stream()
 				.map(error -> new ErrorResponse.FieldError(error.getField(),
 						error.isBindingFailure() ? BINDING_FAILURE_MESSAGE : error.getDefaultMessage()))
+				// 숫자가 아닌 값(NaN)은 최솟값과 최댓값 검사에 함께 걸려 같은 오류가 두 번 나온다
+				.distinct()
 				.toList();
 		return respond(ErrorCode.INVALID_INPUT, ErrorResponse.of(ErrorCode.INVALID_INPUT, fieldErrors));
 	}
@@ -47,9 +50,11 @@ public class GlobalExceptionHandler {
 		return respond(ErrorCode.INVALID_INPUT, ErrorResponse.of(ErrorCode.INVALID_INPUT, fieldErrors));
 	}
 
+	/** 형식이 틀린 값과 읽을 수 없는 본문. 올리다 끊기거나 깨진 multipart 본문도 보낸 쪽 문제다. */
 	@ExceptionHandler({
 			MethodArgumentTypeMismatchException.class,
-			HttpMessageNotReadableException.class
+			HttpMessageNotReadableException.class,
+			MultipartException.class
 	})
 	public ResponseEntity<ErrorResponse> handleBadRequest(Exception e) {
 		return respond(ErrorCode.INVALID_INPUT, ErrorResponse.of(ErrorCode.INVALID_INPUT));

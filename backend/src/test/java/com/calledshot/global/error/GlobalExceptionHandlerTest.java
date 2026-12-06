@@ -130,4 +130,11 @@ class GlobalExceptionHandlerTest {
 				.andExpect(content().string(not(containsString("secret detail"))));
 	}
 
+	@Test
+	void brokenMultipartBodyIsInvalidInput() throws Exception {
+		mockMvc.perform(get("/api/test/multipart"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+	}
+
 }
