@@ -30,7 +30,7 @@ class LoginTest extends IntegrationTest {
 		login("me@calledshot.test", "password1")
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.accessToken").isString())
-				.andExpect(jsonPath("$.expiresIn").value(1800));
+				.andExpect(jsonPath("$.expiresIn").value(600));
 
 		mockMvc.perform(get("/api/users/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessTokenFor("me@calledshot.test")))
 				.andExpect(status().isOk())
