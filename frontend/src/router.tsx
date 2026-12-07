@@ -1,34 +1,16 @@
-import type { ComponentType } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
 import RootLayout from '@/layouts/RootLayout'
-import AgreePage from '@/pages/auth/AgreePage'
-import BoardPage from '@/pages/board/BoardPage'
-import PostDetailPage from '@/pages/board/PostDetailPage'
-import PostFormPage from '@/pages/board/PostFormPage'
-import LoginPage from '@/pages/auth/LoginPage'
-import OAuthCallbackPage from '@/pages/auth/OAuthCallbackPage'
-import PasswordResetPage from '@/pages/auth/PasswordResetPage'
-import SignupPage from '@/pages/auth/SignupPage'
-import MePage from '@/pages/me/MePage'
-import {
-  MenuSubmissionsPage, PasswordChangePage, ProfileEditPage, SocialAccountsPage, StoreReportsPage, WithdrawPage,
-} from '@/pages/me/MeSubPages'
-import StoreSearchPage, { StoreSearchRedirect } from '@/pages/me/StoreSearchPage'
-import CreditsPage from '@/pages/legal/CreditsPage'
-import LocationTermsPage from '@/pages/legal/LocationTermsPage'
-import PrivacyPage from '@/pages/legal/PrivacyPage'
-import TermsPage from '@/pages/legal/TermsPage'
+import { lazyPage as page } from '@/lib/lazyPage'
 import NotFoundPage from '@/pages/NotFoundPage'
-import NotificationsPage from '@/pages/NotificationsPage'
 import PickPage from '@/pages/pick/PickPage'
-import MenuSubmissionPage from '@/pages/restaurant/MenuSubmissionPage'
-import RestaurantDetailPage from '@/pages/restaurant/RestaurantDetailPage'
-import ReviewFormPage from '@/pages/restaurant/ReviewFormPage'
 import RouteErrorPage from '@/pages/RouteErrorPage'
-import StoreReportPage from '@/pages/storereport/StoreReportPage'
 
-/** 관리자 화면은 관리자만 쓰므로 열 때 따로 불러온다(첫 화면 파일을 가볍게). */
-const page = (load: () => Promise<{ default: ComponentType }>) => async () => ({ Component: (await load()).default })
+/** 첫 화면(계시)만 처음에 받고 나머지 화면은 열 때 따로 받는다(첫 화면 파일을 가볍게). */
+const me = () => import('@/pages/me/MeSubPages')
+const storeSearch = () => import('@/pages/me/StoreSearchPage')
+const storeReport = () => import('@/pages/storereport/StoreReportPage')
+const reviewForm = () => import('@/pages/restaurant/ReviewFormPage')
+const postForm = () => import('@/pages/board/PostFormPage')
 
 export const routes: RouteObject[] = [
   {
@@ -37,35 +19,35 @@ export const routes: RouteObject[] = [
     errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: <PickPage /> },
-      { path: 'restaurants', element: <StoreSearchRedirect /> },
-      { path: 'restaurants/:id', element: <RestaurantDetailPage /> },
-      { path: 'restaurants/:id/reviews/new', element: <ReviewFormPage /> },
-      { path: 'restaurants/:id/menu-submission', element: <MenuSubmissionPage /> },
-      { path: 'restaurants/:id/report', element: <StoreReportPage /> },
-      { path: 'store-reports/new', element: <StoreReportPage /> },
-      { path: 'reviews/:reviewId/edit', element: <ReviewFormPage /> },
-      { path: 'board', element: <BoardPage /> },
-      { path: 'board/new', element: <PostFormPage /> },
-      { path: 'board/:id', element: <PostDetailPage /> },
-      { path: 'board/:id/edit', element: <PostFormPage /> },
-      { path: 'notifications', element: <NotificationsPage /> },
-      { path: 'login', element: <LoginPage /> },
-      { path: 'signup', element: <SignupPage /> },
-      { path: 'password/reset', element: <PasswordResetPage /> },
-      { path: 'oauth/callback', element: <OAuthCallbackPage /> },
-      { path: 'agree', element: <AgreePage /> },
-      { path: 'terms', element: <TermsPage /> },
-      { path: 'privacy', element: <PrivacyPage /> },
-      { path: 'location-terms', element: <LocationTermsPage /> },
-      { path: 'credits', element: <CreditsPage /> },
-      { path: 'me', element: <MePage /> },
-      { path: 'me/profile', element: <ProfileEditPage /> },
-      { path: 'me/password', element: <PasswordChangePage /> },
-      { path: 'me/stores', element: <StoreSearchPage /> },
-      { path: 'me/social', element: <SocialAccountsPage /> },
-      { path: 'me/menu-submissions', element: <MenuSubmissionsPage /> },
-      { path: 'me/store-reports', element: <StoreReportsPage /> },
-      { path: 'me/withdraw', element: <WithdrawPage /> },
+      { path: 'restaurants', lazy: page(storeSearch, 'StoreSearchRedirect') },
+      { path: 'restaurants/:id', lazy: page(() => import('@/pages/restaurant/RestaurantDetailPage')) },
+      { path: 'restaurants/:id/reviews/new', lazy: page(reviewForm) },
+      { path: 'restaurants/:id/menu-submission', lazy: page(() => import('@/pages/restaurant/MenuSubmissionPage')) },
+      { path: 'restaurants/:id/report', lazy: page(storeReport) },
+      { path: 'store-reports/new', lazy: page(storeReport) },
+      { path: 'reviews/:reviewId/edit', lazy: page(reviewForm) },
+      { path: 'board', lazy: page(() => import('@/pages/board/BoardPage')) },
+      { path: 'board/new', lazy: page(postForm) },
+      { path: 'board/:id', lazy: page(() => import('@/pages/board/PostDetailPage')) },
+      { path: 'board/:id/edit', lazy: page(postForm) },
+      { path: 'notifications', lazy: page(() => import('@/pages/NotificationsPage')) },
+      { path: 'login', lazy: page(() => import('@/pages/auth/LoginPage')) },
+      { path: 'signup', lazy: page(() => import('@/pages/auth/SignupPage')) },
+      { path: 'password/reset', lazy: page(() => import('@/pages/auth/PasswordResetPage')) },
+      { path: 'oauth/callback', lazy: page(() => import('@/pages/auth/OAuthCallbackPage')) },
+      { path: 'agree', lazy: page(() => import('@/pages/auth/AgreePage')) },
+      { path: 'terms', lazy: page(() => import('@/pages/legal/TermsPage')) },
+      { path: 'privacy', lazy: page(() => import('@/pages/legal/PrivacyPage')) },
+      { path: 'location-terms', lazy: page(() => import('@/pages/legal/LocationTermsPage')) },
+      { path: 'credits', lazy: page(() => import('@/pages/legal/CreditsPage')) },
+      { path: 'me', lazy: page(() => import('@/pages/me/MePage')) },
+      { path: 'me/profile', lazy: page(me, 'ProfileEditPage') },
+      { path: 'me/password', lazy: page(me, 'PasswordChangePage') },
+      { path: 'me/stores', lazy: page(storeSearch) },
+      { path: 'me/social', lazy: page(me, 'SocialAccountsPage') },
+      { path: 'me/menu-submissions', lazy: page(me, 'MenuSubmissionsPage') },
+      { path: 'me/store-reports', lazy: page(me, 'StoreReportsPage') },
+      { path: 'me/withdraw', lazy: page(me, 'WithdrawPage') },
       {
         path: 'admin',
         lazy: page(() => import('@/pages/admin/AdminLayout')),
