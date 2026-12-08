@@ -23,6 +23,8 @@ import com.calledshot.user.UserService;
 /**
  * 이메일 인증. 요청 → 메일로 받은 6자리 코드 확인 → 인증 토큰 발급 → 가입·비밀번호 재설정에서 토큰 사용 순서로 쓴다.
  *
+ * <p>코드는 요청한 브라우저가 받은 표(쿠키)로만 확인한다. 남이 내 주소로 틀린 코드를 넣어도 내 코드의 틀린 횟수는 늘지 않는다.
+ *
  * <p>가입 여부를 알 수 없게 하려고 요청은 가입 여부와 상관없이 똑같이 코드를 발급·저장하고 메일 내용만 달리한다
  * (가입된 주소로 가입 요청 → 안내 메일. 없는 주소로 재설정 요청 → 메일 없음. 이때 발급된 코드는 아무도 모른다).
  *
@@ -49,7 +51,7 @@ public class EmailVerificationService {
 
 	/** 너무 자주 요청하면 아무것도 하지 않는다. 응답은 똑같으므로 요청한 쪽은 구분할 수 없다. */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
-	public void request(String rawEmail, VerificationPurpose purpose) {
+	public void request(String rawEmail, VerificationPurpose purpose, String ticketHash, String clientKey) {
 		String email = UserService.normalizeEmail(rawEmail);
 		LocalDateTime now = LocalDateTime.now(clock);
 		if (tooManyRequests(email, purpose, now)) {
@@ -58,7 +60,7 @@ public class EmailVerificationService {
 		String code = SecureTokens.newSixDigitCode();
 		verificationRepository.retireAll(email, purpose, now);
 		verificationRepository.save(EmailVerification.issue(email, purpose, SecureTokens.sha256Hex(code),
-				now.plus(CODE_TTL)));
+				now.plus(CODE_TTL), ticketHash, clientKey));
 
 		Optional<User> user = userRepository.findByEmail(email);
 		switch (purpose) {
@@ -83,14 +85,16 @@ public class EmailVerificationService {
 	}
 
 	/**
-	 * 코드를 확인하고 인증 토큰을 돌려준다. 요청이 없음·만료·횟수 초과·코드 틀림은 모두 같은 오류로 응답한다.
+	 * 코드를 확인하고 인증 토큰을 돌려준다. 표가 없거나 다른 주소·용도의 표·요청 없음·만료·횟수 초과·코드 틀림은 모두 같은 오류로 응답한다.
 	 * 틀린 횟수는 오류를 던진 뒤에도 남아야 하므로 BusinessException 으로는 롤백하지 않는다.
 	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED, noRollbackFor = BusinessException.class)
-	public String confirm(String rawEmail, VerificationPurpose purpose, String code) {
+	public String confirm(String rawEmail, VerificationPurpose purpose, String code, String ticketHash) {
 		LocalDateTime now = LocalDateTime.now(clock);
-		EmailVerification verification = verificationRepository
-				.findTopByEmailAndPurposeOrderByIdDesc(UserService.normalizeEmail(rawEmail), purpose)
+		String email = UserService.normalizeEmail(rawEmail);
+		EmailVerification verification = Optional.ofNullable(ticketHash)
+				.flatMap(verificationRepository::findByTicketHash)
+				.filter(found -> found.getEmail().equals(email) && found.getPurpose() == purpose)
 				.filter(found -> found.acceptsCodeAt(now))
 				.orElseThrow(() -> new BusinessException(ErrorCode.INVALID_VERIFICATION_CODE));
 

@@ -47,6 +47,14 @@ public class EmailVerification {
 	@Column(name = "code_hash", nullable = false, length = 64)
 	private String codeHash;
 
+	// 코드를 요청한 브라우저에 준 표의 해시. 이 표가 있어야 코드를 확인할 수 있다.
+	@Column(name = "ticket_hash", length = 64, unique = true)
+	private String ticketHash;
+
+	// 요청한 접속 IP 의 해시. 발송 한도를 주소와 IP 마다 센다.
+	@Column(name = "client_key", length = 64)
+	private String clientKey;
+
 	@Column(name = "expires_at", nullable = false)
 	private LocalDateTime expiresAt;
 
@@ -71,12 +79,14 @@ public class EmailVerification {
 	private LocalDateTime createdAt;
 
 	public static EmailVerification issue(String email, VerificationPurpose purpose, String codeHash,
-			LocalDateTime expiresAt) {
+			LocalDateTime expiresAt, String ticketHash, String clientKey) {
 		EmailVerification verification = new EmailVerification();
 		verification.email = email;
 		verification.purpose = purpose;
 		verification.codeHash = codeHash;
 		verification.expiresAt = expiresAt;
+		verification.ticketHash = ticketHash;
+		verification.clientKey = clientKey;
 		return verification;
 	}
 

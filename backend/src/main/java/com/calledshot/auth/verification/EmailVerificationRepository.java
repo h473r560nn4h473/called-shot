@@ -18,6 +18,8 @@ public interface EmailVerificationRepository extends JpaRepository<EmailVerifica
 
 	Optional<EmailVerification> findByTokenHash(String tokenHash);
 
+	Optional<EmailVerification> findByTicketHash(String ticketHash);
+
 	/** 만료 시각이 기준보다 늦은 건수. 코드 유효시간이 일정하므로 "기준 시각 이후 발급된 건수"와 같다. */
 	long countByEmailAndPurposeAndExpiresAtAfter(String email, VerificationPurpose purpose, LocalDateTime expiresAfter);
 

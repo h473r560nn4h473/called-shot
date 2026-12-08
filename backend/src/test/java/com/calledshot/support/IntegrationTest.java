@@ -47,6 +47,8 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import com.calledshot.TestcontainersConfiguration;
 import com.calledshot.auth.social.SignedCookieAuthorizationRequestRepository;
+import com.calledshot.auth.verification.VerificationPurpose;
+import com.calledshot.auth.verification.VerificationTicketCookie;
 import com.calledshot.global.security.JwtProvider;
 import com.calledshot.image.TestImages;
 import com.calledshot.restaurant.FoodGroup;
@@ -164,10 +166,14 @@ public abstract class IntegrationTest {
 
 	/** 인증코드를 요청·확인해 받은 인증 토큰. purpose 는 SIGNUP 또는 PASSWORD_RESET. */
 	protected String verifiedTokenFor(String email, String purpose) throws Exception {
-		mockMvc.perform(post("/api/auth/email-verifications")
-				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"email\": \"%s\", \"purpose\": \"%s\"}".formatted(email, purpose)));
+		// 코드는 요청한 브라우저만 확인할 수 있으므로 요청 응답의 표 쿠키를 확인에 싣는다
+		Cookie ticket = mockMvc.perform(post("/api/auth/email-verifications")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"email\": \"%s\", \"purpose\": \"%s\"}".formatted(email, purpose)))
+				.andReturn().getResponse()
+				.getCookie(VerificationTicketCookie.name(VerificationPurpose.valueOf(purpose)));
 		String body = mockMvc.perform(post("/api/auth/email-verifications/confirm")
+						.cookie(ticket)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"email\": \"%s\", \"purpose\": \"%s\", \"code\": \"%s\"}"
 								.formatted(email, purpose, lastCodeSentTo(email))))
