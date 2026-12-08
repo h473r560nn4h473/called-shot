@@ -102,8 +102,7 @@ public class EmailVerificationService {
 		LocalDateTime now = LocalDateTime.now(clock);
 		String email = UserService.normalizeEmail(rawEmail);
 		EmailVerification verification = Optional.ofNullable(ticketHash)
-				.flatMap(verificationRepository::findByTicketHash)
-				.filter(found -> found.getEmail().equals(email) && found.getPurpose() == purpose)
+				.flatMap(ticket -> verificationRepository.findTopByTicketHashAndEmailAndPurposeOrderByIdDesc(ticket, email, purpose))
 				.filter(found -> found.acceptsCodeAt(now))
 				.orElseThrow(() -> new BusinessException(ErrorCode.INVALID_VERIFICATION_CODE));
 

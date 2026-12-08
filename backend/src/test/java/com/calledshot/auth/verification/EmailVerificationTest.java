@@ -37,10 +37,19 @@ class EmailVerificationTest extends IntegrationTest {
 	}
 
 	private ResultActions request(String email, String purpose, String remoteAddr) throws Exception {
-		return mockMvc.perform(post("/api/auth/email-verifications")
+		return request(email, purpose, remoteAddr, null);
+	}
+
+	/** ticket 이 있으면 그 표를 가진 브라우저가 다시 요청한다. */
+	private ResultActions request(String email, String purpose, String remoteAddr, Cookie ticket) throws Exception {
+		MockHttpServletRequestBuilder builder = post("/api/auth/email-verifications")
 				.with(from(remoteAddr))
 				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"email\": \"%s\", \"purpose\": \"%s\"}".formatted(email, purpose)));
+				.content("{\"email\": \"%s\", \"purpose\": \"%s\"}".formatted(email, purpose));
+		if (ticket != null) {
+			builder.cookie(ticket);
+		}
+		return mockMvc.perform(builder);
 	}
 
 	private static RequestPostProcessor from(String remoteAddr) {
@@ -231,6 +240,55 @@ class EmailVerificationTest extends IntegrationTest {
 
 		assertThat(ticketOf(throttled, "SIGNUP")).isNotNull();
 		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(1);
+	}
+
+	@Test
+	void throttledReRequestKeepsMyCode() throws Exception {
+		// 전자우편 다시 쓰기 뒤 1분 안에 다시 받기를 누른 경우다. 코드는 안 가고 앞서 받은 코드는 그대로 써야 한다.
+		Cookie first = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
+		String code = lastCodeSentTo(NEW_EMAIL);
+
+		Cookie after = ticketOf(request(NEW_EMAIL, "SIGNUP", MY_ADDRESS, first), "SIGNUP");
+
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(1);
+		confirm(NEW_EMAIL, "SIGNUP", code, after).andExpect(status().isOk());
+	}
+
+	@Test
+	void reRequestFromSameBrowserReplacesOldCode() throws Exception {
+		Cookie first = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
+		String firstCode = lastCodeSentTo(NEW_EMAIL);
+		clock.advance(Duration.ofSeconds(61));
+
+		Cookie second = ticketOf(request(NEW_EMAIL, "SIGNUP", MY_ADDRESS, first), "SIGNUP");
+		String secondCode = lastCodeSentTo(NEW_EMAIL);
+
+		confirm(NEW_EMAIL, "SIGNUP", firstCode, second).andExpect(status().isBadRequest());
+		confirm(NEW_EMAIL, "SIGNUP", secondCode, second).andExpect(status().isOk());
+	}
+
+	@Test
+	void sameBrowserOnNewAddressUsesOnlyLatestCode() throws Exception {
+		// 휴대폰 망이 바뀌어 IP 가 달라진 경우다. 앞 행은 무효가 안 되지만 같은 표의 마지막 코드만 받는다.
+		Cookie first = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
+		String firstCode = lastCodeSentTo(NEW_EMAIL);
+
+		Cookie second = ticketOf(request(NEW_EMAIL, "SIGNUP", OTHER_ADDRESS, first), "SIGNUP");
+		String secondCode = lastCodeSentTo(NEW_EMAIL);
+
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(2);
+		confirm(NEW_EMAIL, "SIGNUP", firstCode, second).andExpect(status().isBadRequest());
+		confirm(NEW_EMAIL, "SIGNUP", secondCode, second).andExpect(status().isOk());
+	}
+
+	@Test
+	void malformedTicketIsReplaced() throws Exception {
+		Cookie bad = new Cookie(VerificationTicketCookie.name(VerificationPurpose.SIGNUP), "bad");
+
+		Cookie ticket = ticketOf(request(NEW_EMAIL, "SIGNUP", MY_ADDRESS, bad), "SIGNUP");
+
+		assertThat(ticket.getValue()).matches("[A-Za-z0-9_-]{43}");
+		confirm(NEW_EMAIL, "SIGNUP", lastCodeSentTo(NEW_EMAIL), ticket).andExpect(status().isOk());
 	}
 
 	@Test
