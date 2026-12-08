@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { nicknameExists } from '@/api/auth'
 import { broadcastLogout, getErrorMessage, sendErrorMessage } from '@/api/client'
@@ -27,82 +27,118 @@ function useMeOrPrompt(path: string, title: string) {
   return { ...auth, prompt }
 }
 
+/** 저장한 뒤 버튼이 "저장했어요"로 머무는 시간 */
+export const SAVED_SHOWN_MS = 2000
+
+/** 사진은 고르기만 하고 저장 버튼을 눌러야 올린다. undefined 는 그대로이고 null 은 지우기다. url 은 올리기 전 미리보기 주소다. */
+type PhotoChange = { file: File; url: string } | null | undefined
+
 export function ProfileEditPage() {
   const { me, prompt } = useMeOrPrompt('/me/profile', '프로필')
   const queryClient = useQueryClient()
   const [nickname, setNickname] = useState<string>()
+  const [photo, setPhoto] = useState<PhotoChange>()
   const [error, setError] = useState<string>()
-  const [done, setDone] = useState<string>()
-  const [saving, setSaving] = useState(false)
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['me'] })
-  const photo = useMutation({
-    mutationFn: async (file: File | null) => {
-      if (file) await changeProfileImage(file)
-      else await removeProfileImage()
-    },
-    onSuccess: () => { setDone('대표 사진을 바꿨어요.'); setError(undefined); return refresh() },
-    onError: (e) => setError(sendErrorMessage(e, '사진이 바뀌지 않았다면 다시 올려 주세요.', '사진을 바꾸지 못했어요.')),
-  })
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>('idle')
+  // 미리보기 주소는 다른 사진으로 바꾸거나 화면을 떠날 때 풀어 준다
+  const lastPhoto = useRef<PhotoChange>(undefined)
+  useEffect(() => { lastPhoto.current = photo })
+  useEffect(() => () => { if (lastPhoto.current) URL.revokeObjectURL(lastPhoto.current.url) }, [])
+  const changePhoto = (next: PhotoChange) => {
+    if (photo) URL.revokeObjectURL(photo.url)
+    setPhoto(next)
+  }
+  useEffect(() => {
+    if (status !== 'saved') return
+    const timer = setTimeout(() => setStatus('idle'), SAVED_SHOWN_MS)
+    return () => clearTimeout(timer)
+  }, [status])
   if (prompt || !me) return prompt
   const value = nickname ?? me.nickname
+  const name = value.trim()
+  const nameChanged = name !== me.nickname
+  const dirty = nameChanged || photo !== undefined
+  const shownPhoto = photo === undefined ? me.profileImageUrl : photo?.url
+
+  // 고치기 시작하면 "저장했어요"를 거두고 다시 저장할 수 있게 한다
+  const edit = () => {
+    setError(undefined)
+    if (status === 'saved') setStatus('idle')
+  }
+
+  const choosePhoto = (file?: File) => {
+    if (!file) return
+    edit()
+    if (!withinSize([file]).ok.length) return setError(TOO_LARGE_IMAGE)
+    changePhoto({ file, url: URL.createObjectURL(file) })
+  }
 
   const save = async (event: FormEvent) => {
     event.preventDefault()
-    setDone(undefined)
-    const name = value.trim()
-    const invalid = nicknameError(name)
-    if (invalid) return setError(invalid)
-    if (name === me.nickname) return
-    setSaving(true)
+    if (!dirty || status !== 'idle') return
+    if (nameChanged) {
+      const invalid = nicknameError(name)
+      if (invalid) return setError(invalid)
+    }
+    setError(undefined)
+    setStatus('saving')
+    // 별명이 맞는지 먼저 본다. 별명에서 막히면 사진도 보내지 않는다.
+    let step: 'name' | 'photo' = 'name'
+    let failure: string | undefined
     try {
-      if (await nicknameExists(name)) return setError('이미 쓰고 있는 별명이에요.')
-      await changeNickname(name)
-      setError(undefined)
-      setDone('별명을 바꿨어요.')
-      await refresh()
+      if (nameChanged) {
+        if (await nicknameExists(name)) {
+          setStatus('idle')
+          return setError('이미 쓰고 있는 별명이에요.')
+        }
+        await changeNickname(name)
+      }
+      step = 'photo'
+      if (photo !== undefined) await (photo ? changeProfileImage(photo.file) : removeProfileImage())
     }
     catch (e) {
-      setError(getErrorMessage(e, '별명을 바꾸지 못했어요.'))
+      failure = step === 'name'
+        ? getErrorMessage(e, '별명을 바꾸지 못했어요.')
+        : sendErrorMessage(e, '사진이 바뀌지 않았다면 다시 올려 주세요.', '사진을 바꾸지 못했어요.')
     }
-    finally {
-      setSaving(false)
-    }
+    // 저장된 것만 비워 둔다. 별명은 새 내 정보가 온 뒤에 비워야 입력칸이 옛 별명으로 잠깐 돌아가지 않는다.
+    await queryClient.invalidateQueries({ queryKey: ['me'] })
+    if (step === 'photo') setNickname(undefined)
+    if (!failure) changePhoto(undefined)
+    setError(failure)
+    setStatus(failure ? 'idle' : 'saved')
   }
 
-  // 사진을 올리는 동안 다시 고르거나 지우지 못하게 한다(두 장이 겹쳐 올라가지 않게)
-  const choosePhoto = (file?: File) => {
-    if (!file) return
-    if (!withinSize([file]).ok.length) return setError(TOO_LARGE_IMAGE)
-    setDone(undefined)
-    photo.mutate(file)
-  }
-
+  const busy = status === 'saving'
   return (
     <>
       <PageHeader title="별명·대표 사진" back />
-      <div className="narrow space-y-3.5 px-3.5">
+      <form onSubmit={save} noValidate className="narrow space-y-3.5 px-3.5">
         <Card className="flex items-center gap-4 p-4">
-          {me.profileImageUrl
-            ? <img src={me.profileImageUrl} alt="대표 사진" className="h-18 w-18 rounded-full object-cover" />
+          {shownPhoto
+            ? <img src={shownPhoto} alt="대표 사진" className="h-18 w-18 rounded-full object-cover" />
             : <MiniBall size={72} />}
           <div className="flex gap-2">
-            <label aria-disabled={photo.isPending} className={`rounded-md bg-[linear-gradient(180deg,var(--color-violet),var(--color-violet-dark))] px-3 py-2 text-sm font-bold text-white shadow-[0_0_14px_rgba(130,100,255,.35)] ${photo.isPending ? 'cursor-wait opacity-60' : 'cursor-pointer'}`}>
-              {photo.isPending ? '올리는 중' : '사진 바꾸기'}
-              <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={photo.isPending}
+            <label aria-disabled={busy} className={`rounded-md bg-[linear-gradient(180deg,var(--color-violet),var(--color-violet-dark))] px-3 py-2 text-sm font-bold text-white shadow-[0_0_14px_rgba(130,100,255,.35)] ${busy ? 'cursor-wait opacity-60' : 'cursor-pointer'}`}>
+              사진 바꾸기
+              <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={busy}
                      onChange={(e) => { choosePhoto(e.target.files?.[0]); e.target.value = '' }} />
             </label>
-            {me.profileImageUrl && <Button variant="sub" className="!py-2 !text-sm" disabled={photo.isPending} onClick={() => photo.mutate(null)}>지우기</Button>}
+            {shownPhoto && (
+              <Button variant="sub" className="!py-2 !text-sm" disabled={busy}
+                      onClick={() => { edit(); changePhoto(me.profileImageUrl ? null : undefined) }}>지우기</Button>
+            )}
           </div>
         </Card>
         <Card className="p-4">
-          <form onSubmit={save} className="space-y-3" noValidate>
-            <Field label="별명" value={value} onChange={(e) => setNickname(e.target.value)} hint="2~12자의 한글, 영문, 숫자" />
-            <Button type="submit" className="w-full" disabled={saving}>{saving ? '저장하는 중' : '저장'}</Button>
-          </form>
+          <Field label="별명" value={value} readOnly={busy} onChange={(e) => { edit(); setNickname(e.target.value) }} hint="2~12자의 한글, 영문, 숫자" />
         </Card>
+        <Button type="submit" className="w-full" disabled={!dirty || status !== 'idle'}>
+          {busy ? '저장하는 중' : status === 'saved' ? '✓ 저장했어요' : '저장'}
+        </Button>
+        <p role="status" className="sr-only">{status === 'saved' ? '저장했어요' : ''}</p>
         {error && <Alert>{error}</Alert>}
-        {done && <Alert tone="info">{done}</Alert>}
-      </div>
+      </form>
     </>
   )
 }
