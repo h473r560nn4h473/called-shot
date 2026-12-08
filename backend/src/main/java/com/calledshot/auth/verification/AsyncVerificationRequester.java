@@ -19,9 +19,9 @@ public class AsyncVerificationRequester {
 	private final EmailVerificationService emailVerificationService;
 
 	@Async
-	public void request(String email, VerificationPurpose purpose) {
+	public void request(String email, VerificationPurpose purpose, String ticketHash, String clientKey) {
 		try {
-			emailVerificationService.request(email, purpose);
+			emailVerificationService.request(email, purpose, ticketHash, clientKey);
 		}
 		catch (RuntimeException e) {
 			// 별도 스레드라 호출한 쪽으로 예외가 전달되지 않으므로 여기서 기록한다.

@@ -8,11 +8,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Duration;
 
+import jakarta.servlet.http.Cookie;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
@@ -25,16 +29,51 @@ class EmailVerificationTest extends IntegrationTest {
 	@Autowired
 	EmailVerificationService emailVerificationService;
 
+	private static final String MY_ADDRESS = "127.0.0.1";
+	private static final String OTHER_ADDRESS = "203.0.113.7";
+
 	private ResultActions request(String email, String purpose) throws Exception {
-		return mockMvc.perform(post("/api/auth/email-verifications")
-				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"email\": \"%s\", \"purpose\": \"%s\"}".formatted(email, purpose)));
+		return request(email, purpose, MY_ADDRESS);
 	}
 
-	private ResultActions confirm(String email, String purpose, String code) throws Exception {
-		return mockMvc.perform(post("/api/auth/email-verifications/confirm")
+	private ResultActions request(String email, String purpose, String remoteAddr) throws Exception {
+		return request(email, purpose, remoteAddr, null);
+	}
+
+	/** ticket 이 있으면 그 표를 가진 브라우저가 다시 요청한다. */
+	private ResultActions request(String email, String purpose, String remoteAddr, Cookie ticket) throws Exception {
+		MockHttpServletRequestBuilder builder = post("/api/auth/email-verifications")
+				.with(from(remoteAddr))
 				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"email\": \"%s\", \"purpose\": \"%s\", \"code\": \"%s\"}".formatted(email, purpose, code)));
+				.content("{\"email\": \"%s\", \"purpose\": \"%s\"}".formatted(email, purpose));
+		if (ticket != null) {
+			builder.cookie(ticket);
+		}
+		return mockMvc.perform(builder);
+	}
+
+	private static RequestPostProcessor from(String remoteAddr) {
+		return request -> {
+			request.setRemoteAddr(remoteAddr);
+			return request;
+		};
+	}
+
+	/** 요청 응답이 브라우저에 준 표 쿠키. */
+	private static Cookie ticketOf(ResultActions requested, String purpose) {
+		return requested.andReturn().getResponse()
+				.getCookie(VerificationTicketCookie.name(VerificationPurpose.valueOf(purpose)));
+	}
+
+	/** ticket 이 null 이면 표 없이(다른 브라우저에서) 확인한다. */
+	private ResultActions confirm(String email, String purpose, String code, Cookie ticket) throws Exception {
+		MockHttpServletRequestBuilder builder = post("/api/auth/email-verifications/confirm")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"email\": \"%s\", \"purpose\": \"%s\", \"code\": \"%s\"}".formatted(email, purpose, code));
+		if (ticket != null) {
+			builder.cookie(ticket);
+		}
+		return mockMvc.perform(builder);
 	}
 
 	private String wrongCode(String code) {
@@ -100,18 +139,18 @@ class EmailVerificationTest extends IntegrationTest {
 
 	@Test
 	void correctCodeReturnsToken() throws Exception {
-		request(NEW_EMAIL, "SIGNUP");
+		Cookie ticket = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
 
-		confirm(NEW_EMAIL, "SIGNUP", lastCodeSentTo(NEW_EMAIL))
+		confirm(NEW_EMAIL, "SIGNUP", lastCodeSentTo(NEW_EMAIL), ticket)
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.verificationToken").isString());
 	}
 
 	@Test
 	void wrongCodeIs400() throws Exception {
-		request(NEW_EMAIL, "SIGNUP");
+		Cookie ticket = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
 
-		confirm(NEW_EMAIL, "SIGNUP", wrongCode(lastCodeSentTo(NEW_EMAIL)))
+		confirm(NEW_EMAIL, "SIGNUP", wrongCode(lastCodeSentTo(NEW_EMAIL)), ticket)
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("INVALID_VERIFICATION_CODE"))
 				.andExpect(jsonPath("$.message").value("인증코드가 올바르지 않거나 만료되었습니다."));
@@ -119,29 +158,29 @@ class EmailVerificationTest extends IntegrationTest {
 
 	@Test
 	void codeExpiresAfterTenMinutes() throws Exception {
-		request(NEW_EMAIL, "SIGNUP");
+		Cookie ticket = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
 		clock.advance(Duration.ofMinutes(11));
 
-		confirm(NEW_EMAIL, "SIGNUP", lastCodeSentTo(NEW_EMAIL)).andExpect(status().isBadRequest());
+		confirm(NEW_EMAIL, "SIGNUP", lastCodeSentTo(NEW_EMAIL), ticket).andExpect(status().isBadRequest());
 	}
 
 	@Test
 	void fiveWrongAttemptsInvalidateCode() throws Exception {
-		request(NEW_EMAIL, "SIGNUP");
+		Cookie ticket = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
 		String code = lastCodeSentTo(NEW_EMAIL);
 		for (int i = 0; i < 5; i++) {
-			confirm(NEW_EMAIL, "SIGNUP", wrongCode(code)).andExpect(status().isBadRequest());
+			confirm(NEW_EMAIL, "SIGNUP", wrongCode(code), ticket).andExpect(status().isBadRequest());
 		}
 
-		confirm(NEW_EMAIL, "SIGNUP", code).andExpect(status().isBadRequest());
+		confirm(NEW_EMAIL, "SIGNUP", code, ticket).andExpect(status().isBadRequest());
 	}
 
 	@Test
 	void noPendingCodeLooksLikeWrongCode() throws Exception {
-		request(NEW_EMAIL, "SIGNUP");
-		MvcResult wrong = confirm(NEW_EMAIL, "SIGNUP", wrongCode(lastCodeSentTo(NEW_EMAIL))).andReturn();
+		Cookie ticket = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
+		MvcResult wrong = confirm(NEW_EMAIL, "SIGNUP", wrongCode(lastCodeSentTo(NEW_EMAIL)), ticket).andReturn();
 
-		MvcResult none = confirm("nobody@calledshot.test", "SIGNUP", "123456").andReturn();
+		MvcResult none = confirm("nobody@calledshot.test", "SIGNUP", "123456", null).andReturn();
 
 		assertThat(none.getResponse().getStatus()).isEqualTo(wrong.getResponse().getStatus());
 		assertThat(none.getResponse().getContentAsString()).isEqualTo(wrong.getResponse().getContentAsString());
@@ -149,27 +188,25 @@ class EmailVerificationTest extends IntegrationTest {
 
 	@Test
 	void newRequestReplacesOldCode() throws Exception {
-		request(NEW_EMAIL, "SIGNUP");
+		Cookie firstTicket = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
 		String first = lastCodeSentTo(NEW_EMAIL);
 		clock.advance(Duration.ofSeconds(61));
-		request(NEW_EMAIL, "SIGNUP");
+		Cookie secondTicket = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
 		String second = lastCodeSentTo(NEW_EMAIL);
 
-		if (!first.equals(second)) {
-			confirm(NEW_EMAIL, "SIGNUP", first).andExpect(status().isBadRequest());
-		}
-		confirm(NEW_EMAIL, "SIGNUP", second).andExpect(status().isOk());
+		confirm(NEW_EMAIL, "SIGNUP", first, firstTicket).andExpect(status().isBadRequest());
+		confirm(NEW_EMAIL, "SIGNUP", second, secondTicket).andExpect(status().isOk());
 	}
 
 	@Test
 	void reRequestWithinOneMinuteSendsNothing() throws Exception {
-		request(NEW_EMAIL, "SIGNUP");
+		Cookie ticket = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
 		String code = lastCodeSentTo(NEW_EMAIL);
 
 		request(NEW_EMAIL, "SIGNUP").andExpect(status().isAccepted());
 
 		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(1);
-		confirm(NEW_EMAIL, "SIGNUP", code).andExpect(status().isOk());
+		confirm(NEW_EMAIL, "SIGNUP", code, ticket).andExpect(status().isOk());
 	}
 
 	@Test
@@ -185,6 +222,161 @@ class EmailVerificationTest extends IntegrationTest {
 		clock.advance(Duration.ofHours(1));
 		request(NEW_EMAIL, "SIGNUP");
 		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(6);
+	}
+
+	@Test
+	void requestSetsTicketCookieForThePurpose() throws Exception {
+		String setCookie = request(NEW_EMAIL, "SIGNUP").andReturn().getResponse().getHeader("Set-Cookie");
+
+		assertThat(setCookie).startsWith("verification_signup=")
+				.contains("HttpOnly", "Secure", "SameSite=Strict", "Path=/api/auth/email-verifications", "Max-Age=600");
+	}
+
+	@Test
+	void throttledRequestStillSetsTicket() throws Exception {
+		request(NEW_EMAIL, "SIGNUP");
+
+		ResultActions throttled = request(NEW_EMAIL, "SIGNUP").andExpect(status().isAccepted());
+
+		assertThat(ticketOf(throttled, "SIGNUP")).isNotNull();
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(1);
+	}
+
+	@Test
+	void throttledReRequestKeepsMyCode() throws Exception {
+		// 전자우편 다시 쓰기 뒤 1분 안에 다시 받기를 누른 경우다. 코드는 안 가고 앞서 받은 코드는 그대로 써야 한다.
+		Cookie first = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
+		String code = lastCodeSentTo(NEW_EMAIL);
+
+		Cookie after = ticketOf(request(NEW_EMAIL, "SIGNUP", MY_ADDRESS, first), "SIGNUP");
+
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(1);
+		confirm(NEW_EMAIL, "SIGNUP", code, after).andExpect(status().isOk());
+	}
+
+	@Test
+	void reRequestFromSameBrowserReplacesOldCode() throws Exception {
+		Cookie first = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
+		String firstCode = lastCodeSentTo(NEW_EMAIL);
+		clock.advance(Duration.ofSeconds(61));
+
+		Cookie second = ticketOf(request(NEW_EMAIL, "SIGNUP", MY_ADDRESS, first), "SIGNUP");
+		String secondCode = lastCodeSentTo(NEW_EMAIL);
+
+		confirm(NEW_EMAIL, "SIGNUP", firstCode, second).andExpect(status().isBadRequest());
+		confirm(NEW_EMAIL, "SIGNUP", secondCode, second).andExpect(status().isOk());
+	}
+
+	@Test
+	void sameBrowserOnNewAddressUsesOnlyLatestCode() throws Exception {
+		// 휴대폰 망이 바뀌어 IP 가 달라진 경우다. 앞 행은 무효가 안 되지만 같은 표의 마지막 코드만 받는다.
+		Cookie first = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
+		String firstCode = lastCodeSentTo(NEW_EMAIL);
+
+		Cookie second = ticketOf(request(NEW_EMAIL, "SIGNUP", OTHER_ADDRESS, first), "SIGNUP");
+		String secondCode = lastCodeSentTo(NEW_EMAIL);
+
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(2);
+		confirm(NEW_EMAIL, "SIGNUP", firstCode, second).andExpect(status().isBadRequest());
+		confirm(NEW_EMAIL, "SIGNUP", secondCode, second).andExpect(status().isOk());
+	}
+
+	@Test
+	void malformedTicketIsReplaced() throws Exception {
+		Cookie bad = new Cookie(VerificationTicketCookie.name(VerificationPurpose.SIGNUP), "bad");
+
+		Cookie ticket = ticketOf(request(NEW_EMAIL, "SIGNUP", MY_ADDRESS, bad), "SIGNUP");
+
+		assertThat(ticket.getValue()).matches("[A-Za-z0-9_-]{43}");
+		confirm(NEW_EMAIL, "SIGNUP", lastCodeSentTo(NEW_EMAIL), ticket).andExpect(status().isOk());
+	}
+
+	@Test
+	void confirmWithoutTicketLooksLikeWrongCode() throws Exception {
+		Cookie ticket = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
+		String code = lastCodeSentTo(NEW_EMAIL);
+
+		confirm(NEW_EMAIL, "SIGNUP", code, null)
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_VERIFICATION_CODE"));
+		confirm(NEW_EMAIL, "SIGNUP", code, ticket).andExpect(status().isOk());
+	}
+
+	@Test
+	void wrongCodesWithoutTicketDoNotUseUpMyAttempts() throws Exception {
+		// 남이 내 주소로 틀린 코드를 넣어 내가 받은 코드를 못 쓰게 만들던 문제
+		Cookie ticket = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
+		String code = lastCodeSentTo(NEW_EMAIL);
+		for (int i = 0; i < 5; i++) {
+			confirm(NEW_EMAIL, "SIGNUP", wrongCode(code), null).andExpect(status().isBadRequest());
+		}
+
+		confirm(NEW_EMAIL, "SIGNUP", code, ticket).andExpect(status().isOk());
+	}
+
+	@Test
+	void ticketForAnotherEmailIsRejected() throws Exception {
+		Cookie ticket = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
+
+		confirm("other@calledshot.test", "SIGNUP", lastCodeSentTo(NEW_EMAIL), ticket).andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void signupAndResetKeepTheirOwnTickets() throws Exception {
+		signUp("me@calledshot.test", "별지기");
+		clock.advance(Duration.ofSeconds(61));
+		Cookie signupTicket = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
+		String signupCode = lastCodeSentTo(NEW_EMAIL);
+		Cookie resetTicket = ticketOf(request("me@calledshot.test", "PASSWORD_RESET"), "PASSWORD_RESET");
+		String resetCode = lastCodeSentTo("me@calledshot.test");
+
+		Cookie signupTicketAsReset = new Cookie(VerificationTicketCookie.name(VerificationPurpose.PASSWORD_RESET),
+				signupTicket.getValue());
+		confirm("me@calledshot.test", "PASSWORD_RESET", resetCode, signupTicketAsReset).andExpect(status().isBadRequest());
+		confirm(NEW_EMAIL, "SIGNUP", signupCode, signupTicket).andExpect(status().isOk());
+		confirm("me@calledshot.test", "PASSWORD_RESET", resetCode, resetTicket).andExpect(status().isOk());
+	}
+
+	@Test
+	void requestsFromAnotherAddressDoNotUseUpMyHourlyLimit() throws Exception {
+		// 남이 내 주소로 다섯 번 요청해 한 시간 동안 내 코드를 막던 문제
+		for (int i = 0; i < 5; i++) {
+			request(NEW_EMAIL, "SIGNUP", OTHER_ADDRESS);
+			clock.advance(Duration.ofSeconds(61));
+		}
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(5);
+
+		Cookie ticket = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
+
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(6);
+		confirm(NEW_EMAIL, "SIGNUP", lastCodeSentTo(NEW_EMAIL), ticket).andExpect(status().isOk());
+	}
+
+	@Test
+	void requestFromAnotherAddressDoesNotCancelMyCode() throws Exception {
+		Cookie ticket = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
+		String code = lastCodeSentTo(NEW_EMAIL);
+
+		request(NEW_EMAIL, "SIGNUP", OTHER_ADDRESS);
+
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(2);
+		confirm(NEW_EMAIL, "SIGNUP", code, ticket).andExpect(status().isOk());
+	}
+
+	@Test
+	void atMostFifteenCodesPerHourPerEmail() throws Exception {
+		// 여러 IP 를 합쳐도 한 주소로 가는 메일과 맞혀 볼 수 있는 코드 수는 묶는다
+		for (int address = 1; address <= 4; address++) {
+			for (int i = 0; i < 5; i++) {
+				request(NEW_EMAIL, "SIGNUP", "203.0.113." + address);
+				clock.advance(Duration.ofSeconds(61));
+			}
+		}
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(15);
+
+		clock.advance(Duration.ofHours(1));
+		request(NEW_EMAIL, "SIGNUP", "203.0.113.5");
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(16);
 	}
 
 	@Test

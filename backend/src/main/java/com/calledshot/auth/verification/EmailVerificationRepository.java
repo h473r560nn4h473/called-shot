@@ -14,18 +14,27 @@ import org.springframework.transaction.annotation.Transactional;
  */
 public interface EmailVerificationRepository extends JpaRepository<EmailVerification, Long> {
 
-	Optional<EmailVerification> findTopByEmailAndPurposeOrderByIdDesc(String email, VerificationPurpose purpose);
+	Optional<EmailVerification> findTopByEmailAndPurposeAndClientKeyOrderByIdDesc(String email, VerificationPurpose purpose,
+			String clientKey);
 
 	Optional<EmailVerification> findByTokenHash(String tokenHash);
+
+	/** 이 표로 받은 이 주소·용도의 마지막 행. 같은 브라우저가 다시 요청하면 앞 행에도 같은 표가 있으므로 마지막 것만 본다. */
+	Optional<EmailVerification> findTopByTicketHashAndEmailAndPurposeOrderByIdDesc(String ticketHash, String email,
+			VerificationPurpose purpose);
 
 	/** 만료 시각이 기준보다 늦은 건수. 코드 유효시간이 일정하므로 "기준 시각 이후 발급된 건수"와 같다. */
 	long countByEmailAndPurposeAndExpiresAtAfter(String email, VerificationPurpose purpose, LocalDateTime expiresAfter);
 
-	/** 새 코드를 발급하기 전에 이전 코드·토큰을 모두 못 쓰게 만든다. 행은 발급 횟수를 세려고 남겨 둔다. */
+	/** 위와 같지만 같은 접속 IP 에서 발급된 것만 센다. */
+	long countByEmailAndPurposeAndClientKeyAndExpiresAtAfter(String email, VerificationPurpose purpose, String clientKey,
+			LocalDateTime expiresAfter);
+
+	/** 새 코드를 발급하기 전에 같은 IP 가 받은 이전 코드·토큰을 못 쓰게 만든다. 행은 발급 횟수를 세려고 남겨 둔다. */
 	@Modifying(clearAutomatically = true, flushAutomatically = true)
 	@Query("UPDATE EmailVerification v SET v.usedAt = :now"
-			+ " WHERE v.email = :email AND v.purpose = :purpose AND v.usedAt IS NULL")
-	int retireAll(String email, VerificationPurpose purpose, LocalDateTime now);
+			+ " WHERE v.email = :email AND v.purpose = :purpose AND v.clientKey = :clientKey AND v.usedAt IS NULL")
+	int retireAll(String email, VerificationPurpose purpose, String clientKey, LocalDateTime now);
 
 	@Modifying(clearAutomatically = true, flushAutomatically = true)
 	@Query("UPDATE EmailVerification v SET v.attemptCount = v.attemptCount + 1"

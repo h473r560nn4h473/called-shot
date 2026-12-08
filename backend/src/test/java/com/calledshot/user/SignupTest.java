@@ -8,12 +8,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.Map;
 
+import jakarta.servlet.http.Cookie;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.calledshot.auth.verification.VerificationPurpose;
+import com.calledshot.auth.verification.VerificationTicketCookie;
 import com.calledshot.support.IntegrationTest;
 import com.jayway.jsonpath.JsonPath;
 
@@ -82,10 +86,12 @@ class SignupTest extends IntegrationTest {
 
 	@Test
 	void emailIsTrimmedAndLowercased() throws Exception {
-		mockMvc.perform(post("/api/auth/email-verifications")
-				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"email\": \" Me@CalledShot.TEST \", \"purpose\": \"SIGNUP\"}"));
+		Cookie ticket = mockMvc.perform(post("/api/auth/email-verifications")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"email\": \" Me@CalledShot.TEST \", \"purpose\": \"SIGNUP\"}"))
+				.andReturn().getResponse().getCookie(VerificationTicketCookie.name(VerificationPurpose.SIGNUP));
 		String body = mockMvc.perform(post("/api/auth/email-verifications/confirm")
+						.cookie(ticket)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"email\": \"ME@calledshot.test\", \"purpose\": \"SIGNUP\", \"code\": \"%s\"}"
 								.formatted(lastCodeSentTo("me@calledshot.test"))))

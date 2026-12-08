@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.calledshot.global.error.BusinessException;
+import com.calledshot.global.security.SecureTokens;
 import com.calledshot.support.IntegrationTest;
 import com.calledshot.user.UserService;
 import com.calledshot.user.dto.SignupRequest;
@@ -30,6 +31,9 @@ class EmailVerificationConcurrencyTest extends IntegrationTest {
 
 	private static final String EMAIL = "verify-race@calledshot.test";
 	private static final int ATTEMPTS = 6;
+	// 한 브라우저가 요청하고 같은 브라우저에서 동시에 확인하는 경우다
+	private static final String TICKET = SecureTokens.sha256Hex("ticket");
+	private static final String CLIENT = SecureTokens.sha256Hex("127.0.0.1");
 
 	@Autowired
 	EmailVerificationService emailVerificationService;
@@ -72,10 +76,10 @@ class EmailVerificationConcurrencyTest extends IntegrationTest {
 
 	@Test
 	void simultaneousConfirmsIssueOneToken() throws Exception {
-		emailVerificationService.request(EMAIL, VerificationPurpose.SIGNUP);
+		emailVerificationService.request(EMAIL, VerificationPurpose.SIGNUP, TICKET, CLIENT);
 		String code = lastCodeSentTo(EMAIL);
 
-		int successes = successesOf(i -> () -> emailVerificationService.confirm(EMAIL, VerificationPurpose.SIGNUP, code));
+		int successes = successesOf(i -> () -> emailVerificationService.confirm(EMAIL, VerificationPurpose.SIGNUP, code, TICKET));
 
 		assertThat(successes).isEqualTo(1);
 	}
@@ -92,14 +96,14 @@ class EmailVerificationConcurrencyTest extends IntegrationTest {
 
 	@Test
 	void simultaneousWrongCodesCountEveryAttempt() throws Exception {
-		emailVerificationService.request(EMAIL, VerificationPurpose.SIGNUP);
+		emailVerificationService.request(EMAIL, VerificationPurpose.SIGNUP, TICKET, CLIENT);
 		String code = lastCodeSentTo(EMAIL);
 		String wrong = code.equals("000000") ? "000001" : "000000";
 
-		successesOf(i -> () -> emailVerificationService.confirm(EMAIL, VerificationPurpose.SIGNUP, wrong));
+		successesOf(i -> () -> emailVerificationService.confirm(EMAIL, VerificationPurpose.SIGNUP, wrong, TICKET));
 
 		// 여섯 번 동시에 틀렸으니 이미 5회를 넘겼다. 맞는 코드도 받지 않아야 한다.
-		int successes = successesOf(i -> () -> emailVerificationService.confirm(EMAIL, VerificationPurpose.SIGNUP, code));
+		int successes = successesOf(i -> () -> emailVerificationService.confirm(EMAIL, VerificationPurpose.SIGNUP, code, TICKET));
 		assertThat(successes).isZero();
 	}
 
