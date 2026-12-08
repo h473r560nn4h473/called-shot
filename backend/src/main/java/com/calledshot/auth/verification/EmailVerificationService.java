@@ -39,8 +39,16 @@ public class EmailVerificationService {
 	static final Duration TOKEN_TTL = Duration.ofMinutes(30);
 	/** 다시 요청할 수 있기까지 기다리는 시간 */
 	static final Duration RESEND_INTERVAL = Duration.ofMinutes(1);
-	/** 한 시간에 발급하는 코드 수 상한. 요청할 때마다 틀린 횟수가 새로 시작되므로 이것으로 맞혀 볼 수 있는 총 횟수를 묶는다. */
+	/**
+	 * 같은 주소·IP 에서 한 시간에 발급하는 코드 수 상한. 다시 요청하는 간격과 함께 IP 마다 센다.
+	 * 남의 IP 에서 온 요청은 내 몫을 쓰지 않는다.
+	 */
 	static final int MAX_CODES_PER_HOUR = 5;
+	/**
+	 * 여러 IP 를 합친 한 주소의 한 시간 상한. 요청할 때마다 틀린 횟수가 새로 시작되므로
+	 * 한 주소로 가는 메일과 맞혀 볼 수 있는 총 횟수(15 x 5)를 이것으로 묶는다.
+	 */
+	static final int MAX_CODES_PER_HOUR_PER_EMAIL = 15;
 
 	static final String SUBJECT_PREFIX = "[Called Shot] ";
 
@@ -54,11 +62,12 @@ public class EmailVerificationService {
 	public void request(String rawEmail, VerificationPurpose purpose, String ticketHash, String clientKey) {
 		String email = UserService.normalizeEmail(rawEmail);
 		LocalDateTime now = LocalDateTime.now(clock);
-		if (tooManyRequests(email, purpose, now)) {
+		if (tooManyRequests(email, purpose, clientKey, now)) {
 			return;
 		}
 		String code = SecureTokens.newSixDigitCode();
-		verificationRepository.retireAll(email, purpose, now);
+		// 같은 IP 가 앞서 받은 코드만 무효로 한다. 남의 요청이 내 코드를 무효로 만들지 못하게 한다.
+		verificationRepository.retireAll(email, purpose, clientKey, now);
 		verificationRepository.save(EmailVerification.issue(email, purpose, SecureTokens.sha256Hex(code),
 				now.plus(CODE_TTL), ticketHash, clientKey));
 
@@ -136,13 +145,16 @@ public class EmailVerificationService {
 		verificationRepository.deleteByEmail(email);
 	}
 
-	private boolean tooManyRequests(String email, VerificationPurpose purpose, LocalDateTime now) {
-		boolean tooSoon = verificationRepository.findTopByEmailAndPurposeOrderByIdDesc(email, purpose)
+	private boolean tooManyRequests(String email, VerificationPurpose purpose, String clientKey, LocalDateTime now) {
+		boolean tooSoon = verificationRepository.findTopByEmailAndPurposeAndClientKeyOrderByIdDesc(email, purpose, clientKey)
 				.filter(latest -> latest.issuedAt(CODE_TTL).isAfter(now.minus(RESEND_INTERVAL)))
 				.isPresent();
-		long issuedLastHour = verificationRepository.countByEmailAndPurposeAndExpiresAtAfter(
-				email, purpose, now.minusHours(1).plus(CODE_TTL));
-		return tooSoon || issuedLastHour >= MAX_CODES_PER_HOUR;
+		LocalDateTime lastHour = now.minusHours(1).plus(CODE_TTL);
+		return tooSoon
+				|| verificationRepository.countByEmailAndPurposeAndClientKeyAndExpiresAtAfter(email, purpose, clientKey, lastHour)
+						>= MAX_CODES_PER_HOUR
+				|| verificationRepository.countByEmailAndPurposeAndExpiresAtAfter(email, purpose, lastHour)
+						>= MAX_CODES_PER_HOUR_PER_EMAIL;
 	}
 
 	private void sendCode(String email, String code, String title) {

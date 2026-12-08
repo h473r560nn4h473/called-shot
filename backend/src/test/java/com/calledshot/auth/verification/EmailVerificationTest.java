@@ -280,6 +280,48 @@ class EmailVerificationTest extends IntegrationTest {
 	}
 
 	@Test
+	void requestsFromAnotherAddressDoNotUseUpMyHourlyLimit() throws Exception {
+		// 남이 내 주소로 다섯 번 요청해 한 시간 동안 내 코드를 막던 문제
+		for (int i = 0; i < 5; i++) {
+			request(NEW_EMAIL, "SIGNUP", OTHER_ADDRESS);
+			clock.advance(Duration.ofSeconds(61));
+		}
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(5);
+
+		Cookie ticket = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
+
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(6);
+		confirm(NEW_EMAIL, "SIGNUP", lastCodeSentTo(NEW_EMAIL), ticket).andExpect(status().isOk());
+	}
+
+	@Test
+	void requestFromAnotherAddressDoesNotCancelMyCode() throws Exception {
+		Cookie ticket = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
+		String code = lastCodeSentTo(NEW_EMAIL);
+
+		request(NEW_EMAIL, "SIGNUP", OTHER_ADDRESS);
+
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(2);
+		confirm(NEW_EMAIL, "SIGNUP", code, ticket).andExpect(status().isOk());
+	}
+
+	@Test
+	void atMostFifteenCodesPerHourPerEmail() throws Exception {
+		// 여러 IP 를 합쳐도 한 주소로 가는 메일과 맞혀 볼 수 있는 코드 수는 묶는다
+		for (int address = 1; address <= 4; address++) {
+			for (int i = 0; i < 5; i++) {
+				request(NEW_EMAIL, "SIGNUP", "203.0.113." + address);
+				clock.advance(Duration.ofSeconds(61));
+			}
+		}
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(15);
+
+		clock.advance(Duration.ofHours(1));
+		request(NEW_EMAIL, "SIGNUP", "203.0.113.5");
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(16);
+	}
+
+	@Test
 	void tokenIsSingleUse() throws Exception {
 		String token = verifiedTokenFor(NEW_EMAIL, "SIGNUP");
 
