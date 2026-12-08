@@ -121,10 +121,8 @@ function PostForm({ title, post, isAdmin }: { title: string; post?: PostDetail; 
   const iconButton = 'grid h-7 w-7 place-items-center rounded-full bg-black/65 text-xs text-white disabled:opacity-35'
   return (
     <>
-      <PageHeader title={title} back right={(
-        <button type="submit" form="post-form" disabled={busy || uploading} className="text-sm font-bold text-sky disabled:opacity-50">{post ? '고쳐서 올리기' : '올리기'}</button>
-      )} />
-      <form id="post-form" onSubmit={submit} noValidate className="space-y-3.5 px-3.5 pb-6 lg:mx-auto lg:max-w-[720px] lg:px-0">
+      <PageHeader title={title} back />
+      <form onSubmit={submit} noValidate className="space-y-3.5 px-3.5 pb-6 lg:mx-auto lg:max-w-[720px] lg:px-0">
         {isAdmin && (
           <Card className="flex flex-wrap gap-x-5 gap-y-2 p-3.5 text-sm">
             <label className="flex items-center gap-2">
@@ -192,7 +190,6 @@ function PostForm({ title, post, isAdmin }: { title: string; post?: PostDetail; 
           {errors.image && <p className="text-xs text-bad">{errors.image}</p>}
         </Card>
         {errors.form && <Alert>{errors.form}</Alert>}
-        {/* 긴 글을 쓴 뒤 맨 위 머리까지 올라가지 않아도 되게 아래에도 둔다 */}
         <Button type="submit" variant="main" className="w-full font-sans !text-[17px]" disabled={busy || uploading}>
           {post ? '고친 서신 올리기' : '서신 올리기'}
         </Button>
