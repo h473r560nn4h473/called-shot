@@ -4,8 +4,10 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -31,6 +33,7 @@ import com.calledshot.user.UserService;
  * <p>같은 행을 동시에 바꾸는 요청(버튼 두 번 누르기 등)이 있어 READ COMMITTED + 조건부 UPDATE로 처리한다.
  * MariaDB 기본 격리 수준(스냅샷)에서는 늦게 온 쪽이 오류(1020)로 500이 된다.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class EmailVerificationService {
@@ -40,15 +43,18 @@ public class EmailVerificationService {
 	/** 다시 요청할 수 있기까지 기다리는 시간 */
 	static final Duration RESEND_INTERVAL = Duration.ofMinutes(1);
 	/**
-	 * 같은 주소·IP 에서 한 시간에 발급하는 코드 수 상한. 다시 요청하는 간격과 함께 IP 마다 센다.
-	 * 남의 IP 에서 온 요청은 내 몫을 쓰지 않는다.
-	 */
-	static final int MAX_CODES_PER_HOUR = 5;
-	/**
 	 * 여러 IP 를 합친 한 주소의 한 시간 상한. 요청할 때마다 틀린 횟수가 새로 시작되므로
 	 * 한 주소로 가는 메일과 맞혀 볼 수 있는 총 횟수(15 x 5)를 이것으로 묶는다.
 	 */
 	static final int MAX_CODES_PER_HOUR_PER_EMAIL = 15;
+	/**
+	 * 같은 IP(IPv6 는 /64)에서 주소·용도와 상관없이 한 시간에 발급하는 코드 수 상한.
+	 * 주소마다 세는 한도만 있으면 IP 하나가 서로 다른 주소로 메일 계정의 하루 한도를 채울 수 있다.
+	 * IP 하나는 하루 72건까지라 혼자서는 전체 상한을 채우지 못한다. 남의 IP 에서 온 요청은 내 몫을 쓰지 않는다.
+	 */
+	static final int MAX_CODES_PER_HOUR_PER_CLIENT = 3;
+	/** 서비스 전체의 지난 24시간 상한. 보내는 Gmail 일반 계정의 하루 500통에 닿아 메일이 막히거나 계정이 제재받지 않게 한다. */
+	static final int MAX_CODES_PER_DAY = 450;
 
 	static final String SUBJECT_PREFIX = "[Called Shot] ";
 
@@ -56,6 +62,8 @@ public class EmailVerificationService {
 	private final UserRepository userRepository;
 	private final MailDispatcher mailDispatcher;
 	private final Clock clock;
+	// 전체 상한 경고를 마지막으로 남긴 시각
+	private final AtomicReference<LocalDateTime> dailyLimitWarnedAt = new AtomicReference<>();
 
 	/** 너무 자주 요청하면 아무것도 하지 않는다. 응답은 똑같으므로 요청한 쪽은 구분할 수 없다. */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
@@ -148,12 +156,29 @@ public class EmailVerificationService {
 		boolean tooSoon = verificationRepository.findTopByEmailAndPurposeAndClientKeyOrderByIdDesc(email, purpose, clientKey)
 				.filter(latest -> latest.issuedAt(CODE_TTL).isAfter(now.minus(RESEND_INTERVAL)))
 				.isPresent();
-		LocalDateTime lastHour = now.minusHours(1).plus(CODE_TTL);
+		LocalDateTime lastHour = issuedSince(now.minusHours(1));
 		return tooSoon
-				|| verificationRepository.countByEmailAndPurposeAndClientKeyAndExpiresAtAfter(email, purpose, clientKey, lastHour)
-						>= MAX_CODES_PER_HOUR
+				|| verificationRepository.countByClientKeyAndExpiresAtAfter(clientKey, lastHour) >= MAX_CODES_PER_HOUR_PER_CLIENT
 				|| verificationRepository.countByEmailAndPurposeAndExpiresAtAfter(email, purpose, lastHour)
-						>= MAX_CODES_PER_HOUR_PER_EMAIL;
+						>= MAX_CODES_PER_HOUR_PER_EMAIL
+				|| overDailyLimit(now);
+	}
+
+	/** 서비스 전체 상한에 걸렸는가. 걸리면 운영자가 알 수 있게 경고를 남기되 공격 중 기록이 쌓이지 않게 한 시간에 한 번만 남긴다. */
+	private boolean overDailyLimit(LocalDateTime now) {
+		if (verificationRepository.countByExpiresAtAfter(issuedSince(now.minusHours(24))) < MAX_CODES_PER_DAY) {
+			return false;
+		}
+		LocalDateTime warnedAt = dailyLimitWarnedAt.get();
+		if ((warnedAt == null || !now.isBefore(warnedAt.plusHours(1))) && dailyLimitWarnedAt.compareAndSet(warnedAt, now)) {
+			log.warn("인증 메일 하루 상한 {}건에 걸려 보내지 않습니다", MAX_CODES_PER_DAY);
+		}
+		return true;
+	}
+
+	/** 그 시각 뒤에 발급된 행을 세는 만료 시각 기준. 코드 유효시간이 일정하므로 만료 시각으로 센다. */
+	private static LocalDateTime issuedSince(LocalDateTime since) {
+		return since.plus(CODE_TTL);
 	}
 
 	private void sendCode(String email, String code, String title) {

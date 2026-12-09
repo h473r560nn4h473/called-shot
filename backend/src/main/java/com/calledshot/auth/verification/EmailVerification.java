@@ -51,7 +51,7 @@ public class EmailVerification {
 	@Column(name = "ticket_hash", length = 64)
 	private String ticketHash;
 
-	// 요청한 접속 IP 의 해시. 발송 한도를 주소와 IP 마다 센다.
+	// 요청한 접속 IP(IPv6 는 /64)의 해시(ClientKey). 발송 한도를 IP 마다 센다.
 	@Column(name = "client_key", length = 64)
 	private String clientKey;
 

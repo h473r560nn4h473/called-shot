@@ -7,11 +7,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 import jakarta.servlet.http.Cookie;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
@@ -20,6 +26,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.calledshot.global.error.BusinessException;
 import com.calledshot.global.error.ErrorCode;
+import com.calledshot.global.security.SecureTokens;
 import com.calledshot.support.IntegrationTest;
 
 class EmailVerificationTest extends IntegrationTest {
@@ -210,18 +217,70 @@ class EmailVerificationTest extends IntegrationTest {
 	}
 
 	@Test
-	void atMostFiveCodesPerHour() throws Exception {
-		// 다시 요청할 때마다 틀린 횟수가 0으로 돌아가므로 요청 횟수를 막지 않으면 코드를 끝없이 맞혀 볼 수 있다.
-		for (int i = 0; i < 6; i++) {
-			request(NEW_EMAIL, "PASSWORD_RESET");
-			request(NEW_EMAIL, "SIGNUP").andExpect(status().isAccepted());
-			clock.advance(Duration.ofSeconds(61));
+	void atMostThreeCodesPerHourFromOneAddress() throws Exception {
+		// 주소마다 세는 한도만 있으면 IP 하나가 서로 다른 주소로 Gmail 하루 한도를 채울 수 있다
+		for (int i = 0; i < 4; i++) {
+			request("spread" + i + "@calledshot.test", "SIGNUP", OTHER_ADDRESS).andExpect(status().isAccepted());
 		}
-		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(5);
+		assertThat(mails.sentTo("spread2@calledshot.test")).hasSize(1);
+		assertThat(mails.sentTo("spread3@calledshot.test")).isEmpty();
+
+		// 용도가 달라도 같이 센다
+		request("spread3@calledshot.test", "PASSWORD_RESET", OTHER_ADDRESS);
+		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM email_verification WHERE email = ?", Integer.class,
+				"spread3@calledshot.test")).isZero();
+
+		// 다른 IP 는 그대로 받는다
+		request("spread3@calledshot.test", "SIGNUP");
+		assertThat(mails.sentTo("spread3@calledshot.test")).hasSize(1);
 
 		clock.advance(Duration.ofHours(1));
+		request("spread4@calledshot.test", "SIGNUP", OTHER_ADDRESS);
+		assertThat(mails.sentTo("spread4@calledshot.test")).hasSize(1);
+	}
+
+	@Test
+	void ipv6AddressesInOneSlash64CountTogether() throws Exception {
+		for (int i = 1; i <= 4; i++) {
+			request("v6-" + i + "@calledshot.test", "SIGNUP", "2001:db8:5:6::" + i);
+		}
+		assertThat(mails.sentTo("v6-3@calledshot.test")).hasSize(1);
+		assertThat(mails.sentTo("v6-4@calledshot.test")).isEmpty();
+
+		request("v6-4@calledshot.test", "SIGNUP", "2001:db8:5:7::1");
+		assertThat(mails.sentTo("v6-4@calledshot.test")).hasSize(1);
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void atMostFourHundredFiftyCodesPerDay(CapturedOutput output) throws Exception {
+		// 서비스 전체가 Gmail 일반 계정의 하루 500통에 닿지 않게 한다. 이 상한에 닿는 테스트는 이것 하나뿐이어야 한다(경고 시각이 남는다).
+		seedIssuedCodes(450);
+
+		ResultActions blocked = request(NEW_EMAIL, "SIGNUP").andExpect(status().isAccepted());
+		request("second@calledshot.test", "SIGNUP", OTHER_ADDRESS).andExpect(status().isAccepted());
+
+		assertThat(ticketOf(blocked, "SIGNUP")).isNotNull();
+		assertThat(mails.sentTo(NEW_EMAIL)).isEmpty();
+		assertThat(mails.sentTo("second@calledshot.test")).isEmpty();
+		// 공격 중 기록이 쌓이지 않게 경고는 한 번만 남긴다
+		assertThat(output.getAll().split("하루 상한", -1)).hasSize(2);
+
+		clock.advance(Duration.ofHours(24).plusMinutes(1));
 		request(NEW_EMAIL, "SIGNUP");
-		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(6);
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(1);
+	}
+
+	/** 다른 한도에 걸리지 않게 요청 대신 지금 발급한 코드 행을 바로 넣는다. */
+	private void seedIssuedCodes(int count) {
+		LocalDateTime now = LocalDateTime.now(clock);
+		List<Object[]> rows = new ArrayList<>();
+		for (int i = 0; i < count; i++) {
+			rows.add(new Object[] {"seed" + i + "@calledshot.test", SecureTokens.sha256Hex("seed"),
+					now.plus(EmailVerificationService.CODE_TTL), now});
+		}
+		jdbc.batchUpdate("INSERT INTO email_verification (email, purpose, code_hash, expires_at, created_at)"
+				+ " VALUES (?, 'SIGNUP', ?, ?, ?)", rows);
 	}
 
 	@Test
@@ -339,16 +398,16 @@ class EmailVerificationTest extends IntegrationTest {
 
 	@Test
 	void requestsFromAnotherAddressDoNotUseUpMyHourlyLimit() throws Exception {
-		// 남이 내 주소로 다섯 번 요청해 한 시간 동안 내 코드를 막던 문제
-		for (int i = 0; i < 5; i++) {
+		// 남이 내 주소로 여러 번 요청해 한 시간 동안 내 코드를 막던 문제. 남의 IP 는 한 시간에 3번까지 보낼 수 있다.
+		for (int i = 0; i < 3; i++) {
 			request(NEW_EMAIL, "SIGNUP", OTHER_ADDRESS);
 			clock.advance(Duration.ofSeconds(61));
 		}
-		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(5);
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(3);
 
 		Cookie ticket = ticketOf(request(NEW_EMAIL, "SIGNUP"), "SIGNUP");
 
-		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(6);
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(4);
 		confirm(NEW_EMAIL, "SIGNUP", lastCodeSentTo(NEW_EMAIL), ticket).andExpect(status().isOk());
 	}
 
@@ -365,9 +424,9 @@ class EmailVerificationTest extends IntegrationTest {
 
 	@Test
 	void atMostFifteenCodesPerHourPerEmail() throws Exception {
-		// 여러 IP 를 합쳐도 한 주소로 가는 메일과 맞혀 볼 수 있는 코드 수는 묶는다
-		for (int address = 1; address <= 4; address++) {
-			for (int i = 0; i < 5; i++) {
+		// 여러 IP 를 합쳐도 한 주소로 가는 메일과 맞혀 볼 수 있는 코드 수는 묶는다. IP 하나는 한 시간에 3번까지다.
+		for (int address = 1; address <= 6; address++) {
+			for (int i = 0; i < 3; i++) {
 				request(NEW_EMAIL, "SIGNUP", "203.0.113." + address);
 				clock.advance(Duration.ofSeconds(61));
 			}
@@ -375,7 +434,7 @@ class EmailVerificationTest extends IntegrationTest {
 		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(15);
 
 		clock.advance(Duration.ofHours(1));
-		request(NEW_EMAIL, "SIGNUP", "203.0.113.5");
+		request(NEW_EMAIL, "SIGNUP", "203.0.113.7");
 		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(16);
 	}
 
