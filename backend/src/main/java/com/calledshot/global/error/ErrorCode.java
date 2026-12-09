@@ -71,6 +71,7 @@ public enum ErrorCode {
 	WITHDRAW_CONFIRMATION_MISMATCH(HttpStatus.BAD_REQUEST, "'소멸합니다'를 정확히 입력해 주세요."),
 	INVALID_VERIFICATION_CODE(HttpStatus.BAD_REQUEST, "인증코드가 올바르지 않거나 만료되었습니다."),
 	INVALID_VERIFICATION_TOKEN(HttpStatus.BAD_REQUEST, "전자우편 인증이 만료되었습니다. 다시 인증해 주세요."),
+	VERIFICATION_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "지금 인증 요청이 많습니다. 잠시 후 다시 시도해 주세요."),
 
 	UNSUPPORTED_SOCIAL_PROVIDER(HttpStatus.BAD_REQUEST, "지원하지 않는 외부 점등입니다."),
 	SOCIAL_ACCOUNT_NOT_LINKED(HttpStatus.NOT_FOUND, "연동되지 않은 서비스입니다."),

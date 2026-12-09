@@ -36,6 +36,9 @@ class EmailVerificationTest extends IntegrationTest {
 	@Autowired
 	EmailVerificationService emailVerificationService;
 
+	@Autowired
+	PendingVerificationRequests pendingRequests;
+
 	private static final String MY_ADDRESS = "127.0.0.1";
 	private static final String OTHER_ADDRESS = "203.0.113.7";
 
@@ -268,6 +271,38 @@ class EmailVerificationTest extends IntegrationTest {
 
 		clock.advance(Duration.ofHours(24).plusMinutes(1));
 		request(NEW_EMAIL, "SIGNUP");
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(1);
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void busyRequestTellsToTryAgain(CapturedOutput output) throws Exception {
+		// 처리를 기다리는 요청이 가득 차면 조용히 버리지 않고 다시 시도하라고 알린다. 붐빔은 서비스 전체 상태라 어느 주소든 같은 답이다.
+		int held = 0;
+		while (pendingRequests.tryAdd()) {
+			held++;
+		}
+		try {
+			ResultActions busy = request(NEW_EMAIL, "SIGNUP")
+					.andExpect(status().isServiceUnavailable())
+					.andExpect(jsonPath("$.code").value("VERIFICATION_BUSY"))
+					.andExpect(jsonPath("$.message").value("지금 인증 요청이 많습니다. 잠시 후 다시 시도해 주세요."));
+			request("second@calledshot.test", "SIGNUP", OTHER_ADDRESS).andExpect(status().isServiceUnavailable());
+
+			assertThat(ticketOf(busy, "SIGNUP")).isNull();
+			assertThat(mails.sentTo(NEW_EMAIL)).isEmpty();
+			assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM email_verification WHERE email IN (?, ?)", Integer.class,
+					NEW_EMAIL, "second@calledshot.test")).isZero();
+			// 공격 중 기록이 쌓이지 않게 경고는 한 번만 남긴다
+			assertThat(output.getAll().split("인증 요청 대기", -1)).hasSize(2);
+		}
+		finally {
+			for (int i = 0; i < held; i++) {
+				pendingRequests.finish();
+			}
+		}
+
+		request(NEW_EMAIL, "SIGNUP").andExpect(status().isAccepted());
 		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(1);
 	}
 
