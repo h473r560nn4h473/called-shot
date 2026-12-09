@@ -16,6 +16,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.random.RandomGenerator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -78,6 +79,8 @@ import com.jayway.jsonpath.JsonPath;
 		"spring.security.oauth2.client.registration.naver.client-id=test-naver",
 		"spring.security.oauth2.client.registration.kakao.client-id=test-kakao"})
 public abstract class IntegrationTest {
+
+	private static final AtomicInteger HELPER_ADDRESSES = new AtomicInteger();
 
 	@Autowired
 	protected MockMvc mockMvc;
@@ -166,8 +169,15 @@ public abstract class IntegrationTest {
 
 	/** 인증코드를 요청·확인해 받은 인증 토큰. purpose 는 SIGNUP 또는 PASSWORD_RESET. */
 	protected String verifiedTokenFor(String email, String purpose) throws Exception {
+		// 도우미로 만드는 계정은 서로 다른 곳에서 가입한 것처럼 보내 IP 마다 세는 발송 한도에 걸리지 않게 한다
+		int helperCall = HELPER_ADDRESSES.getAndIncrement();
+		String remoteAddr = "10.77." + (helperCall / 250) % 250 + "." + (helperCall % 250 + 1);
 		// 코드는 요청한 브라우저만 확인할 수 있으므로 요청 응답의 표 쿠키를 확인에 싣는다
 		Cookie ticket = mockMvc.perform(post("/api/auth/email-verifications")
+						.with(request -> {
+							request.setRemoteAddr(remoteAddr);
+							return request;
+						})
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"email\": \"%s\", \"purpose\": \"%s\"}".formatted(email, purpose)))
 				.andReturn().getResponse()
