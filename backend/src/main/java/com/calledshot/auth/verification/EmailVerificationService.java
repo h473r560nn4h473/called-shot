@@ -43,10 +43,15 @@ public class EmailVerificationService {
 	/** 다시 요청할 수 있기까지 기다리는 시간 */
 	static final Duration RESEND_INTERVAL = Duration.ofMinutes(1);
 	/**
-	 * 여러 IP 를 합친 한 주소의 한 시간 상한. 요청할 때마다 틀린 횟수가 새로 시작되므로
-	 * 한 주소로 가는 메일과 맞혀 볼 수 있는 총 횟수(15 x 5)를 이것으로 묶는다.
+	 * 여러 IP 를 합친 한 주소·용도의 지난 24시간 상한. 요청할 때마다 틀린 횟수가 새로 시작되므로
+	 * 한 주소로 가는 메일과 맞혀 볼 수 있는 총 횟수(하루 10 x 5번)를 이것으로 묶는다.
 	 */
-	static final int MAX_CODES_PER_HOUR_PER_EMAIL = 15;
+	static final int MAX_CODES_PER_DAY_PER_EMAIL = 10;
+	/**
+	 * 같은 IP 가 한 주소·용도에 보태는 지난 24시간 상한. 없으면 IP 하나가 시간을 나눠 위 하루 몫을 다 써서
+	 * 그 주소의 가입·비밀번호 찾기를 매일 막을 수 있다. 이것이 있으면 한 주소를 막는 데 서로 다른 IP 4개가 든다.
+	 */
+	static final int MAX_CODES_PER_DAY_PER_EMAIL_AND_CLIENT = 3;
 	/**
 	 * 같은 IP(IPv6 는 /64)에서 주소·용도와 상관없이 한 시간에 발급하는 코드 수 상한.
 	 * 주소마다 세는 한도만 있으면 IP 하나가 서로 다른 주소로 메일 계정의 하루 한도를 채울 수 있다.
@@ -157,10 +162,12 @@ public class EmailVerificationService {
 				.filter(latest -> latest.issuedAt(CODE_TTL).isAfter(now.minus(RESEND_INTERVAL)))
 				.isPresent();
 		LocalDateTime lastHour = issuedSince(now.minusHours(1));
+		LocalDateTime lastDay = issuedSince(now.minusHours(24));
 		return tooSoon
 				|| verificationRepository.countByClientKeyAndExpiresAtAfter(clientKey, lastHour) >= MAX_CODES_PER_HOUR_PER_CLIENT
-				|| verificationRepository.countByEmailAndPurposeAndExpiresAtAfter(email, purpose, lastHour)
-						>= MAX_CODES_PER_HOUR_PER_EMAIL
+				|| verificationRepository.countByEmailAndPurposeAndClientKeyAndExpiresAtAfter(email, purpose, clientKey, lastDay)
+						>= MAX_CODES_PER_DAY_PER_EMAIL_AND_CLIENT
+				|| verificationRepository.countByEmailAndPurposeAndExpiresAtAfter(email, purpose, lastDay) >= MAX_CODES_PER_DAY_PER_EMAIL
 				|| overDailyLimit(now);
 	}
 

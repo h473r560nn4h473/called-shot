@@ -423,19 +423,44 @@ class EmailVerificationTest extends IntegrationTest {
 	}
 
 	@Test
-	void atMostFifteenCodesPerHourPerEmail() throws Exception {
-		// 여러 IP 를 합쳐도 한 주소로 가는 메일과 맞혀 볼 수 있는 코드 수는 묶는다. IP 하나는 한 시간에 3번까지다.
-		for (int address = 1; address <= 6; address++) {
-			for (int i = 0; i < 3; i++) {
-				request(NEW_EMAIL, "SIGNUP", "203.0.113." + address);
+	void atMostTenCodesPerDayPerEmail() throws Exception {
+		// 여러 IP 를 합쳐도 한 주소로 가는 메일과 맞혀 볼 수 있는 코드 수(하루 10 x 5번)는 묶는다. IP 하나는 한 주소에 하루 3번까지다.
+		int[] perAddress = {3, 3, 3, 1};
+		for (int address = 1; address <= perAddress.length; address++) {
+			for (int i = 0; i < perAddress[address - 1]; i++) {
+				request(NEW_EMAIL, "SIGNUP", "198.51.100." + address);
 				clock.advance(Duration.ofSeconds(61));
 			}
 		}
-		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(15);
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(10);
 
-		clock.advance(Duration.ofHours(1));
-		request(NEW_EMAIL, "SIGNUP", "203.0.113.7");
-		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(16);
+		request(NEW_EMAIL, "SIGNUP", "198.51.100.5");
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(10);
+		// 다른 주소는 상관없다
+		request("other@calledshot.test", "SIGNUP", "198.51.100.5");
+		assertThat(mails.sentTo("other@calledshot.test")).hasSize(1);
+
+		clock.advance(Duration.ofHours(24));
+		request(NEW_EMAIL, "SIGNUP", "198.51.100.5");
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(11);
+	}
+
+	@Test
+	void oneAddressGivesAtMostThreeCodesPerDayToAnEmail() throws Exception {
+		// 하루 상한만 있으면 IP 하나가 시간을 나눠 한 주소의 하루 몫을 다 써서 그 주소를 매일 막을 수 있다
+		for (int i = 0; i < 4; i++) {
+			request(NEW_EMAIL, "SIGNUP", OTHER_ADDRESS);
+			clock.advance(Duration.ofMinutes(61));
+		}
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(3);
+
+		// 주인은 그대로 받는다
+		request(NEW_EMAIL, "SIGNUP");
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(4);
+
+		clock.advance(Duration.ofHours(24));
+		request(NEW_EMAIL, "SIGNUP", OTHER_ADDRESS);
+		assertThat(mails.sentTo(NEW_EMAIL)).hasSize(5);
 	}
 
 	@Test

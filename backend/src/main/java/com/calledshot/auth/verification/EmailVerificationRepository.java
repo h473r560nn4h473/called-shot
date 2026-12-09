@@ -26,6 +26,10 @@ public interface EmailVerificationRepository extends JpaRepository<EmailVerifica
 	/** 만료 시각이 기준보다 늦은 건수. 코드 유효시간이 일정하므로 "기준 시각 이후 발급된 건수"와 같다. */
 	long countByEmailAndPurposeAndExpiresAtAfter(String email, VerificationPurpose purpose, LocalDateTime expiresAfter);
 
+	/** 위와 같지만 같은 접속 IP 가 이 주소·용도로 받은 것만 센다. */
+	long countByEmailAndPurposeAndClientKeyAndExpiresAtAfter(String email, VerificationPurpose purpose, String clientKey,
+			LocalDateTime expiresAfter);
+
 	/** 위와 같지만 주소·용도와 상관없이 같은 접속 IP 에서 발급된 것을 센다. */
 	long countByClientKeyAndExpiresAtAfter(String clientKey, LocalDateTime expiresAfter);
 
